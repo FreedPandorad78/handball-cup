@@ -1,0 +1,171 @@
+import { useState, type FormEvent } from "react";
+import { equiposApi, type EquipoInput } from "../../api/equiposApi";
+import { getErrorMessage } from "../../api/client";
+import type { Categoria, Equipo } from "../../api/types";
+import { CATEGORIAS, CATEGORIA_LABEL } from "../../api/types";
+import { useAsync } from "../../hooks/useAsync";
+import { SectionTitle } from "../../components/ui/SectionTitle";
+import { Button } from "../../components/ui/Button";
+import { Card } from "../../components/ui/Card";
+import { Input } from "../../components/ui/Input";
+import { Select } from "../../components/ui/Select";
+import { Modal } from "../../components/ui/Modal";
+import { Alert, type AlertState } from "../../components/ui/Alert";
+import { LoadingState } from "../../components/ui/LoadingState";
+import { ErrorState } from "../../components/ui/ErrorState";
+import { EmptyState } from "../../components/ui/EmptyState";
+import { TeamCrest } from "../../components/handball/TeamCrest";
+
+const VACIO: EquipoInput = { nombre: "", categoria: "CADETE_MASCULINO", logo_url: "" };
+
+export function EquiposAdminPage() {
+  const { data, loading, error, reload } = useAsync(() => equiposApi.list(), []);
+  const [alert, setAlert] = useState<AlertState | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editando, setEditando] = useState<Equipo | null>(null);
+  const [form, setForm] = useState<EquipoInput>(VACIO);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const abrirNuevo = () => {
+    setEditando(null);
+    setForm(VACIO);
+    setFormError(null);
+    setModalOpen(true);
+  };
+
+  const abrirEdicion = (equipo: Equipo) => {
+    setEditando(equipo);
+    setForm({
+      nombre: equipo.nombre,
+      categoria: equipo.categoria,
+      logo_url: equipo.logo_url ?? "",
+    });
+    setFormError(null);
+    setModalOpen(true);
+  };
+
+  const guardar = async (e: FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setFormError(null);
+    const payload: EquipoInput = {
+      ...form,
+      logo_url: form.logo_url?.trim() ? form.logo_url.trim() : null,
+    };
+    try {
+      if (editando) {
+        await equiposApi.update(editando.id, payload);
+        setAlert({ tone: "success", message: "Equipo actualizado." });
+      } else {
+        await equiposApi.create(payload);
+        setAlert({ tone: "success", message: "Equipo creado." });
+      }
+      setModalOpen(false);
+      reload();
+    } catch (err) {
+      setFormError(getErrorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const eliminar = async (equipo: Equipo) => {
+    if (!confirm(`¿Eliminar el equipo "${equipo.nombre}"?`)) return;
+    try {
+      await equiposApi.remove(equipo.id);
+      setAlert({ tone: "success", message: "Equipo eliminado." });
+      reload();
+    } catch (err) {
+      setAlert({ tone: "error", message: getErrorMessage(err) });
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <SectionTitle action={<Button onClick={abrirNuevo}>+ Nuevo equipo</Button>}>
+        Equipos
+      </SectionTitle>
+
+      <Alert alert={alert} onDismiss={() => setAlert(null)} />
+
+      {loading ? (
+        <LoadingState />
+      ) : error ? (
+        <ErrorState message={error} onRetry={reload} />
+      ) : !data || data.length === 0 ? (
+        <EmptyState
+          title="Sin equipos"
+          message="Crea el primer equipo del torneo."
+          action={<Button onClick={abrirNuevo}>+ Nuevo equipo</Button>}
+        />
+      ) : (
+        <div className="space-y-2">
+          {data.map((equipo) => (
+            <Card key={equipo.id} className="flex items-center gap-3 p-3">
+              <TeamCrest nombre={equipo.nombre} logoUrl={equipo.logo_url} />
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-semibold text-navy">{equipo.nombre}</p>
+                <p className="text-xs text-navy/50">
+                  {CATEGORIA_LABEL[equipo.categoria]}
+                </p>
+              </div>
+              <Button variant="ghost" size="sm" onClick={() => abrirEdicion(equipo)}>
+                Editar
+              </Button>
+              <Button variant="danger" size="sm" onClick={() => eliminar(equipo)}>
+                Eliminar
+              </Button>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      <Modal
+        open={modalOpen}
+        title={editando ? "Editar equipo" : "Nuevo equipo"}
+        onClose={() => setModalOpen(false)}
+      >
+        <form onSubmit={guardar} className="space-y-4">
+          {formError && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+              {formError}
+            </div>
+          )}
+          <Input
+            label="Nombre"
+            value={form.nombre}
+            onChange={(e) => setForm({ ...form, nombre: e.target.value })}
+            required
+          />
+          <Select
+            label="Categoría"
+            value={form.categoria}
+            onChange={(e) =>
+              setForm({ ...form, categoria: e.target.value as Categoria })
+            }
+            options={CATEGORIAS.map((c) => ({ value: c, label: CATEGORIA_LABEL[c] }))}
+          />
+          <Input
+            label="URL del logo (opcional)"
+            value={form.logo_url ?? ""}
+            onChange={(e) => setForm({ ...form, logo_url: e.target.value })}
+            placeholder="https://…"
+          />
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setModalOpen(false)}
+            >
+              Cancelar
+            </Button>
+            <Button type="submit" loading={saving}>
+              {editando ? "Guardar" : "Crear"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}

@@ -23,7 +23,13 @@ def create_app(env: str = None) -> Flask:
     env = env or os.environ.get("FLASK_ENV", "development")
     app.config.from_object(config_by_name[env])
 
-    CORS(app, resources={r"/api/*": {"origins": os.environ.get("CORS_ORIGINS", "*")}})
+    cors_origins_raw = os.environ.get("CORS_ORIGINS", "*")
+    cors_origins = (
+        "*"
+        if cors_origins_raw.strip() == "*"
+        else [o.strip() for o in cors_origins_raw.split(",") if o.strip()]
+    )
+    CORS(app, resources={r"/api/*": {"origins": cors_origins}})
 
     db.init_app(app)
     migrate.init_app(app, db)

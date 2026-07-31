@@ -1,0 +1,71 @@
+import type { Equipo, Evento, Jugador } from "../../api/types";
+import { TIPO_EVENTO_LABEL } from "../../api/types";
+import { EmptyState } from "../ui/EmptyState";
+
+const ICONO: Record<Evento["tipo"], string> = {
+  GOL: "⚽",
+  TARJETA_AMARILLA: "🟨",
+  TARJETA_ROJA: "🟥",
+};
+
+export function EventTimeline({
+  eventos,
+  jugadores = [],
+  equipos = [],
+  onDelete,
+  deletingId,
+}: {
+  eventos: Evento[];
+  jugadores?: Jugador[];
+  equipos?: Equipo[];
+  onDelete?: (id: number) => void;
+  deletingId?: number | null;
+}) {
+  if (eventos.length === 0) {
+    return <EmptyState title="Sin eventos" message="Aún no hay jugadas registradas." />;
+  }
+
+  const nombreJugador = (id: number | null) =>
+    id ? jugadores.find((j) => j.id === id)?.nombre ?? `Jugador #${id}` : null;
+  const nombreEquipo = (id: number) =>
+    equipos.find((e) => e.id === id)?.nombre ?? `Equipo #${id}`;
+
+  const ordenados = [...eventos].sort((a, b) => a.minuto - b.minuto);
+
+  return (
+    <ul className="space-y-2">
+      {ordenados.map((ev) => (
+        <li
+          key={ev.id}
+          className="flex items-center gap-3 rounded-lg border border-navy/5 bg-white px-3 py-2"
+        >
+          <span className="flex h-8 w-10 shrink-0 items-center justify-center rounded-md bg-navy font-display text-sm text-cream">
+            {ev.minuto}'
+          </span>
+          <span className="text-lg" aria-hidden="true">
+            {ICONO[ev.tipo]}
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold text-navy">
+              {nombreJugador(ev.jugador_id) ?? TIPO_EVENTO_LABEL[ev.tipo]}
+            </p>
+            <p className="truncate text-xs text-navy/50">
+              {nombreEquipo(ev.equipo_id)}
+              {ev.jugador_id ? ` · ${TIPO_EVENTO_LABEL[ev.tipo]}` : ""}
+            </p>
+          </div>
+          {onDelete && (
+            <button
+              onClick={() => onDelete(ev.id)}
+              disabled={deletingId === ev.id}
+              className="rounded-md px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+              aria-label="Eliminar evento"
+            >
+              {deletingId === ev.id ? "…" : "Eliminar"}
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}

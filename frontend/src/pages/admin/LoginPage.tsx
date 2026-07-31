@@ -1,0 +1,92 @@
+import { useState, type FormEvent } from "react";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "../../hooks/useAuth";
+import { getErrorMessage } from "../../api/client";
+import { Button } from "../../components/ui/Button";
+import { Input } from "../../components/ui/Input";
+
+const LOGO = "https://plotcom.com/mhc2023/appmhc/logoTrans.png";
+
+interface LocationState {
+  from?: { pathname: string };
+}
+
+export function LoginPage() {
+  const { login, isAuthenticated, initializing } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const from = (location.state as LocationState)?.from?.pathname ?? "/admin/dashboard";
+
+  if (!initializing && isAuthenticated) {
+    return <Navigate to={from} replace />;
+  }
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    try {
+      await login(username.trim(), password);
+      navigate(from, { replace: true });
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-navy px-4">
+      <div className="w-full max-w-sm">
+        <div className="mb-6 flex flex-col items-center text-center">
+          <img src={LOGO} alt="Medellín Handball Cup" className="h-16 w-auto" />
+          <h1 className="heading mt-3 text-3xl text-cream">Panel Admin</h1>
+          <p className="text-sm text-cream/60">Medellín Handball Cup</p>
+        </div>
+
+        <form
+          onSubmit={handleSubmit}
+          className="space-y-4 rounded-2xl bg-cream p-6 shadow-xl"
+        >
+          {error && (
+            <div
+              className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+              role="alert"
+            >
+              {error}
+            </div>
+          )}
+          <Input
+            label="Usuario"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            autoComplete="username"
+            required
+          />
+          <Input
+            label="Contraseña"
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="current-password"
+            required
+          />
+          <Button type="submit" loading={submitting} className="w-full">
+            Ingresar
+          </Button>
+          <Link
+            to="/"
+            className="block text-center text-xs text-navy/50 hover:text-gold-dark"
+          >
+            ← Volver al sitio público
+          </Link>
+        </form>
+      </div>
+    </div>
+  );
+}

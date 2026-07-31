@@ -1,0 +1,274 @@
+import { useMemo, useState, type FormEvent } from "react";
+import { partidosApi, type PartidoInput } from "../../api/partidosApi";
+import { equiposApi } from "../../api/equiposApi";
+import { getErrorMessage } from "../../api/client";
+import type { Categoria, EstadoPartido, Partido } from "../../api/types";
+import { CATEGORIAS, CATEGORIA_LABEL } from "../../api/types";
+import { useAsync } from "../../hooks/useAsync";
+import { formatFecha } from "../../lib/format";
+import { SectionTitle } from "../../components/ui/SectionTitle";
+import { Button } from "../../components/ui/Button";
+import { Card } from "../../components/ui/Card";
+import { Input } from "../../components/ui/Input";
+import { Select } from "../../components/ui/Select";
+import { Modal } from "../../components/ui/Modal";
+import { Alert, type AlertState } from "../../components/ui/Alert";
+import { EstadoBadge } from "../../components/ui/Badge";
+import { LoadingState } from "../../components/ui/LoadingState";
+import { ErrorState } from "../../components/ui/ErrorState";
+import { EmptyState } from "../../components/ui/EmptyState";
+
+interface FormState {
+  equipo_local_id: string;
+  equipo_visitante_id: string;
+  fecha: string;
+  hora: string;
+  cancha: string;
+  categoria: Categoria;
+  fase: string;
+}
+
+const VACIO: FormState = {
+  equipo_local_id: "",
+  equipo_visitante_id: "",
+  fecha: "",
+  hora: "",
+  cancha: "",
+  categoria: "CADETE_MASCULINO",
+  fase: "GRUPOS",
+};
+
+export function PartidosAdminPage() {
+  const equiposReq = useAsync(() => equiposApi.list(), []);
+  const partidosReq = useAsync(() => partidosApi.list(), []);
+
+  const [alert, setAlert] = useState<AlertState | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [form, setForm] = useState<FormState>(VACIO);
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const equipos = equiposReq.data ?? [];
+  const equipoMap = useMemo(
+    () => new Map(equipos.map((e) => [e.id, e.nombre])),
+    [equipos],
+  );
+  const nombre = (id: number) => equipoMap.get(id) ?? `Equipo #${id}`;
+
+  const abrirNuevo = () => {
+    setForm(VACIO);
+    setFormError(null);
+    setModalOpen(true);
+  };
+
+  const crear = async (e: FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+
+    if (!form.equipo_local_id || !form.equipo_visitante_id) {
+      setFormError("Selecciona ambos equipos.");
+      return;
+    }
+    if (form.equipo_local_id === form.equipo_visitante_id) {
+      setFormError("El equipo local y visitante deben ser distintos.");
+      return;
+    }
+
+    const payload: PartidoInput = {
+      equipo_local_id: Number(form.equipo_local_id),
+      equipo_visitante_id: Number(form.equipo_visitante_id),
+      fecha: form.fecha,
+      hora: form.hora,
+      cancha: form.cancha.trim(),
+      categoria: form.categoria,
+      fase: form.fase.trim(),
+    };
+
+    setSaving(true);
+    try {
+      await partidosApi.create(payload);
+      setAlert({ tone: "success", message: "Partido creado." });
+      setModalOpen(false);
+      partidosReq.reload();
+    } catch (err) {
+      setFormError(getErrorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const cambiarEstado = async (p: Partido, estado: EstadoPartido) => {
+    try {
+      await partidosApi.update(p.id, { estado });
+      setAlert({ tone: "success", message: `Partido marcado como ${estado}.` });
+      partidosReq.reload();
+    } catch (err) {
+      setAlert({ tone: "error", message: getErrorMessage(err) });
+    }
+  };
+
+  const eliminar = async (p: Partido) => {
+    if (!confirm("¿Eliminar este partido?")) return;
+    try {
+      await partidosApi.remove(p.id);
+      setAlert({ tone: "success", message: "Partido eliminado." });
+      partidosReq.reload();
+    } catch (err) {
+      setAlert({ tone: "error", message: getErrorMessage(err) });
+    }
+  };
+
+  const equipoOptions = equipos.map((e) => ({ value: String(e.id), label: e.nombre }));
+
+  return (
+    <div className="space-y-4">
+      <SectionTitle
+        action={
+          <Button onClick={abrirNuevo} disabled={equipos.length < 2}>
+            + Nuevo partido
+          </Button>
+        }
+      >
+        Partidos
+      </SectionTitle>
+
+      <Alert alert={alert} onDismiss={() => setAlert(null)} />
+
+      {equipos.length < 2 && !equiposReq.loading ? (
+        <EmptyState
+          title="Faltan equipos"
+          message="Necesitas al menos dos equipos para crear un partido."
+        />
+      ) : partidosReq.loading ? (
+        <LoadingState />
+      ) : partidosReq.error ? (
+        <ErrorState message={partidosReq.error} onRetry={partidosReq.reload} />
+      ) : !partidosReq.data || partidosReq.data.length === 0 ? (
+        <EmptyState title="Sin partidos" message="Crea el primer partido del fixture." />
+      ) : (
+        <div className="space-y-2">
+          {partidosReq.data.map((p) => (
+            <Card key={p.id} className="p-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="truncate font-semibold text-navy">
+                    {nombre(p.equipo_local_id)}{" "}
+                    <span className="text-navy/40">vs</span>{" "}
+                    {nombre(p.equipo_visitante_id)}
+                  </p>
+                  <p className="text-xs text-navy/50">
+                    {formatFecha(p.fecha)} · {p.hora}
+                    {p.cancha ? ` · ${p.cancha}` : ""} ·{" "}
+                    {CATEGORIA_LABEL[p.categoria]}
+                    {p.estado !== "PROGRAMADO" &&
+                      ` · ${p.goles_local}-${p.goles_visitante}`}
+                  </p>
+                </div>
+                <EstadoBadge estado={p.estado} />
+              </div>
+              <div className="mt-3 flex flex-wrap justify-end gap-2">
+                {p.estado === "PROGRAMADO" && (
+                  <Button size="sm" onClick={() => cambiarEstado(p, "EN_CURSO")}>
+                    Iniciar
+                  </Button>
+                )}
+                {p.estado === "EN_CURSO" && (
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => cambiarEstado(p, "FINALIZADO")}
+                  >
+                    Finalizar
+                  </Button>
+                )}
+                <Button variant="danger" size="sm" onClick={() => eliminar(p)}>
+                  Eliminar
+                </Button>
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      <Modal open={modalOpen} title="Nuevo partido" onClose={() => setModalOpen(false)}>
+        <form onSubmit={crear} className="space-y-4">
+          {formError && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+              {formError}
+            </div>
+          )}
+          <div className="grid grid-cols-2 gap-3">
+            <Select
+              label="Equipo local"
+              value={form.equipo_local_id}
+              onChange={(e) =>
+                setForm({ ...form, equipo_local_id: e.target.value })
+              }
+              placeholder="Selecciona…"
+              options={equipoOptions}
+            />
+            <Select
+              label="Equipo visitante"
+              value={form.equipo_visitante_id}
+              onChange={(e) =>
+                setForm({ ...form, equipo_visitante_id: e.target.value })
+              }
+              placeholder="Selecciona…"
+              options={equipoOptions}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <Input
+              label="Fecha"
+              type="date"
+              value={form.fecha}
+              onChange={(e) => setForm({ ...form, fecha: e.target.value })}
+              required
+            />
+            <Input
+              label="Hora"
+              type="time"
+              value={form.hora}
+              onChange={(e) => setForm({ ...form, hora: e.target.value })}
+              required
+            />
+          </div>
+          <Input
+            label="Cancha"
+            value={form.cancha}
+            onChange={(e) => setForm({ ...form, cancha: e.target.value })}
+            required
+          />
+          <div className="grid grid-cols-2 gap-3">
+            <Select
+              label="Categoría"
+              value={form.categoria}
+              onChange={(e) =>
+                setForm({ ...form, categoria: e.target.value as Categoria })
+              }
+              options={CATEGORIAS.map((c) => ({
+                value: c,
+                label: CATEGORIA_LABEL[c],
+              }))}
+            />
+            <Input
+              label="Fase"
+              value={form.fase}
+              onChange={(e) => setForm({ ...form, fase: e.target.value })}
+              placeholder="GRUPOS, SEMIFINAL…"
+              required
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={() => setModalOpen(false)}>
+              Cancelar
+            </Button>
+            <Button type="submit" loading={saving}>
+              Crear
+            </Button>
+          </div>
+        </form>
+      </Modal>
+    </div>
+  );
+}

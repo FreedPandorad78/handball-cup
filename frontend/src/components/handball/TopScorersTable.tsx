@@ -1,0 +1,42 @@
+import type { Goleador } from "../../api/types";
+import { iniciales } from "../../lib/format";
+import { EmptyState } from "../ui/EmptyState";
+
+export function TopScorersTable({ goleadores }: { goleadores: Goleador[] }) {
+  if (goleadores.length === 0) {
+    return <EmptyState title="Sin goles registrados" />;
+  }
+
+  return (
+    <ol className="divide-y divide-navy/5">
+      {goleadores.map((g, i) => (
+        <li
+          key={`${g.jugador_id}-${g.equipo_id}`}
+          className="flex items-center gap-3 py-2.5"
+        >
+          <span className="w-5 text-center font-display text-lg text-navy/40">
+            {i + 1}
+          </span>
+          {g.foto_url ? (
+            <img
+              src={g.foto_url}
+              alt={g.nombre_jugador}
+              className="h-9 w-9 rounded-full border border-navy/10 object-cover"
+            />
+          ) : (
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-navy/10 text-xs font-semibold text-navy">
+              {iniciales(g.nombre_jugador)}
+            </span>
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold text-navy">
+              {g.nombre_jugador}
+            </p>
+            <p className="truncate text-xs text-navy/50">{g.nombre_equipo}</p>
+          </div>
+          <span className="heading text-xl text-gold-dark">{g.goles}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
