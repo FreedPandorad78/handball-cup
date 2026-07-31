@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Entorno virtual
+venv/
+.venv/
+
+# Variables de entorno
+.env
+
+# Bases de datos locales
+*.db
+*.sqlite3
+
+# Editor
+.vscode/
+.idea/

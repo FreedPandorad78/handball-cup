@@ -1,0 +1,134 @@
+from datetime import datetime
+
+from app.models.equipo import CategoriaEnum
+from app.models.partido import EstadoPartidoEnum
+from app.schemas import require_json
+from app.utils.errors import ValidationError
+
+CATEGORIAS_VALIDAS = [c.value for c in CategoriaEnum]
+ESTADOS_VALIDOS = [e.value for e in EstadoPartidoEnum]
+
+
+def _validate_int_id(value, field, errors):
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        errors[field] = f"{field} debe ser un entero positivo"
+        return None
+    return value
+
+
+def _validate_goles(value, field, errors):
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        errors[field] = f"{field} debe ser un entero >= 0"
+        return None
+    return value
+
+
+def _validate_fields(data, errors, partial):
+    cleaned = {}
+
+    if "equipo_local_id" in data or not partial:
+        local = _validate_int_id(data.get("equipo_local_id"), "equipo_local_id", errors)
+        if local is not None:
+            cleaned["equipo_local_id"] = local
+
+    if "equipo_visitante_id" in data or not partial:
+        visitante = _validate_int_id(
+            data.get("equipo_visitante_id"), "equipo_visitante_id", errors
+        )
+        if visitante is not None:
+            cleaned["equipo_visitante_id"] = visitante
+
+    if (
+        cleaned.get("equipo_local_id") is not None
+        and cleaned.get("equipo_visitante_id") is not None
+        and cleaned["equipo_local_id"] == cleaned["equipo_visitante_id"]
+    ):
+        errors["equipo_visitante_id"] = (
+            "El equipo local y visitante deben ser distintos"
+        )
+
+    if "fecha" in data or not partial:
+        fecha = data.get("fecha")
+        try:
+            cleaned["fecha"] = datetime.strptime(fecha, "%Y-%m-%d").date()
+        except (ValueError, TypeError):
+            errors["fecha"] = "fecha es obligatoria con formato YYYY-MM-DD"
+
+    if "hora" in data or not partial:
+        hora = data.get("hora")
+        try:
+            cleaned["hora"] = datetime.strptime(hora, "%H:%M").time()
+        except (ValueError, TypeError):
+            errors["hora"] = "hora es obligatoria con formato HH:MM"
+
+    if "cancha" in data or not partial:
+        cancha = data.get("cancha")
+        if not isinstance(cancha, str) or not cancha.strip():
+            errors["cancha"] = "La cancha es obligatoria"
+        else:
+            cleaned["cancha"] = cancha.strip()
+
+    if "categoria" in data or not partial:
+        categoria = data.get("categoria")
+        if categoria not in CATEGORIAS_VALIDAS:
+            errors["categoria"] = (
+                f"Categoría inválida. Valores permitidos: {CATEGORIAS_VALIDAS}"
+            )
+        else:
+            cleaned["categoria"] = categoria
+
+    if "fase" in data or not partial:
+        fase = data.get("fase")
+        if not isinstance(fase, str) or not fase.strip():
+            errors["fase"] = "La fase es obligatoria (ej: GRUPOS, SEMIFINAL, FINAL)"
+        else:
+            cleaned["fase"] = fase.strip()
+
+    if "estado" in data:
+        estado = data.get("estado")
+        if estado not in ESTADOS_VALIDOS:
+            errors["estado"] = (
+                f"Estado inválido. Valores permitidos: {ESTADOS_VALIDOS}"
+            )
+        else:
+            cleaned["estado"] = estado
+
+    if "goles_local" in data:
+        goles = _validate_goles(data.get("goles_local"), "goles_local", errors)
+        if goles is not None:
+            cleaned["goles_local"] = goles
+
+    if "goles_visitante" in data:
+        goles = _validate_goles(data.get("goles_visitante"), "goles_visitante", errors)
+        if goles is not None:
+            cleaned["goles_visitante"] = goles
+
+    return cleaned
+
+
+def validate_create(data):
+    data = require_json(data)
+    errors = {}
+    cleaned = _validate_fields(data, errors, partial=False)
+    if errors:
+        raise ValidationError(details=errors)
+    return cleaned
+
+
+def validate_update(data):
+    data = require_json(data)
+    errors = {}
+    cleaned = _validate_fields(data, errors, partial=True)
+    if errors:
+        raise ValidationError(details=errors)
+    if not cleaned:
+        raise ValidationError(details={"_": "No se enviaron campos para actualizar"})
+    return cleaned
+
+
+def parse_filtro_fecha(value):
+    """Valida el filtro ?fecha=YYYY-MM-DD de los listados públicos."""
+    try:
+        return datetime.strptime(value, "%Y-%m-%d").date()
+    except (ValueError, TypeError):
+        raise ValidationError(details={"fecha": "El filtro fecha debe ser YYYY-MM-DD"})

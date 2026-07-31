@@ -1,0 +1,44 @@
+import enum
+from datetime import datetime, timezone
+from app.extensions import db
+
+
+class TipoEventoEnum(str, enum.Enum):
+    GOL = "GOL"
+    TARJETA_AMARILLA = "TARJETA_AMARILLA"
+    TARJETA_ROJA = "TARJETA_ROJA"
+
+
+class Evento(db.Model):
+    __tablename__ = "eventos"
+
+    id = db.Column(db.Integer, primary_key=True)
+    partido_id = db.Column(db.Integer, db.ForeignKey("partidos.id"), nullable=False)
+    jugador_id = db.Column(db.Integer, db.ForeignKey("jugadores.id"), nullable=True)
+    equipo_id = db.Column(db.Integer, db.ForeignKey("equipos.id"), nullable=False)
+    tipo = db.Column(
+        db.Enum(TipoEventoEnum, native_enum=False, length=20), nullable=False
+    )
+    minuto = db.Column(db.Integer, nullable=False)
+    created_at = db.Column(
+        db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+    )
+
+    partido = db.relationship("Partido", back_populates="eventos")
+    jugador = db.relationship("Jugador", back_populates="eventos")
+    equipo = db.relationship("Equipo")
+
+    __table_args__ = (
+        db.CheckConstraint("minuto >= 0", name="ck_evento_minuto_no_negativo"),
+    )
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "partido_id": self.partido_id,
+            "jugador_id": self.jugador_id,
+            "equipo_id": self.equipo_id,
+            "tipo": self.tipo.value,
+            "minuto": self.minuto,
+            "created_at": self.created_at.isoformat() if self.created_at else None,
+        }

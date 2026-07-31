@@ -1,0 +1,46 @@
+from flask import Blueprint, request
+from flask_jwt_extended import jwt_required
+
+from app.schemas import equipo_schema
+from app.schemas.equipo_schema import CATEGORIAS_VALIDAS
+from app.services import equipo_service
+from app.utils.errors import ValidationError
+from app.utils.responses import success
+
+equipos_bp = Blueprint("equipos", __name__)
+
+
+@equipos_bp.get("/equipos")
+def listar_equipos():
+    categoria = request.args.get("categoria")
+    if categoria and categoria not in CATEGORIAS_VALIDAS:
+        raise ValidationError(
+            details={"categoria": f"Valores permitidos: {CATEGORIAS_VALIDAS}"}
+        )
+    return success(equipo_service.list_equipos(categoria=categoria))
+
+
+@equipos_bp.get("/equipos/<int:equipo_id>")
+def obtener_equipo(equipo_id):
+    return success(equipo_service.get_equipo(equipo_id))
+
+
+@equipos_bp.post("/equipos")
+@jwt_required()
+def crear_equipo():
+    data = equipo_schema.validate_create(request.get_json(silent=True))
+    return success(equipo_service.create_equipo(data), status_code=201)
+
+
+@equipos_bp.put("/equipos/<int:equipo_id>")
+@jwt_required()
+def actualizar_equipo(equipo_id):
+    data = equipo_schema.validate_update(request.get_json(silent=True))
+    return success(equipo_service.update_equipo(equipo_id, data))
+
+
+@equipos_bp.delete("/equipos/<int:equipo_id>")
+@jwt_required()
+def eliminar_equipo(equipo_id):
+    equipo_service.delete_equipo(equipo_id)
+    return success({"deleted": equipo_id})

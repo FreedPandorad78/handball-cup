@@ -1,0 +1,44 @@
+import os
+from flask import Flask
+from flask_cors import CORS
+
+from app.config import config_by_name
+from app.extensions import db, migrate, jwt
+from app.routes import (
+    auth_bp,
+    health_bp,
+    protected_bp,
+    equipos_bp,
+    jugadores_bp,
+    partidos_bp,
+)
+from app.utils.errors import register_error_handlers, register_jwt_handlers
+
+
+def create_app(env: str = None) -> Flask:
+    app = Flask(__name__)
+
+    env = env or os.environ.get("FLASK_ENV", "development")
+    app.config.from_object(config_by_name[env])
+
+    CORS(app, resources={r"/api/*": {"origins": os.environ.get("CORS_ORIGINS", "*")}})
+
+    db.init_app(app)
+    migrate.init_app(app, db)
+    jwt.init_app(app)
+
+    # Importar modelos para que Alembic los detecte en las migraciones
+    from app.models import Equipo, Jugador, Partido, Evento  # noqa: F401
+
+    api_prefix = "/api/v1"
+    app.register_blueprint(health_bp, url_prefix=api_prefix)
+    app.register_blueprint(auth_bp, url_prefix=api_prefix)
+    app.register_blueprint(protected_bp, url_prefix=api_prefix)
+    app.register_blueprint(equipos_bp, url_prefix=api_prefix)
+    app.register_blueprint(jugadores_bp, url_prefix=api_prefix)
+    app.register_blueprint(partidos_bp, url_prefix=api_prefix)
+
+    register_error_handlers(app)
+    register_jwt_handlers(jwt)
+
+    return app
