@@ -11,6 +11,8 @@ from app.routes import (
     equipos_bp,
     jugadores_bp,
     partidos_bp,
+    eventos_bp,
+    estadisticas_bp,
 )
 from app.utils.errors import register_error_handlers, register_jwt_handlers
 
@@ -37,6 +39,8 @@ def create_app(env: str = None) -> Flask:
     app.register_blueprint(equipos_bp, url_prefix=api_prefix)
     app.register_blueprint(jugadores_bp, url_prefix=api_prefix)
     app.register_blueprint(partidos_bp, url_prefix=api_prefix)
+    app.register_blueprint(eventos_bp, url_prefix=api_prefix)
+    app.register_blueprint(estadisticas_bp, url_prefix=api_prefix)
 
     register_error_handlers(app)
     register_jwt_handlers(jwt)

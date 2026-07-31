@@ -1,12 +1,8 @@
 from datetime import datetime
 
-from app.models.equipo import CategoriaEnum
-from app.models.partido import EstadoPartidoEnum
 from app.schemas import require_json
+from app.utils.constants import CATEGORIAS_VALIDAS, ESTADOS_VALIDOS
 from app.utils.errors import ValidationError
-
-CATEGORIAS_VALIDAS = [c.value for c in CategoriaEnum]
-ESTADOS_VALIDOS = [e.value for e in EstadoPartidoEnum]
 
 
 def _validate_int_id(value, field, errors):

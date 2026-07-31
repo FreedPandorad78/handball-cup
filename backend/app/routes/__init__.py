@@ -4,6 +4,8 @@ from .protected import protected_bp
 from .equipos import equipos_bp
 from .jugadores import jugadores_bp
 from .partidos import partidos_bp
+from .eventos import eventos_bp
+from .estadisticas import estadisticas_bp
 
 __all__ = [
     "auth_bp",
@@ -12,4 +14,6 @@ __all__ = [
     "equipos_bp",
     "jugadores_bp",
     "partidos_bp",
+    "eventos_bp",
+    "estadisticas_bp",
 ]

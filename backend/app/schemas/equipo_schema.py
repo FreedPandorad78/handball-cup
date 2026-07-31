@@ -1,8 +1,6 @@
-from app.models.equipo import CategoriaEnum
 from app.schemas import is_valid_url, require_json
+from app.utils.constants import CATEGORIAS_VALIDAS
 from app.utils.errors import ValidationError
-
-CATEGORIAS_VALIDAS = [c.value for c in CategoriaEnum]
 
 
 def _validate_fields(data, errors, partial):

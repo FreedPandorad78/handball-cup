@@ -1,7 +1,8 @@
 from app.extensions import db
 from app.models import Partido
 from app.services.equipo_service import get_equipo_or_404
-from app.utils.errors import NotFoundError, ValidationError
+from app.utils.constants import TRANSICIONES_ESTADO
+from app.utils.errors import ConflictError, NotFoundError, ValidationError
 
 
 def list_partidos(categoria=None, estado=None, fecha=None):
@@ -66,10 +67,25 @@ def update_partido(partido_id, data):
     if "equipo_visitante_id" in data:
         get_equipo_or_404(nuevo_visitante)
 
+    if "estado" in data:
+        _validar_transicion_estado(partido, data["estado"])
+
     for field, value in data.items():
         setattr(partido, field, value)
     db.session.commit()
     return partido.to_dict()
+
+
+def _validar_transicion_estado(partido, nuevo_estado):
+    """Bloquea transiciones de estado no permitidas (ej: FINALIZADO -> EN_CURSO)."""
+    actual = getattr(partido.estado, "value", partido.estado)
+    if nuevo_estado == actual:
+        return
+    permitidas = TRANSICIONES_ESTADO.get(actual, set())
+    if nuevo_estado not in permitidas:
+        raise ConflictError(
+            f"Transición de estado no permitida: {actual} -> {nuevo_estado}"
+        )
 
 
 def delete_partido(partido_id):

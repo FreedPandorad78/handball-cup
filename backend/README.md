@@ -130,15 +130,43 @@ Códigos de error usados: `400` (payload inválido), `401` (sin token / token in
 | POST   | `/api/v1/partidos`            | JWT           |
 | PUT    | `/api/v1/partidos/<id>`       | JWT           |
 | DELETE | `/api/v1/partidos/<id>`       | JWT           |
+| GET    | `/api/v1/eventos?partido_id=<id>`         | público |
+| POST   | `/api/v1/eventos`             | JWT           |
+| DELETE | `/api/v1/eventos/<id>`        | JWT           |
+| GET    | `/api/v1/estadisticas/goleadores`         | público |
+| GET    | `/api/v1/estadisticas/posiciones`         | público |
 
 **Filtros de consulta (query params):**
 
 - `GET /equipos?categoria=CADETE_MASCULINO`
 - `GET /jugadores?equipo_id=1&categoria=CADETE_MASCULINO`
 - `GET /partidos?categoria=CADETE_MASCULINO&estado=EN_CURSO&fecha=2026-08-10`
+- `GET /eventos?partido_id=1`
+- `GET /estadisticas/goleadores?categoria=CADETE_MASCULINO&limit=10`
+- `GET /estadisticas/posiciones?categoria=CADETE_MASCULINO`
 
 Categorías válidas: `CADETE_MASCULINO`, `CADETE_FEMENINO`, `INFANTIL_MASCULINO`.
 Estados válidos: `PROGRAMADO`, `EN_CURSO`, `FINALIZADO`.
+Tipos de evento: `GOL`, `TARJETA_AMARILLA`, `TARJETA_ROJA`.
+
+---
+
+## Reglas de negocio en vivo
+
+- **Eventos solo en partidos `EN_CURSO`.** Registrar (o eliminar) eventos en un
+  partido `PROGRAMADO` o `FINALIZADO` devuelve `409`.
+- **Marcador automático.** Un evento `GOL` recalcula `goles_local` /
+  `goles_visitante` del partido; las tarjetas no afectan el marcador. El marcador
+  se recalcula contando los goles registrados (la tabla `eventos` es la fuente de
+  verdad), por lo que eliminar un gol corrige el marcador sin desincronización.
+- **Validaciones de evento.** El equipo debe participar en el partido (local o
+  visitante); si se envía `jugador_id`, debe pertenecer a ese equipo; `jugador_id`
+  es obligatorio para `GOL` y opcional para tarjetas.
+- **Transiciones de estado permitidas:** `PROGRAMADO → EN_CURSO → FINALIZADO`.
+  Se bloquean `PROGRAMADO → FINALIZADO` y cualquier salida de `FINALIZADO` (`409`).
+- **Estadísticas calculadas en consulta** (no se persisten): goleadores cuenta
+  eventos `GOL`; la tabla de posiciones considera solo partidos `FINALIZADO`
+  (PTS 3/1/0, orden por PTS, luego DG, luego GF).
 
 ---
 
@@ -243,6 +271,49 @@ curl -X DELETE http://localhost:5000/api/v1/partidos/1 \
   -H "Authorization: Bearer $TOKEN"
 ```
 
+### Flujo completo de partido en vivo
+
+```bash
+# 1) Login (guarda el token)
+TOKEN=$(curl -s -X POST http://localhost:5000/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"organizador","password":"tu-password-admin"}' \
+  | python3 -c "import sys,json;print(json.load(sys.stdin)['access_token'])")
+
+# 2) Pasar el partido a EN_CURSO (requisito para registrar eventos)
+curl -X PUT http://localhost:5000/api/v1/partidos/1 \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"estado":"EN_CURSO"}'
+
+# 3) Registrar un GOL (actualiza el marcador automáticamente)
+curl -X POST http://localhost:5000/api/v1/eventos \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"partido_id":1,"equipo_id":1,"jugador_id":1,"tipo":"GOL","minuto":10}'
+
+# 3b) Registrar una tarjeta (no afecta el marcador)
+curl -X POST http://localhost:5000/api/v1/eventos \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"partido_id":1,"equipo_id":2,"jugador_id":3,"tipo":"TARJETA_AMARILLA","minuto":15}'
+
+# 4) Consultar eventos del partido (público)
+curl "http://localhost:5000/api/v1/eventos?partido_id=1"
+
+# 5) Eliminar un evento (recalcula el marcador)
+curl -X DELETE http://localhost:5000/api/v1/eventos/1 \
+  -H "Authorization: Bearer $TOKEN"
+
+# 6) Finalizar el partido
+curl -X PUT http://localhost:5000/api/v1/partidos/1 \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"estado":"FINALIZADO"}'
+
+# 7) Consultar goleadores (público)
+curl "http://localhost:5000/api/v1/estadisticas/goleadores?categoria=CADETE_MASCULINO&limit=10"
+
+# 8) Consultar tabla de posiciones (público)
+curl "http://localhost:5000/api/v1/estadisticas/posiciones?categoria=CADETE_MASCULINO"
+```
+
 ---
 
 ## Estructura del proyecto
@@ -261,19 +332,26 @@ backend/
 │   ├── schemas/               # validación de payloads
 │   │   ├── equipo_schema.py
 │   │   ├── jugador_schema.py
-│   │   └── partido_schema.py
+│   │   ├── partido_schema.py
+│   │   ├── evento_schema.py
+│   │   └── estadisticas_schema.py
 │   ├── services/              # lógica de negocio
 │   │   ├── equipo_service.py
 │   │   ├── jugador_service.py
-│   │   └── partido_service.py
+│   │   ├── partido_service.py
+│   │   ├── evento_service.py
+│   │   └── estadisticas_service.py
 │   ├── routes/                # HTTP (request/response)
 │   │   ├── auth.py
 │   │   ├── health.py
 │   │   ├── protected.py
 │   │   ├── equipos.py
 │   │   ├── jugadores.py
-│   │   └── partidos.py
+│   │   ├── partidos.py
+│   │   ├── eventos.py
+│   │   └── estadisticas.py
 │   └── utils/
+│       ├── constants.py       # categorías, estados, tipos, puntos, transiciones
 │       ├── errors.py          # APIError + handlers JSON consistentes
 │       └── responses.py       # helper success()
 ├── migrations/                # migraciones Alembic
