@@ -98,9 +98,23 @@ export function PartidosAdminPage() {
   };
 
   const cambiarEstado = async (p: Partido, estado: EstadoPartido) => {
+    if (
+      estado === "FINALIZADO" &&
+      !confirm(
+        "¿Finalizar el partido? Ya no podrás registrar más eventos en la planilla.",
+      )
+    ) {
+      return;
+    }
     try {
       await partidosApi.update(p.id, { estado });
-      setAlert({ tone: "success", message: `Partido marcado como ${estado}.` });
+      setAlert({
+        tone: "success",
+        message:
+          estado === "EN_CURSO"
+            ? "¡Partido iniciado! Ya puedes registrar eventos en la planilla."
+            : "Partido finalizado correctamente.",
+      });
       partidosReq.reload();
     } catch (err) {
       setAlert({ tone: "error", message: getErrorMessage(err) });
@@ -156,7 +170,7 @@ export function PartidosAdminPage() {
                     <span className="text-navy/40">vs</span>{" "}
                     {nombre(p.equipo_visitante_id)}
                   </p>
-                  <p className="text-xs text-navy/50">
+                  <p className="text-xs text-navy/60">
                     {formatFecha(p.fecha)} · {p.hora}
                     {p.cancha ? ` · ${p.cancha}` : ""} ·{" "}
                     {CATEGORIA_LABEL[p.categoria]}

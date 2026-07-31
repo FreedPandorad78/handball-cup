@@ -160,22 +160,30 @@ export function JugadoresAdminPage() {
       ) : (
         <div className="space-y-2">
           {jugadoresReq.data.map((j) => (
-            <Card key={j.id} className="flex items-center gap-3 p-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-md bg-gold/20 font-display text-navy">
-                {j.numero_camiseta}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold text-navy">{j.nombre}</p>
-                <p className="text-xs text-navy/50">
-                  {equipoMap.get(j.equipo_id)?.nombre ?? `Equipo #${j.equipo_id}`}
-                </p>
+            <Card
+              key={j.id}
+              className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center"
+            >
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-gold/20 font-display text-navy">
+                  {j.numero_camiseta}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate font-semibold text-navy">{j.nombre}</p>
+                  <p className="truncate text-xs text-navy/60">
+                    {equipoMap.get(j.equipo_id)?.nombre ??
+                      `Equipo #${j.equipo_id}`}
+                  </p>
+                </div>
               </div>
-              <Button variant="ghost" size="sm" onClick={() => abrirEdicion(j)}>
-                Editar
-              </Button>
-              <Button variant="danger" size="sm" onClick={() => eliminar(j)}>
-                Eliminar
-              </Button>
+              <div className="flex justify-end gap-2">
+                <Button variant="ghost" size="sm" onClick={() => abrirEdicion(j)}>
+                  Editar
+                </Button>
+                <Button variant="danger" size="sm" onClick={() => eliminar(j)}>
+                  Eliminar
+                </Button>
+              </div>
             </Card>
           ))}
         </div>

@@ -49,7 +49,7 @@ export function EventTimeline({
             <p className="truncate text-sm font-semibold text-navy">
               {nombreJugador(ev.jugador_id) ?? TIPO_EVENTO_LABEL[ev.tipo]}
             </p>
-            <p className="truncate text-xs text-navy/50">
+            <p className="truncate text-xs text-navy/60">
               {nombreEquipo(ev.equipo_id)}
               {ev.jugador_id ? ` · ${TIPO_EVENTO_LABEL[ev.tipo]}` : ""}
             </p>

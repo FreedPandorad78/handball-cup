@@ -13,12 +13,22 @@ export function TeamCard({
   onSelect?: (equipo: Equipo) => void;
   selected?: boolean;
 }) {
+  const interactivo = Boolean(onSelect);
   return (
     <Card
-      className={`cursor-pointer p-4 transition-transform hover:-translate-y-0.5 ${
-        selected ? "ring-2 ring-gold" : ""
-      }`}
+      className={`p-4 transition-transform ${
+        interactivo ? "cursor-pointer hover:-translate-y-0.5" : ""
+      } ${selected ? "ring-2 ring-gold" : ""}`}
       onClick={() => onSelect?.(equipo)}
+      role={interactivo ? "button" : undefined}
+      tabIndex={interactivo ? 0 : undefined}
+      aria-label={interactivo ? `Ver plantel de ${equipo.nombre}` : undefined}
+      onKeyDown={(e) => {
+        if (interactivo && (e.key === "Enter" || e.key === " ")) {
+          e.preventDefault();
+          onSelect?.(equipo);
+        }
+      }}
     >
       <div className="flex items-center gap-3">
         <TeamCrest nombre={equipo.nombre} logoUrl={equipo.logo_url} size="lg" />

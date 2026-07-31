@@ -49,18 +49,31 @@ export function PlanillaPage() {
         />
       ) : (
         <div className="space-y-2">
-          <p className="text-sm text-navy/60">Selecciona el partido en curso:</p>
+          <p className="text-sm text-navy/60">
+            Toca el partido en curso para abrir la planilla:
+          </p>
           {data.map((p) => (
             <Card
               key={p.id}
-              className="flex cursor-pointer items-center justify-between p-4 hover:ring-2 hover:ring-gold"
+              className="flex cursor-pointer items-center justify-between gap-3 p-4 transition-transform hover:-translate-y-0.5 hover:ring-2 hover:ring-gold"
               onClick={() => setSeleccionado(p)}
+              role="button"
+              tabIndex={0}
+              aria-label={`Abrir planilla de ${
+                p.equipo_local?.nombre ?? "local"
+              } contra ${p.equipo_visitante?.nombre ?? "visitante"}`}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setSeleccionado(p);
+                }
+              }}
             >
-              <span className="font-semibold text-navy">
+              <span className="min-w-0 truncate font-semibold text-navy">
                 {p.equipo_local?.nombre ?? `#${p.equipo_local_id}`} vs{" "}
                 {p.equipo_visitante?.nombre ?? `#${p.equipo_visitante_id}`}
               </span>
-              <span className="heading text-2xl text-navy">
+              <span className="heading shrink-0 text-2xl text-navy">
                 {p.goles_local}:{p.goles_visitante}
               </span>
             </Card>
@@ -167,17 +180,23 @@ function PlanillaActiva({
       </button>
 
       {/* Marcador */}
-      <Card className="p-5 text-center">
-        <div className="flex items-center justify-center gap-4">
-          <span className="flex-1 truncate text-right font-semibold text-navy">
+      <Card className="bg-navy p-5 text-center text-cream">
+        <div className="mb-2 flex items-center justify-center">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-red-500/20 px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-red-200">
+            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-400" />
+            En vivo
+          </span>
+        </div>
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+          <span className="truncate text-right text-sm font-semibold sm:text-base">
             {partido.equipo_local?.nombre ?? `#${partido.equipo_local_id}`}
           </span>
-          <span className="heading text-4xl text-navy">
+          <span className="heading text-5xl leading-none">
             {partido.goles_local}
-            <span className="mx-2 text-navy/30">:</span>
+            <span className="mx-2 text-cream/40">:</span>
             {partido.goles_visitante}
           </span>
-          <span className="flex-1 truncate text-left font-semibold text-navy">
+          <span className="truncate text-left text-sm font-semibold sm:text-base">
             {partido.equipo_visitante?.nombre ?? `#${partido.equipo_visitante_id}`}
           </span>
         </div>
@@ -204,6 +223,7 @@ function PlanillaActiva({
         <div className="grid gap-3 sm:grid-cols-2">
           <LadoPanel
             titulo={partido.equipo_local?.nombre ?? "Local"}
+            ladoLabel="Local"
             jugadores={rostersReq.data?.local ?? []}
             jugadorSel={jugadorLocal}
             onSelJugador={setJugadorLocal}
@@ -212,6 +232,7 @@ function PlanillaActiva({
           />
           <LadoPanel
             titulo={partido.equipo_visitante?.nombre ?? "Visitante"}
+            ladoLabel="Visitante"
             jugadores={rostersReq.data?.visitante ?? []}
             jugadorSel={jugadorVisitante}
             onSelJugador={setJugadorVisitante}
@@ -245,6 +266,7 @@ function PlanillaActiva({
 
 function LadoPanel({
   titulo,
+  ladoLabel,
   jugadores,
   jugadorSel,
   onSelJugador,
@@ -252,6 +274,7 @@ function LadoPanel({
   busy,
 }: {
   titulo: string;
+  ladoLabel: string;
   jugadores: Jugador[];
   jugadorSel: string;
   onSelJugador: (v: string) => void;
@@ -260,7 +283,7 @@ function LadoPanel({
 }) {
   return (
     <Card className="space-y-3 p-4">
-      <h4 className="heading text-lg text-navy">{titulo}</h4>
+      <h4 className="heading text-xl text-navy">{titulo}</h4>
       <Select
         label="Jugador"
         value={jugadorSel}
@@ -271,25 +294,35 @@ function LadoPanel({
           label: `#${j.numero_camiseta} ${j.nombre}`,
         }))}
       />
-      <div className="grid grid-cols-3 gap-2">
-        <Button size="sm" onClick={() => onRegistrar("GOL")} disabled={busy}>
-          ⚽ Gol
-        </Button>
+      <Button
+        size="lg"
+        className="w-full"
+        onClick={() => onRegistrar("GOL")}
+        disabled={busy}
+        aria-label={`Registrar gol de ${ladoLabel}`}
+      >
+        ⚽ Gol {ladoLabel}
+      </Button>
+      <div className="grid grid-cols-2 gap-2">
         <Button
-          size="sm"
+          size="md"
           variant="ghost"
+          className="border-amber-400 text-amber-700 hover:bg-amber-50"
           onClick={() => onRegistrar("TARJETA_AMARILLA")}
           disabled={busy}
+          aria-label={`Registrar tarjeta amarilla de ${ladoLabel}`}
         >
-          🟨
+          🟨 Amarilla
         </Button>
         <Button
-          size="sm"
+          size="md"
           variant="ghost"
+          className="border-red-400 text-red-700 hover:bg-red-50"
           onClick={() => onRegistrar("TARJETA_ROJA")}
           disabled={busy}
+          aria-label={`Registrar tarjeta roja de ${ladoLabel}`}
         >
-          🟥
+          🟥 Roja
         </Button>
       </div>
     </Card>

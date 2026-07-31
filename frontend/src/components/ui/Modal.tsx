@@ -37,7 +37,7 @@ export function Modal({
           <h3 className="heading text-2xl text-navy">{title}</h3>
           <button
             onClick={onClose}
-            className="rounded-md p-1 text-navy/50 hover:bg-navy/10"
+            className="rounded-md p-1 text-navy/60 hover:bg-navy/10"
             aria-label="Cerrar"
           >
             <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>

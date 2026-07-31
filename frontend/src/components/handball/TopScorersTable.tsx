@@ -32,7 +32,7 @@ export function TopScorersTable({ goleadores }: { goleadores: Goleador[] }) {
             <p className="truncate text-sm font-semibold text-navy">
               {g.nombre_jugador}
             </p>
-            <p className="truncate text-xs text-navy/50">{g.nombre_equipo}</p>
+            <p className="truncate text-xs text-navy/60">{g.nombre_equipo}</p>
           </div>
           <span className="heading text-xl text-gold-dark">{g.goles}</span>
         </li>

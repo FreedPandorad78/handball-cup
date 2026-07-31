@@ -1,29 +1,25 @@
-export type Categoria =
-  | "CADETE_MASCULINO"
-  | "CADETE_FEMENINO"
-  | "INFANTIL_MASCULINO";
+// Las categorías viven en un único lugar (lib/categories) y se reexportan aquí
+// para no romper los imports existentes desde "api/types".
+import {
+  CATEGORIAS,
+  CATEGORIA_LABEL,
+  categoriaLabel,
+  categoriaOptions,
+  type Categoria,
+} from "../lib/categories";
+
+export { CATEGORIAS, CATEGORIA_LABEL, categoriaLabel, categoriaOptions };
+export type { Categoria };
 
 export type EstadoPartido = "PROGRAMADO" | "EN_CURSO" | "FINALIZADO";
 
 export type TipoEvento = "GOL" | "TARJETA_AMARILLA" | "TARJETA_ROJA";
-
-export const CATEGORIAS: Categoria[] = [
-  "CADETE_MASCULINO",
-  "CADETE_FEMENINO",
-  "INFANTIL_MASCULINO",
-];
 
 export const ESTADOS: EstadoPartido[] = [
   "PROGRAMADO",
   "EN_CURSO",
   "FINALIZADO",
 ];
-
-export const CATEGORIA_LABEL: Record<Categoria, string> = {
-  CADETE_MASCULINO: "Cadete Masculino",
-  CADETE_FEMENINO: "Cadete Femenino",
-  INFANTIL_MASCULINO: "Infantil Masculino",
-};
 
 export const ESTADO_LABEL: Record<EstadoPartido, string> = {
   PROGRAMADO: "Programado",

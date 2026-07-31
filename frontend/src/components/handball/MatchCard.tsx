@@ -53,7 +53,7 @@ export function MatchCard({
           ) : (
             <span className="heading text-2xl text-navy/40">VS</span>
           )}
-          <span className="mt-1 text-xs text-navy/50">
+          <span className="mt-1 text-xs text-navy/60">
             {formatFecha(partido.fecha)} · {partido.hora}
           </span>
           {partido.cancha && (

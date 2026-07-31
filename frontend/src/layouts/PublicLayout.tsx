@@ -54,7 +54,7 @@ export function PublicLayout() {
         <Outlet />
       </main>
 
-      <footer className="hidden border-t border-navy/10 py-6 text-center text-xs text-navy/50 md:block">
+      <footer className="hidden border-t border-navy/10 py-6 text-center text-xs text-navy/60 md:block">
         © {new Date().getFullYear()} Medellín Handball Cup
       </footer>
 

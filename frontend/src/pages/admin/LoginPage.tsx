@@ -81,7 +81,7 @@ export function LoginPage() {
           </Button>
           <Link
             to="/"
-            className="block text-center text-xs text-navy/50 hover:text-gold-dark"
+            className="block text-center text-xs text-navy/60 hover:text-gold-dark"
           >
             ← Volver al sitio público
           </Link>

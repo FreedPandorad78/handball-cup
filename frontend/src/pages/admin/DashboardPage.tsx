@@ -65,10 +65,19 @@ export function DashboardPage() {
         <h3 className="heading mb-3 text-xl text-navy">Acciones rápidas</h3>
         <div className="grid gap-3 sm:grid-cols-2">
           {ACCIONES.map((a) => (
-            <Link key={a.to} to={a.to}>
-              <Card className="p-4 transition-transform hover:-translate-y-0.5">
-                <p className="font-semibold text-navy">{a.label}</p>
-                <p className="text-sm text-navy/50">{a.desc}</p>
+            <Link
+              key={a.to}
+              to={a.to}
+              className="rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+            >
+              <Card className="flex items-center justify-between gap-3 p-5 transition-transform hover:-translate-y-0.5">
+                <div>
+                  <p className="text-lg font-semibold text-navy">{a.label}</p>
+                  <p className="text-sm text-navy/60">{a.desc}</p>
+                </div>
+                <span className="heading text-2xl text-gold-dark" aria-hidden="true">
+                  →
+                </span>
               </Card>
             </Link>
           ))}
@@ -82,7 +91,7 @@ function Stat({ label, value }: { label: string; value: number }) {
   return (
     <Card className="p-4 text-center">
       <p className="heading text-4xl text-gold-dark">{value}</p>
-      <p className="text-xs uppercase tracking-wide text-navy/50">{label}</p>
+      <p className="text-xs uppercase tracking-wide text-navy/60">{label}</p>
     </Card>
   );
 }

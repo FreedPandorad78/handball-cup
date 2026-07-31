@@ -102,20 +102,37 @@ export function EquiposAdminPage() {
       ) : (
         <div className="space-y-2">
           {data.map((equipo) => (
-            <Card key={equipo.id} className="flex items-center gap-3 p-3">
-              <TeamCrest nombre={equipo.nombre} logoUrl={equipo.logo_url} />
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold text-navy">{equipo.nombre}</p>
-                <p className="text-xs text-navy/50">
-                  {CATEGORIA_LABEL[equipo.categoria]}
-                </p>
+            <Card
+              key={equipo.id}
+              className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center"
+            >
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                <TeamCrest nombre={equipo.nombre} logoUrl={equipo.logo_url} />
+                <div className="min-w-0">
+                  <p className="truncate font-semibold text-navy">
+                    {equipo.nombre}
+                  </p>
+                  <p className="text-xs text-navy/60">
+                    {CATEGORIA_LABEL[equipo.categoria]}
+                  </p>
+                </div>
               </div>
-              <Button variant="ghost" size="sm" onClick={() => abrirEdicion(equipo)}>
-                Editar
-              </Button>
-              <Button variant="danger" size="sm" onClick={() => eliminar(equipo)}>
-                Eliminar
-              </Button>
+              <div className="flex justify-end gap-2">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => abrirEdicion(equipo)}
+                >
+                  Editar
+                </Button>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  onClick={() => eliminar(equipo)}
+                >
+                  Eliminar
+                </Button>
+              </div>
             </Card>
           ))}
         </div>

@@ -24,7 +24,7 @@ export function StandingsTable({ filas }: { filas: PosicionFila[] }) {
     <div className="overflow-x-auto">
       <table className="w-full min-w-[420px] border-collapse text-sm">
         <thead>
-          <tr className="border-b border-navy/10 text-xs uppercase text-navy/50">
+          <tr className="border-b border-navy/10 text-xs uppercase text-navy/60">
             <th className="py-2 pl-2 text-left font-semibold">#</th>
             <th className="py-2 text-left font-semibold">Equipo</th>
             {COLS.map((c) => (
