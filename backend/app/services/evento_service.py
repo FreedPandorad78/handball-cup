@@ -3,6 +3,7 @@ from app.models import Evento, Jugador
 from app.models.evento import TipoEventoEnum
 from app.models.partido import EstadoPartidoEnum
 from app.services.partido_service import get_partido_or_404
+from app.utils.constants import MAX_AMONESTACIONES_JUGADOR, MAX_GOLES_POR_EQUIPO
 from app.utils.errors import ConflictError, NotFoundError, ValidationError
 
 
@@ -37,18 +38,51 @@ def _recalcular_marcador(partido):
     ).count()
 
 
+def _resecuenciar_goles(partido_id, equipo_id):
+    """Reasigna orden_en_equipo consecutivo (sin huecos) a los goles del equipo."""
+    goles = (
+        Evento.query.filter_by(
+            partido_id=partido_id, equipo_id=equipo_id, tipo=TipoEventoEnum.GOL
+        )
+        .order_by(Evento.minuto.asc(), Evento.id.asc())
+        .all()
+    )
+    for i, gol in enumerate(goles, start=1):
+        gol.orden_en_equipo = i
+
+
+def _jugador_descalificado(partido_id, jugador_id):
+    """Un jugador con tarjeta roja queda descalificado el resto del partido."""
+    if jugador_id is None:
+        return False
+    return (
+        Evento.query.filter_by(
+            partido_id=partido_id,
+            jugador_id=jugador_id,
+            tipo=TipoEventoEnum.TARJETA_ROJA,
+        ).first()
+        is not None
+    )
+
+
 def create_evento(data):
     partido = get_partido_or_404(data["partido_id"])
 
     if partido.estado != EstadoPartidoEnum.EN_CURSO:
-        raise ConflictError(
-            "Solo se pueden registrar eventos en partidos EN_CURSO"
-        )
+        raise ConflictError("Solo se pueden registrar eventos en partidos EN_CURSO")
 
     equipo_id = data["equipo_id"]
     if equipo_id not in (partido.equipo_local_id, partido.equipo_visitante_id):
         raise ValidationError(
             details={"equipo_id": "El equipo no participa en este partido"}
+        )
+
+    tipo = data["tipo"]
+    minuto = data["minuto"]
+    limite_minuto = partido.duracion_tiempo * 2
+    if minuto > limite_minuto:
+        raise ValidationError(
+            details={"minuto": f"El minuto no puede superar {limite_minuto}"}
         )
 
     jugador_id = data.get("jugador_id")
@@ -60,19 +94,48 @@ def create_evento(data):
             raise ValidationError(
                 details={"jugador_id": "El jugador no pertenece al equipo indicado"}
             )
+        # Disciplina: un jugador descalificado (roja) no puede tener más eventos.
+        if _jugador_descalificado(partido.id, jugador_id):
+            raise ConflictError(
+                "El jugador está descalificado y no puede registrar más eventos"
+            )
+        # Disciplina: máximo 1 amonestación (amarilla) por jugador.
+        if tipo == TipoEventoEnum.TARJETA_AMARILLA.value:
+            amonestaciones = Evento.query.filter_by(
+                partido_id=partido.id,
+                jugador_id=jugador_id,
+                tipo=TipoEventoEnum.TARJETA_AMARILLA,
+            ).count()
+            if amonestaciones >= MAX_AMONESTACIONES_JUGADOR:
+                raise ConflictError(
+                    "El jugador ya tiene una amonestación en este partido"
+                )
+
+    orden = None
+    if tipo == TipoEventoEnum.GOL.value:
+        goles_equipo = Evento.query.filter_by(
+            partido_id=partido.id, equipo_id=equipo_id, tipo=TipoEventoEnum.GOL
+        ).count()
+        if goles_equipo >= MAX_GOLES_POR_EQUIPO:
+            raise ConflictError(
+                f"Límite de {MAX_GOLES_POR_EQUIPO} goles por equipo alcanzado"
+            )
+        orden = goles_equipo + 1
 
     evento = Evento(
         partido_id=partido.id,
         jugador_id=jugador_id,
         equipo_id=equipo_id,
-        tipo=data["tipo"],
-        minuto=data["minuto"],
+        tipo=tipo,
+        minuto=minuto,
+        tiempo=partido.tiempo_actual(),
+        orden_en_equipo=orden,
     )
 
     try:
         db.session.add(evento)
         db.session.flush()
-        if data["tipo"] == TipoEventoEnum.GOL.value:
+        if tipo == TipoEventoEnum.GOL.value:
             _recalcular_marcador(partido)
         db.session.commit()
     except Exception:
@@ -87,17 +150,35 @@ def delete_evento(evento_id):
     partido = evento.partido
 
     if partido.estado != EstadoPartidoEnum.EN_CURSO:
-        raise ConflictError(
-            "Solo se pueden eliminar eventos de partidos EN_CURSO"
-        )
+        raise ConflictError("Solo se pueden eliminar eventos de partidos EN_CURSO")
+
+    era_gol = evento.tipo == TipoEventoEnum.GOL
+    equipo_id = evento.equipo_id
 
     try:
         db.session.delete(evento)
         db.session.flush()
-        _recalcular_marcador(partido)
+        if era_gol:
+            _resecuenciar_goles(partido.id, equipo_id)
+            _recalcular_marcador(partido)
         db.session.commit()
     except Exception:
         db.session.rollback()
         raise
 
     return {"deleted": evento_id, "partido": partido.to_dict()}
+
+
+def deshacer_ultimo_evento(partido_id):
+    """Elimina el evento más reciente del partido (deshacer del planillero)."""
+    partido = get_partido_or_404(partido_id)
+    if partido.estado != EstadoPartidoEnum.EN_CURSO:
+        raise ConflictError("Solo se puede deshacer en partidos EN_CURSO")
+    ultimo = (
+        Evento.query.filter_by(partido_id=partido_id)
+        .order_by(Evento.id.desc())
+        .first()
+    )
+    if ultimo is None:
+        raise NotFoundError("No hay eventos para deshacer")
+    return delete_evento(ultimo.id)

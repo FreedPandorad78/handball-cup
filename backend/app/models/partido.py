@@ -10,6 +10,11 @@ class EstadoPartidoEnum(str, enum.Enum):
     FINALIZADO = "FINALIZADO"
 
 
+class TiempoEnum(str, enum.Enum):
+    PRIMER_TIEMPO = "PRIMER_TIEMPO"
+    SEGUNDO_TIEMPO = "SEGUNDO_TIEMPO"
+
+
 class Partido(db.Model):
     __tablename__ = "partidos"
 
@@ -32,6 +37,18 @@ class Partido(db.Model):
         db.Enum(CategoriaEnum, native_enum=False, length=30), nullable=False
     )
     fase = db.Column(db.String(50))
+
+    # Cronómetro del acta (timestamps de cada tiempo) y duración configurable.
+    # server_default asegura que las filas existentes reciban 30 en la migración.
+    duracion_tiempo = db.Column(
+        db.Integer, nullable=False, default=30, server_default="30"
+    )
+    inicio_t1 = db.Column(db.DateTime(timezone=True), nullable=True)
+    fin_t1 = db.Column(db.DateTime(timezone=True), nullable=True)
+    inicio_t2 = db.Column(db.DateTime(timezone=True), nullable=True)
+    fin_t2 = db.Column(db.DateTime(timezone=True), nullable=True)
+    observaciones = db.Column(db.String(1000), nullable=True)
+
     created_at = db.Column(
         db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
     )
@@ -50,6 +67,9 @@ class Partido(db.Model):
         back_populates="partidos_visitante",
     )
     eventos = db.relationship("Evento", back_populates="partido", lazy="dynamic")
+    tiempos_muertos = db.relationship(
+        "TiempoMuerto", back_populates="partido", lazy="dynamic"
+    )
 
     __table_args__ = (
         db.CheckConstraint(
@@ -58,8 +78,22 @@ class Partido(db.Model):
         ),
     )
 
-    def to_dict(self):
-        return {
+    @property
+    def esta_finalizado(self):
+        return self.estado == EstadoPartidoEnum.FINALIZADO
+
+    def tiempo_actual(self):
+        """Deduce el tiempo en juego a partir del cronómetro."""
+        if self.inicio_t2 and not self.fin_t2:
+            return TiempoEnum.SEGUNDO_TIEMPO.value
+        if self.inicio_t1 and not self.fin_t1:
+            return TiempoEnum.PRIMER_TIEMPO.value
+        return None
+
+    def to_dict(self, public=False):
+        # Regla del acta: el público solo ve el marcador cuando FINALIZADO.
+        ocultar_marcador = public and not self.esta_finalizado
+        data = {
             "id": self.id,
             "equipo_local_id": self.equipo_local_id,
             "equipo_visitante_id": self.equipo_visitante_id,
@@ -71,10 +105,23 @@ class Partido(db.Model):
             "hora": self.hora.strftime("%H:%M") if self.hora else None,
             "cancha": self.cancha,
             "estado": self.estado.value,
-            "goles_local": self.goles_local,
-            "goles_visitante": self.goles_visitante,
+            "goles_local": None if ocultar_marcador else self.goles_local,
+            "goles_visitante": None if ocultar_marcador else self.goles_visitante,
+            "marcador_visible": not ocultar_marcador,
             "categoria": self.categoria.value,
             "fase": self.fase,
+            "duracion_tiempo": self.duracion_tiempo,
+            "tiempo_actual": self.tiempo_actual(),
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
+        if not public:
+            # Detalle de cronómetro solo para vistas privadas (admin/acta).
+            data["cronometro"] = {
+                "inicio_t1": self.inicio_t1.isoformat() if self.inicio_t1 else None,
+                "fin_t1": self.fin_t1.isoformat() if self.fin_t1 else None,
+                "inicio_t2": self.inicio_t2.isoformat() if self.inicio_t2 else None,
+                "fin_t2": self.fin_t2.isoformat() if self.fin_t2 else None,
+            }
+            data["observaciones"] = self.observaciones
+        return data

@@ -1,5 +1,5 @@
 from flask import Blueprint, request
-from flask_jwt_extended import jwt_required
+from flask_jwt_extended import get_jwt_identity, jwt_required
 
 from app.schemas import partido_schema
 from app.schemas.partido_schema import (
@@ -14,7 +14,13 @@ from app.utils.responses import success
 partidos_bp = Blueprint("partidos", __name__)
 
 
+def _es_admin():
+    """True si la petición trae un JWT válido (admin). El público no lo trae."""
+    return get_jwt_identity() is not None
+
+
 @partidos_bp.get("/partidos")
+@jwt_required(optional=True)
 def listar_partidos():
     categoria = request.args.get("categoria")
     estado = request.args.get("estado")
@@ -32,14 +38,15 @@ def listar_partidos():
 
     return success(
         partido_service.list_partidos(
-            categoria=categoria, estado=estado, fecha=fecha
+            categoria=categoria, estado=estado, fecha=fecha, public=not _es_admin()
         )
     )
 
 
 @partidos_bp.get("/partidos/<int:partido_id>")
+@jwt_required(optional=True)
 def obtener_partido(partido_id):
-    return success(partido_service.get_partido(partido_id))
+    return success(partido_service.get_partido(partido_id, public=not _es_admin()))
 
 
 @partidos_bp.post("/partidos")
@@ -61,3 +68,37 @@ def actualizar_partido(partido_id):
 def eliminar_partido(partido_id):
     partido_service.delete_partido(partido_id)
     return success({"deleted": partido_id})
+
+
+# --- Flujo de estado / cronómetro (privado) ------------------------------
+
+@partidos_bp.post("/partidos/<int:partido_id>/iniciar")
+@jwt_required()
+def iniciar(partido_id):
+    return success(partido_service.iniciar_partido(partido_id))
+
+
+@partidos_bp.post("/partidos/<int:partido_id>/fin-primer-tiempo")
+@jwt_required()
+def fin_primer_tiempo(partido_id):
+    return success(partido_service.fin_primer_tiempo(partido_id))
+
+
+@partidos_bp.post("/partidos/<int:partido_id>/iniciar-segundo-tiempo")
+@jwt_required()
+def iniciar_segundo_tiempo(partido_id):
+    return success(partido_service.iniciar_segundo_tiempo(partido_id))
+
+
+@partidos_bp.post("/partidos/<int:partido_id>/finalizar")
+@jwt_required()
+def finalizar(partido_id):
+    data = request.get_json(silent=True) or {}
+    observaciones = data.get("observaciones")
+    return success(partido_service.finalizar_partido(partido_id, observaciones))
+
+
+@partidos_bp.get("/partidos/<int:partido_id>/acta")
+@jwt_required()
+def acta(partido_id):
+    return success(partido_service.get_acta(partido_id))

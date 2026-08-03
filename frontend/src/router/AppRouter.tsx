@@ -8,6 +8,7 @@ import { FixturePage } from "../pages/public/FixturePage";
 import { EquiposPage } from "../pages/public/EquiposPage";
 import { EstadisticasPage } from "../pages/public/EstadisticasPage";
 import { AgendaPage } from "../pages/public/AgendaPage";
+import { GaleriaPage } from "../pages/public/GaleriaPage";
 import { TransmisionesPage } from "../pages/public/TransmisionesPage";
 
 import { LoginPage } from "../pages/admin/LoginPage";
@@ -16,6 +17,7 @@ import { EquiposAdminPage } from "../pages/admin/EquiposAdminPage";
 import { JugadoresAdminPage } from "../pages/admin/JugadoresAdminPage";
 import { PartidosAdminPage } from "../pages/admin/PartidosAdminPage";
 import { PlanillaPage } from "../pages/admin/PlanillaPage";
+import { GaleriaAdminPage } from "../pages/admin/GaleriaAdminPage";
 
 export function AppRouter() {
   return (
@@ -27,6 +29,7 @@ export function AppRouter() {
           <Route path="equipos" element={<EquiposPage />} />
           <Route path="estadisticas" element={<EstadisticasPage />} />
           <Route path="agenda" element={<AgendaPage />} />
+          <Route path="galeria" element={<GaleriaPage />} />
           <Route path="transmisiones" element={<TransmisionesPage />} />
         </Route>
 
@@ -40,6 +43,7 @@ export function AppRouter() {
             <Route path="jugadores" element={<JugadoresAdminPage />} />
             <Route path="partidos" element={<PartidosAdminPage />} />
             <Route path="planilla" element={<PlanillaPage />} />
+            <Route path="galeria" element={<GaleriaAdminPage />} />
           </Route>
         </Route>
 

@@ -1,5 +1,17 @@
 import { client, unwrap } from "./client";
-import type { Categoria, EstadoPartido, Partido } from "./types";
+import type {
+  Categoria,
+  EstadoPartido,
+  Evento,
+  Partido,
+  TiempoMuerto,
+} from "./types";
+
+export interface Acta {
+  partido: Partido;
+  eventos: Evento[];
+  tiempos_muertos: TiempoMuerto[];
+}
 
 export interface PartidoInput {
   equipo_local_id: number;
@@ -43,5 +55,52 @@ export const partidosApi = {
 
   async remove(id: number): Promise<void> {
     await client.delete(`/partidos/${id}`);
+  },
+
+  // Flujo de estado / cronómetro del acta.
+  async iniciar(id: number): Promise<Partido> {
+    const res = await client.post<{ data: Partido }>(`/partidos/${id}/iniciar`);
+    return unwrap(res.data);
+  },
+
+  async finPrimerTiempo(id: number): Promise<Partido> {
+    const res = await client.post<{ data: Partido }>(
+      `/partidos/${id}/fin-primer-tiempo`,
+    );
+    return unwrap(res.data);
+  },
+
+  async iniciarSegundoTiempo(id: number): Promise<Partido> {
+    const res = await client.post<{ data: Partido }>(
+      `/partidos/${id}/iniciar-segundo-tiempo`,
+    );
+    return unwrap(res.data);
+  },
+
+  async finalizar(id: number, observaciones?: string): Promise<Partido> {
+    const res = await client.post<{ data: Partido }>(
+      `/partidos/${id}/finalizar`,
+      { observaciones },
+    );
+    return unwrap(res.data);
+  },
+
+  async acta(id: number): Promise<Acta> {
+    const res = await client.get<{ data: Acta }>(`/partidos/${id}/acta`);
+    return unwrap(res.data);
+  },
+};
+
+export const tiemposMuertosApi = {
+  async create(input: {
+    partido_id: number;
+    equipo_id: number;
+    minuto: number;
+  }): Promise<TiempoMuerto> {
+    const res = await client.post<{ data: TiempoMuerto }>(
+      "/tiempos-muertos",
+      input,
+    );
+    return unwrap(res.data);
   },
 };

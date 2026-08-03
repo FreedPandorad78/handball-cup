@@ -1,4 +1,3 @@
-import { Link } from "react-router-dom";
 import type { Partido } from "../../api/types";
 import { CATEGORIA_LABEL } from "../../api/types";
 import { formatFecha } from "../../lib/format";
@@ -18,7 +17,11 @@ export function MatchCard({
   partido: Partido;
   highlight?: boolean;
 }) {
-  const mostrarMarcador = partido.estado !== "PROGRAMADO";
+  // El backend expone marcador_visible: solo se muestra el marcador cuando el
+  // partido está FINALIZADO (o si un admin autenticado consulta).
+  const mostrarMarcador =
+    partido.marcador_visible && partido.goles_local !== null;
+  const enVivo = partido.estado === "EN_CURSO";
 
   return (
     <Card
@@ -50,6 +53,8 @@ export function MatchCard({
               <span className="mx-1 text-navy/30">:</span>
               {partido.goles_visitante}
             </span>
+          ) : enVivo ? (
+            <span className="heading text-xl text-red-600">En vivo</span>
           ) : (
             <span className="heading text-2xl text-navy/40">VS</span>
           )}
@@ -71,15 +76,6 @@ export function MatchCard({
           </span>
         </div>
       </div>
-
-      {partido.estado !== "PROGRAMADO" && (
-        <Link
-          to={`/fixture?partido=${partido.id}`}
-          className="block border-t border-navy/5 py-2 text-center text-xs font-semibold uppercase tracking-wide text-gold-dark hover:bg-cream/60"
-        >
-          Ver detalle
-        </Link>
-      )}
     </Card>
   );
 }

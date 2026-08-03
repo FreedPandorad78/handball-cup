@@ -1,11 +1,18 @@
+from datetime import datetime, timezone
+
 from app.extensions import db
-from app.models import Partido
+from app.models import Evento, Partido, TiempoMuerto
+from app.models.partido import EstadoPartidoEnum
 from app.services.equipo_service import get_equipo_or_404
 from app.utils.constants import TRANSICIONES_ESTADO
 from app.utils.errors import ConflictError, NotFoundError, ValidationError
 
 
-def list_partidos(categoria=None, estado=None, fecha=None):
+def _now():
+    return datetime.now(timezone.utc)
+
+
+def list_partidos(categoria=None, estado=None, fecha=None, public=False):
     query = Partido.query
     if categoria:
         query = query.filter(Partido.categoria == categoria)
@@ -14,7 +21,7 @@ def list_partidos(categoria=None, estado=None, fecha=None):
     if fecha is not None:
         query = query.filter(Partido.fecha == fecha)
     partidos = query.order_by(Partido.fecha.asc(), Partido.hora.asc()).all()
-    return [p.to_dict() for p in partidos]
+    return [p.to_dict(public=public) for p in partidos]
 
 
 def get_partido_or_404(partido_id):
@@ -24,8 +31,8 @@ def get_partido_or_404(partido_id):
     return partido
 
 
-def get_partido(partido_id):
-    return get_partido_or_404(partido_id).to_dict()
+def get_partido(partido_id, public=False):
+    return get_partido_or_404(partido_id).to_dict(public=public)
 
 
 def create_partido(data):
@@ -92,3 +99,73 @@ def delete_partido(partido_id):
     partido = get_partido_or_404(partido_id)
     db.session.delete(partido)
     db.session.commit()
+
+
+# --- Flujo de estado / cronómetro del acta -------------------------------
+
+def iniciar_partido(partido_id):
+    partido = get_partido_or_404(partido_id)
+    if partido.estado != EstadoPartidoEnum.PROGRAMADO:
+        raise ConflictError("Solo se puede iniciar un partido PROGRAMADO")
+    partido.estado = EstadoPartidoEnum.EN_CURSO
+    partido.inicio_t1 = _now()
+    db.session.commit()
+    return partido.to_dict()
+
+
+def fin_primer_tiempo(partido_id):
+    partido = get_partido_or_404(partido_id)
+    if partido.estado != EstadoPartidoEnum.EN_CURSO or not partido.inicio_t1:
+        raise ConflictError("El primer tiempo no está en curso")
+    if partido.fin_t1:
+        raise ConflictError("El primer tiempo ya finalizó")
+    partido.fin_t1 = _now()
+    db.session.commit()
+    return partido.to_dict()
+
+
+def iniciar_segundo_tiempo(partido_id):
+    partido = get_partido_or_404(partido_id)
+    if not partido.fin_t1:
+        raise ConflictError("Primero debe finalizar el primer tiempo")
+    if partido.inicio_t2:
+        raise ConflictError("El segundo tiempo ya inició")
+    partido.inicio_t2 = _now()
+    db.session.commit()
+    return partido.to_dict()
+
+
+def finalizar_partido(partido_id, observaciones=None):
+    partido = get_partido_or_404(partido_id)
+    if partido.estado != EstadoPartidoEnum.EN_CURSO:
+        raise ConflictError("Solo se puede finalizar un partido EN_CURSO")
+    ahora = _now()
+    if not partido.fin_t1:
+        partido.fin_t1 = ahora
+    if not partido.fin_t2:
+        partido.fin_t2 = ahora
+    partido.estado = EstadoPartidoEnum.FINALIZADO
+    if observaciones is not None:
+        partido.observaciones = observaciones
+    db.session.commit()
+    return partido.to_dict()
+
+
+def get_acta(partido_id):
+    """Acta completa (admin): partido + eventos + tiempos muertos, sin filtros."""
+    partido = get_partido_or_404(partido_id)
+    eventos = (
+        Evento.query.filter_by(partido_id=partido_id)
+        .order_by(Evento.minuto.asc(), Evento.id.asc())
+        .all()
+    )
+    tiempos_muertos = (
+        TiempoMuerto.query.filter_by(partido_id=partido_id)
+        .order_by(TiempoMuerto.minuto.asc())
+        .all()
+    )
+    return {
+        "partido": partido.to_dict(public=False),
+        "eventos": [e.to_dict() for e in eventos],
+        "tiempos_muertos": [tm.to_dict() for tm in tiempos_muertos],
+    }

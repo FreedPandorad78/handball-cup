@@ -1,8 +1,9 @@
 from flask import Blueprint, request
-from flask_jwt_extended import jwt_required
+from flask_jwt_extended import get_jwt_identity, jwt_required
 
 from app.schemas import evento_schema
-from app.services import evento_service
+from app.services import evento_service, partido_service
+from app.models.partido import EstadoPartidoEnum
 from app.utils.errors import ValidationError
 from app.utils.responses import success
 
@@ -10,14 +11,24 @@ eventos_bp = Blueprint("eventos", __name__)
 
 
 @eventos_bp.get("/eventos")
+@jwt_required(optional=True)
 def listar_eventos():
     raw = request.args.get("partido_id")
     if raw is None:
-        raise ValidationError(details={"partido_id": "El filtro partido_id es obligatorio"})
+        raise ValidationError(
+            details={"partido_id": "El filtro partido_id es obligatorio"}
+        )
     try:
         partido_id = int(raw)
     except ValueError:
         raise ValidationError(details={"partido_id": "Debe ser un entero"})
+
+    # Regla del acta: el público solo ve los eventos cuando el partido finalizó.
+    es_admin = get_jwt_identity() is not None
+    partido = partido_service.get_partido_or_404(partido_id)
+    if not es_admin and partido.estado != EstadoPartidoEnum.FINALIZADO:
+        return success([])
+
     return success(evento_service.list_eventos(partido_id))
 
 
@@ -32,3 +43,13 @@ def crear_evento():
 @jwt_required()
 def eliminar_evento(evento_id):
     return success(evento_service.delete_evento(evento_id))
+
+
+@eventos_bp.post("/eventos/deshacer")
+@jwt_required()
+def deshacer_evento():
+    data = request.get_json(silent=True) or {}
+    partido_id = data.get("partido_id")
+    if not isinstance(partido_id, int):
+        raise ValidationError(details={"partido_id": "partido_id es obligatorio"})
+    return success(evento_service.deshacer_ultimo_evento(partido_id))

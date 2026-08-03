@@ -18,3 +18,9 @@ TRANSICIONES_ESTADO = {
     EstadoPartidoEnum.EN_CURSO.value: {EstadoPartidoEnum.FINALIZADO.value},
     EstadoPartidoEnum.FINALIZADO.value: set(),
 }
+
+# Reglas de negocio del acta oficial de balonmano.
+DURACION_TIEMPO_DEFAULT = 30          # minutos por tiempo
+MAX_GOLES_POR_EQUIPO = 50             # límite de goles por equipo/partido
+MAX_TIEMPOS_MUERTOS = 3               # tiempos muertos por equipo/partido
+MAX_AMONESTACIONES_JUGADOR = 1        # amonestaciones (amarilla) por jugador/partido

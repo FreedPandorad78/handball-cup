@@ -52,6 +52,8 @@ export interface Jugador {
   updated_at: string | null;
 }
 
+export type Tiempo = "PRIMER_TIEMPO" | "SEGUNDO_TIEMPO";
+
 export interface Partido {
   id: number;
   equipo_local_id: number;
@@ -62,10 +64,15 @@ export interface Partido {
   hora: string;
   cancha: string | null;
   estado: EstadoPartido;
-  goles_local: number;
-  goles_visitante: number;
+  // El backend oculta el marcador (null) al público hasta FINALIZADO.
+  goles_local: number | null;
+  goles_visitante: number | null;
+  marcador_visible: boolean;
   categoria: Categoria;
   fase: string | null;
+  duracion_tiempo: number;
+  tiempo_actual: Tiempo | null;
+  observaciones?: string | null;
   created_at: string | null;
   updated_at: string | null;
 }
@@ -77,6 +84,27 @@ export interface Evento {
   equipo_id: number;
   tipo: TipoEvento;
   minuto: number;
+  tiempo: Tiempo | null;
+  orden_en_equipo: number | null;
+  created_at: string | null;
+}
+
+export interface TiempoMuerto {
+  id: number;
+  partido_id: number;
+  equipo_id: number;
+  numero: number;
+  minuto: number;
+  created_at: string | null;
+}
+
+export interface GaleriaFoto {
+  id: number;
+  anio: number;
+  titulo: string;
+  descripcion: string | null;
+  image_url: string;
+  categoria: Categoria | null;
   created_at: string | null;
 }
 

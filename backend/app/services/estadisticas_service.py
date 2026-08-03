@@ -20,7 +20,10 @@ def goleadores(categoria=None, limit=10):
         )
         .join(Evento, Evento.jugador_id == Jugador.id)
         .join(Equipo, Jugador.equipo_id == Equipo.id)
+        .join(Partido, Evento.partido_id == Partido.id)
         .filter(Evento.tipo == TipoEventoEnum.GOL)
+        # Regla del acta: las estadísticas solo consideran partidos FINALIZADOS.
+        .filter(Partido.estado == EstadoPartidoEnum.FINALIZADO)
     )
 
     if categoria:

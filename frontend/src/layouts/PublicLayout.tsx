@@ -1,5 +1,6 @@
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { BottomNav } from "../components/handball/BottomNav";
+import { SiteFooter } from "../components/handball/SiteFooter";
 
 const LOGO = "https://plotcom.com/mhc2023/appmhc/logoTrans.png";
 
@@ -9,6 +10,7 @@ const NAV = [
   { to: "/equipos", label: "Equipos" },
   { to: "/estadisticas", label: "Estadísticas" },
   { to: "/agenda", label: "Agenda" },
+  { to: "/galeria", label: "Galería" },
   { to: "/transmisiones", label: "Transmisiones" },
 ];
 
@@ -50,13 +52,13 @@ export function PublicLayout() {
         </div>
       </header>
 
-      <main className="with-bottom-nav mx-auto w-full max-w-5xl flex-1 px-4 py-6">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
         <Outlet />
       </main>
 
-      <footer className="hidden border-t border-navy/10 py-6 text-center text-xs text-navy/60 md:block">
-        © {new Date().getFullYear()} Medellín Handball Cup
-      </footer>
+      <div className="with-bottom-nav md:pb-0">
+        <SiteFooter />
+      </div>
 
       <BottomNav />
     </div>
