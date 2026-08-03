@@ -19,6 +19,7 @@ import { JugadoresAdminPage } from "../pages/admin/JugadoresAdminPage";
 import { PartidosAdminPage } from "../pages/admin/PartidosAdminPage";
 import { PlanillaPage } from "../pages/admin/PlanillaPage";
 import { GaleriaAdminPage } from "../pages/admin/GaleriaAdminPage";
+import { ActividadesAdminPage } from "../pages/admin/ActividadesAdminPage";
 
 export function AppRouter() {
   return (
@@ -46,6 +47,7 @@ export function AppRouter() {
             <Route path="partidos" element={<PartidosAdminPage />} />
             <Route path="planilla" element={<PlanillaPage />} />
             <Route path="galeria" element={<GaleriaAdminPage />} />
+            <Route path="agenda" element={<ActividadesAdminPage />} />
           </Route>
         </Route>
 

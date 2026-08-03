@@ -11,6 +11,7 @@ const NAV = [
   { to: "/admin/partidos", label: "Partidos" },
   { to: "/admin/planilla", label: "Planilla" },
   { to: "/admin/galeria", label: "Galería" },
+  { to: "/admin/agenda", label: "Agenda" },
 ];
 
 export function AdminLayout() {

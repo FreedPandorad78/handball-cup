@@ -4,7 +4,11 @@ from app.extensions import db
 from app.models import Equipo, Evento, Jugador, Partido
 from app.models.evento import TipoEventoEnum
 from app.models.partido import EstadoPartidoEnum
-from app.utils.constants import PUNTOS_EMPATE, PUNTOS_VICTORIA
+from app.utils.constants import (
+    PUNTOS_DERROTA,
+    PUNTOS_EMPATE,
+    PUNTOS_VICTORIA,
+)
 
 
 def goleadores(categoria=None, limit=10):
@@ -16,6 +20,7 @@ def goleadores(categoria=None, limit=10):
             Equipo.id.label("equipo_id"),
             Equipo.nombre.label("nombre_equipo"),
             Equipo.categoria.label("categoria"),
+            Equipo.grupo.label("grupo"),
             func.count(Evento.id).label("goles"),
         )
         .join(Evento, Evento.jugador_id == Jugador.id)
@@ -45,6 +50,7 @@ def goleadores(categoria=None, limit=10):
             "nombre_equipo": row.nombre_equipo,
             "foto_url": row.foto_url,
             "categoria": row.categoria.value,
+            "grupo": row.grupo,
             "goles": row.goles,
         }
         for row in query.all()
@@ -56,18 +62,20 @@ def _fila_vacia(equipo):
         "equipo_id": equipo.id,
         "nombre_equipo": equipo.nombre,
         "categoria": equipo.categoria.value,
-        "PJ": 0,
-        "PG": 0,
-        "PE": 0,
-        "PP": 0,
-        "GF": 0,
-        "GC": 0,
-        "DG": 0,
-        "PTS": 0,
+        "grupo": equipo.grupo,
+        "pj": 0,
+        "pg": 0,
+        "pe": 0,
+        "pp": 0,
+        "gf": 0,
+        "gc": 0,
+        "dg": 0,
+        "pts": 0,
     }
 
 
 def posiciones(categoria=None, grupo=None):
+    # Solo partidos FINALIZADO; se agrupa el cálculo por categoría + grupo.
     query = Partido.query.filter(Partido.estado == EstadoPartidoEnum.FINALIZADO)
     if categoria:
         query = query.filter(Partido.categoria == categoria)
@@ -87,32 +95,38 @@ def posiciones(categoria=None, grupo=None):
         visitante = _asegurar(p.equipo_visitante)
         gl, gv = p.goles_local, p.goles_visitante
 
-        local["PJ"] += 1
-        visitante["PJ"] += 1
-        local["GF"] += gl
-        local["GC"] += gv
-        visitante["GF"] += gv
-        visitante["GC"] += gl
+        local["pj"] += 1
+        visitante["pj"] += 1
+        local["gf"] += gl
+        local["gc"] += gv
+        visitante["gf"] += gv
+        visitante["gc"] += gl
 
         if gl > gv:
-            local["PG"] += 1
-            visitante["PP"] += 1
-            local["PTS"] += PUNTOS_VICTORIA
+            local["pg"] += 1
+            visitante["pp"] += 1
+            local["pts"] += PUNTOS_VICTORIA
+            visitante["pts"] += PUNTOS_DERROTA
         elif gl < gv:
-            visitante["PG"] += 1
-            local["PP"] += 1
-            visitante["PTS"] += PUNTOS_VICTORIA
+            visitante["pg"] += 1
+            local["pp"] += 1
+            visitante["pts"] += PUNTOS_VICTORIA
+            local["pts"] += PUNTOS_DERROTA
         else:
-            local["PE"] += 1
-            visitante["PE"] += 1
-            local["PTS"] += PUNTOS_EMPATE
-            visitante["PTS"] += PUNTOS_EMPATE
+            local["pe"] += 1
+            visitante["pe"] += 1
+            local["pts"] += PUNTOS_EMPATE
+            visitante["pts"] += PUNTOS_EMPATE
 
     for fila in tabla.values():
-        fila["DG"] = fila["GF"] - fila["GC"]
+        fila["dg"] = fila["gf"] - fila["gc"]
+        # Consistencia del acta: PJ debe igualar PG + PE + PP.
+        assert fila["pj"] == fila["pg"] + fila["pe"] + fila["pp"], (
+            f"Inconsistencia en posiciones: {fila['nombre_equipo']}"
+        )
 
+    # Orden: PTS desc, DG desc, GF desc, nombre asc (estable).
     return sorted(
         tabla.values(),
-        key=lambda f: (f["PTS"], f["DG"], f["GF"]),
-        reverse=True,
+        key=lambda f: (-f["pts"], -f["dg"], -f["gf"], f["nombre_equipo"]),
     )

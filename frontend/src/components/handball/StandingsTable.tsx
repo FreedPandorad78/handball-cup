@@ -2,12 +2,14 @@ import type { PosicionFila } from "../../api/types";
 import { EmptyState } from "../ui/EmptyState";
 
 const COLS = [
-  { key: "PJ", label: "PJ" },
-  { key: "PG", label: "PG" },
-  { key: "PE", label: "PE" },
-  { key: "PP", label: "PP" },
-  { key: "DG", label: "DG" },
-  { key: "PTS", label: "PTS" },
+  { key: "pj", label: "PJ" },
+  { key: "pg", label: "PG" },
+  { key: "pp", label: "PP" },
+  { key: "pe", label: "PE" },
+  { key: "gf", label: "GF" },
+  { key: "gc", label: "GC" },
+  { key: "dg", label: "DG" },
+  { key: "pts", label: "PTS" },
 ] as const;
 
 export function StandingsTable({ filas }: { filas: PosicionFila[] }) {
@@ -22,13 +24,16 @@ export function StandingsTable({ filas }: { filas: PosicionFila[] }) {
 
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[420px] border-collapse text-sm">
+      <table className="w-full min-w-[520px] border-collapse text-sm">
         <thead>
           <tr className="border-b border-navy/10 text-xs uppercase text-navy/60">
-            <th className="py-2 pl-2 text-left font-semibold">#</th>
+            <th className="w-8 py-2 pl-2 text-left font-semibold">#</th>
             <th className="py-2 text-left font-semibold">Equipo</th>
             {COLS.map((c) => (
-              <th key={c.key} className="px-2 py-2 text-center font-semibold">
+              <th
+                key={c.key}
+                className="w-9 px-1 py-2 text-center font-semibold"
+              >
                 {c.label}
               </th>
             ))}
@@ -41,19 +46,21 @@ export function StandingsTable({ filas }: { filas: PosicionFila[] }) {
               className="border-b border-navy/5 last:border-0"
             >
               <td className="py-2 pl-2 font-display text-navy/40">{i + 1}</td>
-              <td className="py-2 pr-2 font-semibold text-navy">
+              <td className="max-w-[9rem] truncate py-2 pr-2 font-semibold text-navy">
                 {fila.nombre_equipo}
               </td>
               {COLS.map((c) => (
                 <td
                   key={c.key}
-                  className={`px-2 py-2 text-center ${
-                    c.key === "PTS"
+                  className={`px-1 py-2 text-center ${
+                    c.key === "pts"
                       ? "font-display text-lg text-gold-dark"
-                      : "text-navy/70"
+                      : c.key === "dg"
+                        ? "font-semibold text-navy"
+                        : "text-navy/70"
                   }`}
                 >
-                  {fila[c.key]}
+                  {c.key === "dg" && fila.dg > 0 ? `+${fila.dg}` : fila[c.key]}
                 </td>
               ))}
             </tr>

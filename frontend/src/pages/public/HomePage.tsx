@@ -9,17 +9,19 @@ import type {
   Partido,
   PosicionFila,
 } from "../../api/types";
+import type { Categoria } from "../../api/types";
+import { CATEGORIAS, CATEGORIA_LABEL } from "../../api/types";
 import { useAsync } from "../../hooks/useAsync";
+import { useState } from "react";
 import { Card } from "../../components/ui/Card";
+import { Badge } from "../../components/ui/Badge";
 import { LoadingState } from "../../components/ui/LoadingState";
 import { ErrorState } from "../../components/ui/ErrorState";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Reveal } from "../../components/ui/Reveal";
 import { MatchCard } from "../../components/handball/MatchCard";
 import { TeamCrest } from "../../components/handball/TeamCrest";
-import { StandingsTable } from "../../components/handball/StandingsTable";
-import { TopScorersTable } from "../../components/handball/TopScorersTable";
-import { formatFecha } from "../../lib/format";
+import { iniciales, formatFecha } from "../../lib/format";
 
 interface HomeStats {
   equipos: number;
@@ -35,6 +37,9 @@ interface HomeData {
   fotos: GaleriaFoto[];
   heroFoto: string | null;
   stats: HomeStats;
+  categorias: Categoria[];
+  fechaInicio: string | null;
+  fechaFin: string | null;
 }
 
 export function HomePage() {
@@ -44,23 +49,34 @@ export function HomePage() {
         partidosApi.list({ estado: "EN_CURSO" }),
         partidosApi.list({ estado: "PROGRAMADO" }),
         estadisticasApi.posiciones(),
-        estadisticasApi.goleadores(undefined, 5),
+        estadisticasApi.goleadores(undefined, 8),
         galeriaApi.list().catch(() => []),
         equiposApi.list().catch(() => []),
         partidosApi.list({ estado: "FINALIZADO" }).catch(() => []),
       ]);
+
+    const categorias = CATEGORIAS.filter((c) =>
+      equipos.some((e) => e.categoria === c),
+    );
+    const fechas = [...enVivo, ...programados, ...finalizados]
+      .map((p) => p.fecha)
+      .sort();
+
     return {
       enVivo,
       proximos: programados.slice(0, 4),
-      posiciones: posiciones.slice(0, 5),
+      posiciones, // completa: se agrupa por categoría/grupo en el resumen
       goleadores,
       fotos: fotos.slice(0, 6),
       heroFoto: fotos[0]?.image_url ?? null,
       stats: {
         equipos: equipos.length,
         jugados: finalizados.length,
-        goles: posiciones.reduce((s, f) => s + f.GF, 0),
+        goles: posiciones.reduce((s, f) => s + f.gf, 0),
       },
+      categorias,
+      fechaInicio: fechas[0] ?? null,
+      fechaFin: fechas[fechas.length - 1] ?? null,
     };
   }, []);
 
@@ -76,6 +92,18 @@ export function HomePage() {
     <div className="space-y-14 pb-4">
       {/* 1–4. HERO full-bleed con foto + franja de partido destacado */}
       <Hero esVivo={esVivo} heroFoto={data.heroFoto} destacado={destacado} />
+
+      {/* Fallback: si NO hay partido en vivo, presentación del torneo */}
+      {!esVivo && (
+        <Reveal as="section">
+          <SobreTorneo
+            categorias={data.categorias}
+            equipos={data.stats.equipos}
+            fechaInicio={data.fechaInicio}
+            fechaFin={data.fechaFin}
+          />
+        </Reveal>
+      )}
 
       {/* 5. Más partidos */}
       {masPartidos.length > 0 && (
@@ -109,15 +137,13 @@ export function HomePage() {
               {data.goleadores.length === 0 ? (
                 <EmptyState title="Sin goles aún" />
               ) : (
-                <TopScorersTable goleadores={data.goleadores} />
+                <MiniGoleadores goleadores={data.goleadores} />
               )}
             </Card>
           </div>
           <div>
             <h3 className="heading mb-3 text-xl text-navy">Posiciones</h3>
-            <Card className="p-4">
-              <StandingsTable filas={data.posiciones} />
-            </Card>
+            <MiniStandings posiciones={data.posiciones} categorias={data.categorias} />
           </div>
         </div>
       </Reveal>
@@ -299,6 +325,213 @@ function FeaturedStrip({
         </Link>
       </div>
     </div>
+  );
+}
+
+/* ---------------- Fallback e insights ---------------- */
+
+function SobreTorneo({
+  categorias,
+  equipos,
+  fechaInicio,
+  fechaFin,
+}: {
+  categorias: Categoria[];
+  equipos: number;
+  fechaInicio: string | null;
+  fechaFin: string | null;
+}) {
+  const fechas =
+    fechaInicio && fechaFin
+      ? fechaInicio === fechaFin
+        ? formatFecha(fechaInicio)
+        : `${formatFecha(fechaInicio)} — ${formatFecha(fechaFin)}`
+      : "Por confirmar";
+
+  return (
+    <>
+      <SectionHead eyebrow="Bienvenido" titulo="Sobre el torneo" />
+      <Card className="p-6">
+        <p className="text-sm text-navy/70 sm:text-base">
+          La <strong className="text-navy">Medellín Handball Cup</strong> es un
+          torneo universitario de balonmano que reúne delegaciones de varias
+          ciudades y países. Aquí encuentras el fixture, los equipos, la agenda de
+          actividades y las estadísticas del torneo en un solo lugar.
+        </p>
+
+        <div className="mt-5 grid grid-cols-3 gap-3">
+          <InfoItem label="Fechas" value={fechas} />
+          <InfoItem label="Equipos" value={String(equipos)} />
+          <InfoItem label="Categorías" value={String(categorias.length || "—")} />
+        </div>
+
+        <div className="mt-5">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-navy/40">
+            Categorías participantes
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {categorias.length ? (
+              categorias.map((c) => (
+                <Badge key={c} tone="gold">
+                  {CATEGORIA_LABEL[c]}
+                </Badge>
+              ))
+            ) : (
+              <span className="text-sm text-navy/50">Por confirmar</span>
+            )}
+          </div>
+        </div>
+
+        <div className="mt-6 flex flex-wrap gap-2">
+          <Link
+            to="/fixture"
+            className="inline-flex min-h-[44px] items-center rounded-xl bg-gold px-5 py-2.5 text-sm font-semibold text-navy shadow-sm transition-all hover:bg-gold-dark active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-cream"
+          >
+            Ver Fixture
+          </Link>
+          <Link
+            to="/agenda"
+            className="inline-flex min-h-[44px] items-center rounded-xl border border-navy/20 px-5 py-2.5 text-sm font-semibold text-navy transition-colors hover:bg-navy/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-navy"
+          >
+            Agenda
+          </Link>
+          <Link
+            to="/estadisticas"
+            className="inline-flex min-h-[44px] items-center rounded-xl border border-navy/20 px-5 py-2.5 text-sm font-semibold text-navy transition-colors hover:bg-navy/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-navy"
+          >
+            Estadísticas
+          </Link>
+        </div>
+      </Card>
+    </>
+  );
+}
+
+function InfoItem({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl bg-navy/5 p-3 text-center">
+      <p className="truncate text-sm font-semibold text-navy">{value}</p>
+      <p className="mt-0.5 text-[10px] uppercase tracking-wide text-navy/50">
+        {label}
+      </p>
+    </div>
+  );
+}
+
+function MiniStandings({
+  posiciones,
+  categorias,
+}: {
+  posiciones: PosicionFila[];
+  categorias: Categoria[];
+}) {
+  const cats = categorias.length ? categorias : CATEGORIAS;
+  const [cat, setCat] = useState<Categoria>(cats[0]);
+  const activa = cats.includes(cat) ? cat : cats[0];
+  const filas = posiciones.filter((f) => f.categoria === activa);
+  const grupos = Array.from(new Set(filas.map((f) => f.grupo))).sort();
+
+  return (
+    <Card className="p-4">
+      {/* Tabs de categoría (scroll horizontal en móvil) */}
+      <div className="mb-3 flex gap-1 overflow-x-auto pb-1">
+        {cats.map((c) => (
+          <button
+            key={c}
+            onClick={() => setCat(c)}
+            aria-pressed={activa === c}
+            className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold transition-colors ${
+              activa === c
+                ? "bg-navy text-cream"
+                : "bg-navy/5 text-navy/70 hover:bg-navy/10"
+            }`}
+          >
+            {CATEGORIA_LABEL[c]}
+          </button>
+        ))}
+      </div>
+
+      {grupos.length === 0 ? (
+        <EmptyState title="Sin partidos finalizados" />
+      ) : (
+        <div className="space-y-3">
+          {grupos.map((g) => {
+            const top = filas
+              .filter((f) => f.grupo === g)
+              .sort(
+                (a, b) =>
+                  b.pts - a.pts ||
+                  b.dg - a.dg ||
+                  b.gf - a.gf ||
+                  a.nombre_equipo.localeCompare(b.nombre_equipo),
+              )
+              .slice(0, 3);
+            return (
+              <div key={g}>
+                <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-navy/40">
+                  Grupo {g}
+                </p>
+                <ol className="divide-y divide-navy/5">
+                  {top.map((f, i) => (
+                    <li
+                      key={f.equipo_id}
+                      className="flex items-center gap-2 py-1.5 text-sm"
+                    >
+                      <span className="w-4 text-center font-display text-navy/40">
+                        {i + 1}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-navy">
+                        {f.nombre_equipo}
+                      </span>
+                      <span className="text-xs text-navy/40">{f.pj} PJ</span>
+                      <span className="heading w-6 text-right text-gold-dark">
+                        {f.pts}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function MiniGoleadores({ goleadores }: { goleadores: Goleador[] }) {
+  return (
+    <ol className="divide-y divide-navy/5">
+      {goleadores.slice(0, 6).map((g, i) => (
+        <li
+          key={`${g.jugador_id}-${g.equipo_id}`}
+          className="flex items-center gap-3 py-2"
+        >
+          <span className="w-4 text-center font-display text-navy/40">{i + 1}</span>
+          {g.foto_url ? (
+            <img
+              src={g.foto_url}
+              alt={g.nombre_jugador}
+              className="h-9 w-9 rounded-full border border-navy/10 object-cover"
+            />
+          ) : (
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-navy/10 text-xs font-semibold text-navy">
+              {iniciales(g.nombre_jugador)}
+            </span>
+          )}
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold text-navy">
+              {g.nombre_jugador}
+            </p>
+            <p className="truncate text-xs text-navy/50">
+              {g.nombre_equipo} · {CATEGORIA_LABEL[g.categoria]}
+              {g.grupo ? ` · Gr. ${g.grupo}` : ""}
+            </p>
+          </div>
+          <span className="heading text-xl text-gold-dark">{g.goles}</span>
+        </li>
+      ))}
+    </ol>
   );
 }
 

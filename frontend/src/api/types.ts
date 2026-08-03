@@ -206,19 +206,57 @@ export interface Goleador {
   nombre_equipo: string;
   foto_url: string | null;
   categoria: Categoria;
+  grupo: string;
   goles: number;
+}
+
+export type TipoActividad =
+  | "CEREMONIA"
+  | "REUNION_TECNICA"
+  | "RECREATIVO"
+  | "PREMIACION"
+  | "OTRO";
+
+export const TIPO_ACTIVIDAD_LABEL: Record<TipoActividad, string> = {
+  CEREMONIA: "Ceremonia",
+  REUNION_TECNICA: "Reunión técnica",
+  RECREATIVO: "Recreativo",
+  PREMIACION: "Premiación",
+  OTRO: "Otro",
+};
+
+export const TIPOS_ACTIVIDAD: TipoActividad[] = [
+  "CEREMONIA",
+  "REUNION_TECNICA",
+  "RECREATIVO",
+  "PREMIACION",
+  "OTRO",
+];
+
+export interface ActividadAgenda {
+  id: number;
+  titulo: string;
+  descripcion: string | null;
+  fecha: string;
+  hora_inicio: string;
+  hora_fin: string | null;
+  tipo: TipoActividad;
+  ubicacion: string | null;
+  visible: boolean;
+  created_at: string | null;
 }
 
 export interface PosicionFila {
   equipo_id: number;
   nombre_equipo: string;
   categoria: Categoria;
-  PJ: number;
-  PG: number;
-  PE: number;
-  PP: number;
-  GF: number;
-  GC: number;
-  DG: number;
-  PTS: number;
+  grupo: string;
+  pj: number;
+  pg: number;
+  pe: number;
+  pp: number;
+  gf: number;
+  gc: number;
+  dg: number;
+  pts: number;
 }

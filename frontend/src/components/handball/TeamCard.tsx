@@ -36,8 +36,9 @@ export function TeamCard({
           <h3 className="heading text-xl leading-tight text-navy">
             {equipo.nombre}
           </h3>
-          <div className="mt-1">
+          <div className="mt-1 flex flex-wrap gap-1.5">
             <Badge tone="gold">{CATEGORIA_LABEL[equipo.categoria]}</Badge>
+            {equipo.grupo && <Badge tone="neutral">Grupo {equipo.grupo}</Badge>}
           </div>
         </div>
       </div>

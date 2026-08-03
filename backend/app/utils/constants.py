@@ -6,8 +6,8 @@ CATEGORIAS_VALIDAS = [c.value for c in CategoriaEnum]
 ESTADOS_VALIDOS = [e.value for e in EstadoPartidoEnum]
 TIPOS_EVENTO_VALIDOS = [t.value for t in TipoEventoEnum]
 
-# Puntos para la tabla de posiciones
-PUNTOS_VICTORIA = 3
+# Puntos para la tabla de posiciones (regla oficial del torneo).
+PUNTOS_VICTORIA = 2
 PUNTOS_EMPATE = 1
 PUNTOS_DERROTA = 0
 

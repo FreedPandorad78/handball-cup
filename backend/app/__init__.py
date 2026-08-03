@@ -16,6 +16,7 @@ from app.routes import (
     tiempos_muertos_bp,
     galeria_bp,
     arbitros_bp,
+    agenda_bp,
 )
 from app.utils.errors import register_error_handlers, register_jwt_handlers
 
@@ -47,6 +48,7 @@ def create_app(env: str = None) -> Flask:
         TiempoMuerto,
         GaleriaFoto,
         Arbitro,
+        ActividadAgenda,
     )
 
     api_prefix = "/api/v1"
@@ -61,6 +63,7 @@ def create_app(env: str = None) -> Flask:
     app.register_blueprint(tiempos_muertos_bp, url_prefix=api_prefix)
     app.register_blueprint(galeria_bp, url_prefix=api_prefix)
     app.register_blueprint(arbitros_bp, url_prefix=api_prefix)
+    app.register_blueprint(agenda_bp, url_prefix=api_prefix)
 
     register_error_handlers(app)
     register_jwt_handlers(jwt)
