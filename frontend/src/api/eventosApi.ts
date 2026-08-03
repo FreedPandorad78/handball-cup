@@ -33,4 +33,13 @@ export const eventosApi = {
     );
     return unwrap(res.data);
   },
+
+  async deshacer(
+    partidoId: number,
+  ): Promise<{ deleted: number; partido: Partido }> {
+    const res = await client.post<{
+      data: { deleted: number; partido: Partido };
+    }>("/eventos/deshacer", { partido_id: partidoId });
+    return unwrap(res.data);
+  },
 };

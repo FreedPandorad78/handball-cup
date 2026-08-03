@@ -9,13 +9,15 @@
 export type Categoria =
   | "CADETE_MASCULINO"
   | "CADETE_FEMENINO"
-  | "INFANTIL_MASCULINO";
+  | "INFANTIL_MASCULINO"
+  | "INFANTIL_FEMENINO";
 
 /** Orden oficial de las categorías en toda la interfaz. */
 export const CATEGORIAS: Categoria[] = [
   "CADETE_MASCULINO",
   "CADETE_FEMENINO",
   "INFANTIL_MASCULINO",
+  "INFANTIL_FEMENINO",
 ];
 
 /** Nombre visible de cada categoría (lo único que ve el usuario). */
@@ -23,6 +25,7 @@ export const CATEGORIA_LABEL: Record<Categoria, string> = {
   CADETE_MASCULINO: "Cadete Masculino",
   CADETE_FEMENINO: "Cadete Femenino",
   INFANTIL_MASCULINO: "Infantil Masculino",
+  INFANTIL_FEMENINO: "Infantil Femenino",
 };
 
 /** Etiqueta amigable para una categoría (segura ante valores inesperados). */

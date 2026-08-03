@@ -3,11 +3,20 @@ from app.models import Equipo
 from app.utils.errors import ConflictError, NotFoundError
 
 
-def list_equipos(categoria=None):
+def list_equipos(categoria=None, grupo=None, anio_edicion=None):
     query = Equipo.query
     if categoria:
         query = query.filter(Equipo.categoria == categoria)
-    return [e.to_dict() for e in query.order_by(Equipo.nombre.asc()).all()]
+    if grupo:
+        query = query.filter(Equipo.grupo == grupo)
+    if anio_edicion is not None:
+        query = query.filter(Equipo.anio_edicion == anio_edicion)
+    return [
+        e.to_dict()
+        for e in query.order_by(
+            Equipo.categoria.asc(), Equipo.grupo.asc(), Equipo.nombre.asc()
+        ).all()
+    ]
 
 
 def get_equipo_or_404(equipo_id):
@@ -26,6 +35,8 @@ def create_equipo(data):
         nombre=data["nombre"],
         categoria=data["categoria"],
         logo_url=data.get("logo_url"),
+        grupo=data.get("grupo", "A"),
+        anio_edicion=data.get("anio_edicion"),
     )
     db.session.add(equipo)
     db.session.commit()

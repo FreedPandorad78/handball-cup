@@ -20,6 +20,10 @@ class Evento(db.Model):
         db.Enum(TipoEventoEnum, native_enum=False, length=20), nullable=False
     )
     minuto = db.Column(db.Integer, nullable=False)
+    # Tiempo del acta (PRIMER_TIEMPO / SEGUNDO_TIEMPO); se autocompleta.
+    tiempo = db.Column(db.String(20), nullable=True)
+    # Orden consecutivo del gol dentro del equipo en el partido (solo goles).
+    orden_en_equipo = db.Column(db.Integer, nullable=True)
     created_at = db.Column(
         db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
     )
@@ -40,5 +44,7 @@ class Evento(db.Model):
             "equipo_id": self.equipo_id,
             "tipo": self.tipo.value,
             "minuto": self.minuto,
+            "tiempo": self.tiempo,
+            "orden_en_equipo": self.orden_en_equipo,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }

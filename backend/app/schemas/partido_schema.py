@@ -80,6 +80,13 @@ def _validate_fields(data, errors, partial):
         else:
             cleaned["fase"] = fase.strip()
 
+    if "grupo" in data or not partial:
+        grupo = data.get("grupo")
+        if not isinstance(grupo, str) or not grupo.strip():
+            errors["grupo"] = "El grupo es obligatorio (ej: A, B)"
+        else:
+            cleaned["grupo"] = grupo.strip().upper()
+
     if "estado" in data:
         estado = data.get("estado")
         if estado not in ESTADOS_VALIDOS:

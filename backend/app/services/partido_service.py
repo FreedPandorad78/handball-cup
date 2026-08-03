@@ -1,20 +1,29 @@
+from datetime import datetime, timezone
+
 from app.extensions import db
-from app.models import Partido
+from app.models import Evento, Partido, TiempoMuerto
+from app.models.partido import EstadoPartidoEnum
 from app.services.equipo_service import get_equipo_or_404
 from app.utils.constants import TRANSICIONES_ESTADO
 from app.utils.errors import ConflictError, NotFoundError, ValidationError
 
 
-def list_partidos(categoria=None, estado=None, fecha=None):
+def _now():
+    return datetime.now(timezone.utc)
+
+
+def list_partidos(categoria=None, estado=None, fecha=None, grupo=None, public=False):
     query = Partido.query
     if categoria:
         query = query.filter(Partido.categoria == categoria)
+    if grupo:
+        query = query.filter(Partido.grupo == grupo)
     if estado:
         query = query.filter(Partido.estado == estado)
     if fecha is not None:
         query = query.filter(Partido.fecha == fecha)
     partidos = query.order_by(Partido.fecha.asc(), Partido.hora.asc()).all()
-    return [p.to_dict() for p in partidos]
+    return [p.to_dict(public=public) for p in partidos]
 
 
 def get_partido_or_404(partido_id):
@@ -24,13 +33,23 @@ def get_partido_or_404(partido_id):
     return partido
 
 
-def get_partido(partido_id):
-    return get_partido_or_404(partido_id).to_dict()
+def get_partido(partido_id, public=False):
+    return get_partido_or_404(partido_id).to_dict(public=public)
 
 
 def create_partido(data):
-    get_equipo_or_404(data["equipo_local_id"])
-    get_equipo_or_404(data["equipo_visitante_id"])
+    local = get_equipo_or_404(data["equipo_local_id"])
+    visitante = get_equipo_or_404(data["equipo_visitante_id"])
+
+    # Regla de negocio: el partido es entre equipos de la misma categoría.
+    cat = getattr(local.categoria, "value", local.categoria)
+    cat_v = getattr(visitante.categoria, "value", visitante.categoria)
+    if cat != data["categoria"] or cat_v != data["categoria"]:
+        raise ValidationError(
+            details={
+                "categoria": "Ambos equipos deben pertenecer a la categoría del partido"
+            }
+        )
 
     partido = Partido(
         equipo_local_id=data["equipo_local_id"],
@@ -39,6 +58,7 @@ def create_partido(data):
         hora=data["hora"],
         cancha=data["cancha"],
         categoria=data["categoria"],
+        grupo=data["grupo"],
         fase=data["fase"],
         estado=data.get("estado", "PROGRAMADO"),
         goles_local=data.get("goles_local", 0),
@@ -68,6 +88,11 @@ def update_partido(partido_id, data):
         get_equipo_or_404(nuevo_visitante)
 
     if "estado" in data:
+        # Finalizar requiere planillero y árbitros: se hace por /finalizar.
+        if data["estado"] == EstadoPartidoEnum.FINALIZADO.value:
+            raise ConflictError(
+                "Para finalizar usa la planilla (requiere planillero y árbitros)."
+            )
         _validar_transicion_estado(partido, data["estado"])
 
     for field, value in data.items():
@@ -92,3 +117,297 @@ def delete_partido(partido_id):
     partido = get_partido_or_404(partido_id)
     db.session.delete(partido)
     db.session.commit()
+
+
+# --- Flujo de estado / cronómetro del acta -------------------------------
+
+ACCION_INVALIDA = "No se puede completar esta acción en el estado actual del partido."
+
+
+def iniciar_partido(partido_id):
+    partido = get_partido_or_404(partido_id)
+    if partido.estado != EstadoPartidoEnum.PROGRAMADO:
+        raise ConflictError(ACCION_INVALIDA)
+    partido.estado = EstadoPartidoEnum.EN_CURSO
+    if not partido.inicio_t1:
+        partido.inicio_t1 = _now()
+    db.session.commit()
+    return partido.to_dict()
+
+
+# Endpoints legados de tiempos (se conservan por compatibilidad; la UI ya no
+# los usa). No bloquean el flujo principal PROGRAMADO -> EN_CURSO -> FINALIZADO.
+def fin_primer_tiempo(partido_id):
+    partido = get_partido_or_404(partido_id)
+    if partido.estado != EstadoPartidoEnum.EN_CURSO:
+        raise ConflictError(ACCION_INVALIDA)
+    partido.fin_t1 = _now()
+    db.session.commit()
+    return partido.to_dict()
+
+
+def iniciar_segundo_tiempo(partido_id):
+    partido = get_partido_or_404(partido_id)
+    if partido.estado != EstadoPartidoEnum.EN_CURSO:
+        raise ConflictError(ACCION_INVALIDA)
+    partido.inicio_t2 = _now()
+    db.session.commit()
+    return partido.to_dict()
+
+
+def finalizar_partido(partido_id, planillero_nombre, observaciones=None):
+    partido = get_partido_or_404(partido_id)
+    if partido.estado != EstadoPartidoEnum.EN_CURSO:
+        raise ConflictError(
+            "No se puede finalizar: el partido no está en curso."
+        )
+    if not planillero_nombre or not planillero_nombre.strip():
+        raise ValidationError(
+            details={"planillero_nombre": "El nombre del planillero es obligatorio"}
+        )
+    if len(partido.arbitros) != 2:
+        raise ConflictError(
+            "Debes asignar los 2 árbitros del partido antes de finalizar."
+        )
+    ahora = _now()
+    if not partido.fin_t1:
+        partido.fin_t1 = ahora
+    if not partido.fin_t2:
+        partido.fin_t2 = ahora
+    partido.estado = EstadoPartidoEnum.FINALIZADO
+    partido.planillero_nombre = planillero_nombre.strip()
+    if observaciones is not None:
+        partido.observaciones = observaciones
+    db.session.commit()
+    return partido.to_dict()
+
+
+def get_acta(partido_id):
+    """Acta completa (admin): partido + eventos + tiempos muertos, sin filtros."""
+    partido = get_partido_or_404(partido_id)
+    eventos = (
+        Evento.query.filter_by(partido_id=partido_id)
+        .order_by(Evento.minuto.asc(), Evento.id.asc())
+        .all()
+    )
+    tiempos_muertos = (
+        TiempoMuerto.query.filter_by(partido_id=partido_id)
+        .order_by(TiempoMuerto.minuto.asc())
+        .all()
+    )
+    return {
+        "partido": partido.to_dict(public=False),
+        "eventos": [e.to_dict() for e in eventos],
+        "tiempos_muertos": [tm.to_dict() for tm in tiempos_muertos],
+    }
+
+
+def _plantel(equipo_id):
+    from app.models import Jugador
+
+    return (
+        Jugador.query.filter_by(equipo_id=equipo_id)
+        .order_by(Jugador.numero_camiseta.asc())
+        .all()
+    )
+
+
+def _equipo_bloque(equipo, plantel):
+    """Datos de un equipo para el detalle: incluye color y plantel."""
+    d = equipo.to_dict() if equipo else {"id": None, "nombre": "—", "logo_url": None, "color": "#0f1923"}
+    d["plantel"] = [
+        {
+            "id": j.id,
+            "nombre": j.nombre,
+            "numero_camiseta": j.numero_camiseta,
+            "foto_url": j.foto_url,
+        }
+        for j in plantel
+    ]
+    return d
+
+
+def _fila_jugador_vacia(j):
+    return {
+        "jugador_id": j.id,
+        "numero_camiseta": j.numero_camiseta,
+        "nombre": j.nombre,
+        "amonestaciones": 0,
+        "exclusiones_2min": 0,
+        "descalificaciones": 0,
+        "goles": 0,
+        "descalificado": False,
+    }
+
+
+def _stats_jugadores(eventos, plantel):
+    """Fila por jugador del plantel (incluye ceros), ordenada goles desc, dorsal asc."""
+    rows = {j.id: _fila_jugador_vacia(j) for j in plantel}
+    for e in eventos:
+        r = rows.get(e.jugador_id)
+        if r is None:
+            continue
+        tipo = e.tipo.value
+        if tipo == "GOL":
+            r["goles"] += 1
+        elif tipo == "TARJETA_AMARILLA":
+            r["amonestaciones"] += 1
+        elif tipo == "TARJETA_ROJA":
+            r["descalificaciones"] += 1
+            r["descalificado"] = True
+    return sorted(
+        rows.values(), key=lambda x: (-x["goles"], x["numero_camiseta"])
+    )
+
+
+def _totales_equipo(eventos_equipo):
+    def _c(tipo):
+        return sum(1 for e in eventos_equipo if e.tipo.value == tipo)
+
+    return {
+        "amonestaciones": _c("TARJETA_AMARILLA"),
+        # El torneo actual no captura exclusiones de 2 minutos.
+        "exclusiones_2min": 0,
+        "descalificaciones": _c("TARJETA_ROJA"),
+        "goles": _c("GOL"),
+    }
+
+
+def get_detalle(partido_id, public=False):
+    """
+    Detalle unificado del partido (estilo acta IHF adaptado).
+    - FINALIZADO (o admin): todo (marcador, totales, score por tiempo,
+      estadísticas por jugador, timeline, metadata).
+    - PROGRAMADO/EN_CURSO para el público: contexto + plantel, sin números.
+    """
+    from app.models.evento import TipoEventoEnum  # noqa: F401
+
+    partido = get_partido_or_404(partido_id)
+    finalizado = partido.estado == EstadoPartidoEnum.FINALIZADO
+    full = finalizado or not public  # admin ve todo; público solo si finalizado
+
+    local = partido.equipo_local
+    visitante = partido.equipo_visitante
+    plantel_local = _plantel(partido.equipo_local_id)
+    plantel_visitante = _plantel(partido.equipo_visitante_id)
+
+    contexto = {
+        "categoria": partido.categoria.value,
+        "fase": partido.fase,
+        "estado": partido.estado.value,
+    }
+    encabezado = {
+        "fecha": partido.fecha.isoformat() if partido.fecha else None,
+        "hora": partido.hora.strftime("%H:%M") if partido.hora else None,
+        "cancha": partido.cancha,
+        "arbitros": [a.to_dict() for a in partido.arbitros],
+    }
+    equipos = {
+        "local": _equipo_bloque(local, plantel_local),
+        "visitante": _equipo_bloque(visitante, plantel_visitante),
+    }
+
+    base = {
+        "disponible": full,
+        "estado": partido.estado.value,
+        "contexto": contexto,
+        "encabezado": encabezado,
+        "equipos": equipos,
+        "partido": partido.to_dict(public=public),
+    }
+
+    if not full:
+        # Sin marcador, totales, score, timeline ni metadata.
+        base.update(
+            {
+                "marcador": {"visible": False, "final": None, "primer_tiempo": None},
+                "totales": None,
+                "score_por_tiempo": None,
+                "estadisticas_jugadores": {
+                    "local": [
+                        {"jugador_id": j.id, "numero_camiseta": j.numero_camiseta, "nombre": j.nombre}
+                        for j in plantel_local
+                    ],
+                    "visitante": [
+                        {"jugador_id": j.id, "numero_camiseta": j.numero_camiseta, "nombre": j.nombre}
+                        for j in plantel_visitante
+                    ],
+                },
+                "timeline": [],
+                "metadata": None,
+            }
+        )
+        return base
+
+    eventos = (
+        Evento.query.filter_by(partido_id=partido_id)
+        .order_by(Evento.minuto.asc(), Evento.id.asc())
+        .all()
+    )
+    ev_local = [e for e in eventos if e.equipo_id == partido.equipo_local_id]
+    ev_visit = [e for e in eventos if e.equipo_id == partido.equipo_visitante_id]
+
+    def _goles_tiempo(evs, segundo):
+        return sum(
+            1
+            for e in evs
+            if e.tipo.value == "GOL"
+            and ((e.tiempo == "SEGUNDO_TIEMPO") == segundo)
+        )
+
+    t1_local, t1_visit = _goles_tiempo(ev_local, False), _goles_tiempo(ev_visit, False)
+    t2_local, t2_visit = _goles_tiempo(ev_local, True), _goles_tiempo(ev_visit, True)
+
+    nombres = {j.id: j.nombre for j in [*plantel_local, *plantel_visitante]}
+    color_local = equipos["local"]["color"]
+    color_visit = equipos["visitante"]["color"]
+
+    timeline = [
+        {
+            "id": e.id,
+            "minuto": e.minuto,
+            "tiempo": e.tiempo,
+            "tipo": e.tipo.value,
+            "equipo_id": e.equipo_id,
+            "equipo_lado": "local"
+            if e.equipo_id == partido.equipo_local_id
+            else "visitante",
+            "jugador_id": e.jugador_id,
+            "jugador_nombre": nombres.get(e.jugador_id) if e.jugador_id else None,
+            "color": color_local
+            if e.equipo_id == partido.equipo_local_id
+            else color_visit,
+        }
+        for e in eventos
+    ]
+
+    base.update(
+        {
+            "marcador": {
+                "visible": True,
+                "final": {
+                    "local": partido.goles_local,
+                    "visitante": partido.goles_visitante,
+                },
+                "primer_tiempo": {"local": t1_local, "visitante": t1_visit},
+            },
+            "totales": {
+                "local": _totales_equipo(ev_local),
+                "visitante": _totales_equipo(ev_visit),
+            },
+            "score_por_tiempo": {
+                "primer_tiempo": {"local": t1_local, "visitante": t1_visit},
+                "segundo_tiempo": {"local": t2_local, "visitante": t2_visit},
+            },
+            "estadisticas_jugadores": {
+                "local": _stats_jugadores(ev_local, plantel_local),
+                "visitante": _stats_jugadores(ev_visit, plantel_visitante),
+            },
+            "timeline": timeline,
+            "metadata": {
+                "planillero_nombre": partido.planillero_nombre,
+                "observaciones": partido.observaciones,
+            },
+        }
+    )
+    return base

@@ -1,10 +1,13 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { partidosApi } from "../../api/partidosApi";
-import type { Categoria, EstadoPartido } from "../../api/types";
+import type { Categoria, EstadoPartido, Partido } from "../../api/types";
 import { CATEGORIAS, CATEGORIA_LABEL, ESTADOS, ESTADO_LABEL } from "../../api/types";
 import { useAsync } from "../../hooks/useAsync";
+import { formatFechaLarga } from "../../lib/format";
 import { SectionTitle } from "../../components/ui/SectionTitle";
 import { FilterPills } from "../../components/ui/FilterPills";
+import { Input } from "../../components/ui/Input";
+import { Button } from "../../components/ui/Button";
 import { LoadingState } from "../../components/ui/LoadingState";
 import { ErrorState } from "../../components/ui/ErrorState";
 import { EmptyState } from "../../components/ui/EmptyState";
@@ -12,31 +15,71 @@ import { MatchCard } from "../../components/handball/MatchCard";
 
 export function FixturePage() {
   const [categoria, setCategoria] = useState<Categoria | "">("");
+  const [grupo, setGrupo] = useState<string>("");
   const [estado, setEstado] = useState<EstadoPartido | "">("");
+  const [fecha, setFecha] = useState<string>("");
 
+  // Se filtra por categoría/estado/fecha en el backend; el grupo se aplica en
+  // cliente para poder derivar las opciones de grupo disponibles.
   const { data, loading, error, reload } = useAsync(
     () =>
       partidosApi.list({
         categoria: categoria || undefined,
         estado: estado || undefined,
+        fecha: fecha || undefined,
       }),
-    [categoria, estado],
+    [categoria, estado, fecha],
   );
+
+  const gruposDisponibles = useMemo(() => {
+    const set = new Set((data ?? []).map((p) => p.grupo).filter(Boolean));
+    return Array.from(set).sort();
+  }, [data]);
+
+  const partidos = useMemo(
+    () => (grupo ? (data ?? []).filter((p) => p.grupo === grupo) : data ?? []),
+    [data, grupo],
+  );
+
+  const secciones = useMemo(() => agrupar(partidos), [partidos]);
+
+  const hayFiltros = categoria || grupo || estado || fecha;
+  const limpiar = () => {
+    setCategoria("");
+    setGrupo("");
+    setEstado("");
+    setFecha("");
+  };
 
   return (
     <div className="space-y-5">
       <SectionTitle>Fixture</SectionTitle>
 
-      <div className="space-y-3">
+      {/* Barra de filtros */}
+      <div className="space-y-3 rounded-xl bg-white p-4 shadow-card">
         <FilterPills<Categoria>
           label="Categoría"
           value={categoria}
-          onChange={setCategoria}
+          onChange={(v) => {
+            setCategoria(v);
+            setGrupo("");
+          }}
           options={[
             { value: "", label: "Todas" },
             ...CATEGORIAS.map((c) => ({ value: c, label: CATEGORIA_LABEL[c] })),
           ]}
         />
+        {gruposDisponibles.length > 1 && (
+          <FilterPills
+            label="Grupo"
+            value={grupo}
+            onChange={setGrupo}
+            options={[
+              { value: "", label: "Todos" },
+              ...gruposDisponibles.map((g) => ({ value: g, label: `Grupo ${g}` })),
+            ]}
+          />
+        )}
         <FilterPills<EstadoPartido>
           label="Estado"
           value={estado}
@@ -46,24 +89,127 @@ export function FixturePage() {
             ...ESTADOS.map((e) => ({ value: e, label: ESTADO_LABEL[e] })),
           ]}
         />
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="w-full sm:w-44">
+            <Input
+              label="Fecha"
+              type="date"
+              value={fecha}
+              onChange={(e) => setFecha(e.target.value)}
+            />
+          </div>
+          {hayFiltros && (
+            <Button variant="ghost" size="sm" onClick={limpiar}>
+              Limpiar filtros
+            </Button>
+          )}
+        </div>
       </div>
 
       {loading ? (
         <LoadingState />
       ) : error ? (
         <ErrorState message={error} onRetry={reload} />
-      ) : !data || data.length === 0 ? (
+      ) : secciones.length === 0 ? (
         <EmptyState
           title="Sin partidos"
           message="No hay partidos que coincidan con los filtros."
         />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2">
-          {data.map((p) => (
-            <MatchCard key={p.id} partido={p} highlight={p.estado === "EN_CURSO"} />
+        <div className="space-y-8">
+          {secciones.map((cat) => (
+            <section key={cat.categoria}>
+              <h2 className="heading text-2xl text-navy">
+                {CATEGORIA_LABEL[cat.categoria]}
+              </h2>
+              <div className="mt-3 space-y-6">
+                {cat.grupos.map((g) => (
+                  <div key={g.grupo}>
+                    <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-navy px-3 py-1 text-xs font-semibold uppercase tracking-wide text-cream">
+                      Grupo {g.grupo}
+                    </div>
+                    <div className="space-y-4">
+                      {g.fechas.map((f) => (
+                        <div key={f.fecha}>
+                          <p className="mb-2 border-b border-navy/10 pb-1 text-sm font-semibold capitalize text-navy/70">
+                            {formatFechaLarga(f.fecha)}
+                          </p>
+                          <div className="grid gap-4 sm:grid-cols-2">
+                            {f.partidos.map((p) => (
+                              <MatchCard
+                                key={p.id}
+                                partido={p}
+                                highlight={p.estado === "EN_CURSO"}
+                                clickable
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
           ))}
         </div>
       )}
     </div>
   );
+}
+
+/* Agrupa: Categoría → Grupo → Fecha, respetando el orden oficial. */
+interface GrupoFecha {
+  fecha: string;
+  partidos: Partido[];
+}
+interface GrupoBloque {
+  grupo: string;
+  fechas: GrupoFecha[];
+}
+interface CategoriaBloque {
+  categoria: Categoria;
+  grupos: GrupoBloque[];
+}
+
+function agrupar(partidos: Partido[]): CategoriaBloque[] {
+  const porCat = new Map<Categoria, Partido[]>();
+  for (const p of partidos) {
+    const arr = porCat.get(p.categoria) ?? [];
+    arr.push(p);
+    porCat.set(p.categoria, arr);
+  }
+
+  const ordenCat = CATEGORIAS.filter((c) => porCat.has(c));
+
+  return ordenCat.map((categoria) => {
+    const lista = porCat.get(categoria) ?? [];
+    const porGrupo = new Map<string, Partido[]>();
+    for (const p of lista) {
+      const arr = porGrupo.get(p.grupo) ?? [];
+      arr.push(p);
+      porGrupo.set(p.grupo, arr);
+    }
+    const grupos: GrupoBloque[] = Array.from(porGrupo.keys())
+      .sort()
+      .map((grupo) => {
+        const delGrupo = porGrupo.get(grupo) ?? [];
+        const porFecha = new Map<string, Partido[]>();
+        for (const p of delGrupo) {
+          const arr = porFecha.get(p.fecha) ?? [];
+          arr.push(p);
+          porFecha.set(p.fecha, arr);
+        }
+        const fechas: GrupoFecha[] = Array.from(porFecha.keys())
+          .sort()
+          .map((fecha) => ({
+            fecha,
+            partidos: (porFecha.get(fecha) ?? []).sort((a, b) =>
+              a.hora.localeCompare(b.hora),
+            ),
+          }));
+        return { grupo, fechas };
+      });
+    return { categoria, grupos };
+  });
 }

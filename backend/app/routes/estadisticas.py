@@ -17,4 +17,5 @@ def goleadores():
 @estadisticas_bp.get("/estadisticas/posiciones")
 def posiciones():
     categoria = parse_categoria(request.args.get("categoria"))
-    return success(estadisticas_service.posiciones(categoria=categoria))
+    grupo = request.args.get("grupo") or None
+    return success(estadisticas_service.posiciones(categoria=categoria, grupo=grupo))

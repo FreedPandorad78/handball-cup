@@ -13,11 +13,25 @@ equipos_bp = Blueprint("equipos", __name__)
 @equipos_bp.get("/equipos")
 def listar_equipos():
     categoria = request.args.get("categoria")
+    grupo = request.args.get("grupo")
+    anio_raw = request.args.get("anio_edicion")
     if categoria and categoria not in CATEGORIAS_VALIDAS:
         raise ValidationError(
             details={"categoria": f"Valores permitidos: {CATEGORIAS_VALIDAS}"}
         )
-    return success(equipo_service.list_equipos(categoria=categoria))
+    anio_edicion = None
+    if anio_raw:
+        try:
+            anio_edicion = int(anio_raw)
+        except ValueError:
+            raise ValidationError(
+                details={"anio_edicion": "Debe ser un entero"}
+            )
+    return success(
+        equipo_service.list_equipos(
+            categoria=categoria, grupo=grupo, anio_edicion=anio_edicion
+        )
+    )
 
 
 @equipos_bp.get("/equipos/<int:equipo_id>")

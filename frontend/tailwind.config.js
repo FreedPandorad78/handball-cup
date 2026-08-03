@@ -14,7 +14,7 @@ export default {
         body: ['"DM Sans"', "sans-serif"],
       },
       boxShadow: {
-        card: "0 2px 12px rgba(15, 25, 35, 0.08)",
+        card: "0 1px 2px rgba(15, 25, 35, 0.04), 0 6px 20px rgba(15, 25, 35, 0.07)",
       },
     },
   },

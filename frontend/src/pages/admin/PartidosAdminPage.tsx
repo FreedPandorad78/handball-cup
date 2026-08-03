@@ -1,8 +1,9 @@
 import { useMemo, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import { partidosApi, type PartidoInput } from "../../api/partidosApi";
 import { equiposApi } from "../../api/equiposApi";
 import { getErrorMessage } from "../../api/client";
-import type { Categoria, EstadoPartido, Partido } from "../../api/types";
+import type { Categoria, Partido } from "../../api/types";
 import { CATEGORIAS, CATEGORIA_LABEL } from "../../api/types";
 import { useAsync } from "../../hooks/useAsync";
 import { formatFecha } from "../../lib/format";
@@ -25,6 +26,7 @@ interface FormState {
   hora: string;
   cancha: string;
   categoria: Categoria;
+  grupo: string;
   fase: string;
 }
 
@@ -35,6 +37,7 @@ const VACIO: FormState = {
   hora: "",
   cancha: "",
   categoria: "CADETE_MASCULINO",
+  grupo: "A",
   fase: "GRUPOS",
 };
 
@@ -81,6 +84,7 @@ export function PartidosAdminPage() {
       hora: form.hora,
       cancha: form.cancha.trim(),
       categoria: form.categoria,
+      grupo: form.grupo.trim().toUpperCase() || "A",
       fase: form.fase.trim(),
     };
 
@@ -97,23 +101,12 @@ export function PartidosAdminPage() {
     }
   };
 
-  const cambiarEstado = async (p: Partido, estado: EstadoPartido) => {
-    if (
-      estado === "FINALIZADO" &&
-      !confirm(
-        "¿Finalizar el partido? Ya no podrás registrar más eventos en la planilla.",
-      )
-    ) {
-      return;
-    }
+  const iniciar = async (p: Partido) => {
     try {
-      await partidosApi.update(p.id, { estado });
+      await partidosApi.iniciar(p.id);
       setAlert({
         tone: "success",
-        message:
-          estado === "EN_CURSO"
-            ? "¡Partido iniciado! Ya puedes registrar eventos en la planilla."
-            : "Partido finalizado correctamente.",
+        message: "¡Partido iniciado! Regístralo desde la planilla en vivo.",
       });
       partidosReq.reload();
     } catch (err) {
@@ -174,26 +167,30 @@ export function PartidosAdminPage() {
                     {formatFecha(p.fecha)} · {p.hora}
                     {p.cancha ? ` · ${p.cancha}` : ""} ·{" "}
                     {CATEGORIA_LABEL[p.categoria]}
-                    {p.estado !== "PROGRAMADO" &&
+                    {p.estado === "FINALIZADO" &&
                       ` · ${p.goles_local}-${p.goles_visitante}`}
                   </p>
                 </div>
                 <EstadoBadge estado={p.estado} />
               </div>
-              <div className="mt-3 flex flex-wrap justify-end gap-2">
+              <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
                 {p.estado === "PROGRAMADO" && (
-                  <Button size="sm" onClick={() => cambiarEstado(p, "EN_CURSO")}>
+                  <Button size="sm" variant="success" onClick={() => iniciar(p)}>
                     Iniciar
                   </Button>
                 )}
                 {p.estado === "EN_CURSO" && (
-                  <Button
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => cambiarEstado(p, "FINALIZADO")}
+                  <span className="text-xs text-navy/50">
+                    Finaliza desde la planilla en vivo →
+                  </span>
+                )}
+                {p.estado === "FINALIZADO" && (
+                  <Link
+                    to={`/partidos/${p.id}`}
+                    className="rounded-lg px-3 py-1.5 text-sm font-semibold text-gold-dark hover:bg-navy/5"
                   >
-                    Finalizar
-                  </Button>
+                    Ver detalle
+                  </Link>
                 )}
                 <Button variant="danger" size="sm" onClick={() => eliminar(p)}>
                   Eliminar
@@ -270,6 +267,15 @@ export function PartidosAdminPage() {
               value={form.fase}
               onChange={(e) => setForm({ ...form, fase: e.target.value })}
               placeholder="GRUPOS, SEMIFINAL…"
+              required
+            />
+          </div>
+          <div className="w-32">
+            <Input
+              label="Grupo"
+              value={form.grupo}
+              onChange={(e) => setForm({ ...form, grupo: e.target.value })}
+              placeholder="A"
               required
             />
           </div>

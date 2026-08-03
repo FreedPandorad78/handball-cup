@@ -1,0 +1,472 @@
+import { Fragment, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { partidosApi } from "../../api/partidosApi";
+import type {
+  FilaJugador,
+  PartidoDetalle,
+  PlantelItem,
+  TimelineItem,
+} from "../../api/types";
+import { CATEGORIA_LABEL, TIPO_EVENTO_LABEL } from "../../api/types";
+import { useAsync } from "../../hooks/useAsync";
+import { formatFechaLarga } from "../../lib/format";
+import { Card } from "../../components/ui/Card";
+import { EstadoBadge } from "../../components/ui/Badge";
+import { LoadingState } from "../../components/ui/LoadingState";
+import { ErrorState } from "../../components/ui/ErrorState";
+import { TeamCrest } from "../../components/handball/TeamCrest";
+
+const ICONO_EVENTO: Record<string, string> = {
+  GOL: "⚽",
+  TARJETA_AMARILLA: "🟨",
+  TARJETA_ROJA: "🟥",
+};
+
+export function PartidoDetallePage() {
+  const { id } = useParams();
+  const partidoId = Number(id);
+  const { data, loading, error, reload } = useAsync(
+    () => partidosApi.detalle(partidoId),
+    [partidoId],
+  );
+
+  if (loading) return <LoadingState />;
+  if (error) return <ErrorState message={error} onRetry={reload} />;
+  if (!data) return null;
+
+  const d = data;
+  const full = d.disponible;
+
+  return (
+    <div className="space-y-4">
+      {/* 1. Barra de contexto */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Link
+          to="/fixture"
+          className="text-sm font-semibold text-gold-dark hover:underline"
+        >
+          ← Volver al fixture
+        </Link>
+        <div className="flex items-center gap-3">
+          <span className="text-xs font-semibold uppercase tracking-widest text-navy/50">
+            {CATEGORIA_LABEL[d.contexto.categoria]}
+            {d.contexto.fase ? ` · ${d.contexto.fase}` : ""}
+          </span>
+          <EstadoBadge estado={d.estado} />
+        </div>
+      </div>
+
+      {/* 2. Bloque encabezado (franja navy) */}
+      <Card className="overflow-hidden">
+        <div className="bg-navy px-5 py-4 text-center text-cream">
+          <p className="heading text-3xl leading-none">
+            {d.encabezado.hora ?? "--:--"}
+          </p>
+          {d.encabezado.cancha && (
+            <p className="mt-1 text-sm text-cream/70">{d.encabezado.cancha}</p>
+          )}
+          {d.encabezado.fecha && (
+            <p className="text-xs text-cream/50">
+              {formatFechaLarga(d.encabezado.fecha)}
+            </p>
+          )}
+        </div>
+        {d.encabezado.arbitros.length > 0 && (
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-navy/90 px-5 py-2 text-xs text-cream/70">
+            <span className="uppercase tracking-wide text-gold">Árbitros:</span>
+            {d.encabezado.arbitros.map((a) => (
+              <span key={a.id}>{a.nombre}</span>
+            ))}
+          </div>
+        )}
+      </Card>
+
+      {/* 3. Marcador principal */}
+      <Card className="p-6">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-3">
+          <TeamLado
+            nombre={d.equipos.local.nombre}
+            logoUrl={d.equipos.local.logo_url}
+          />
+          <div className="flex flex-col items-center px-1">
+            {d.marcador.visible && d.marcador.final ? (
+              <span className="heading text-4xl leading-none text-navy sm:text-5xl">
+                {d.marcador.final.local}
+                <span className="mx-2 text-navy/30">:</span>
+                {d.marcador.final.visitante}
+              </span>
+            ) : (
+              <span className="heading text-3xl leading-none text-navy/70">
+                {d.encabezado.hora ?? "VS"}
+              </span>
+            )}
+            <div className="mt-2">
+              <EstadoBadge estado={d.estado} />
+            </div>
+          </div>
+          <TeamLado
+            nombre={d.equipos.visitante.nombre}
+            logoUrl={d.equipos.visitante.logo_url}
+          />
+        </div>
+      </Card>
+
+      {!full ? (
+        <PlantelesPreview
+          local={d.equipos.local.plantel}
+          visitante={d.equipos.visitante.plantel}
+          nombreLocal={d.equipos.local.nombre}
+          nombreVisitante={d.equipos.visitante.nombre}
+          mensaje={
+            d.estado === "EN_CURSO"
+              ? "El marcador y las estadísticas se publican al finalizar el partido."
+              : "Este partido aún no comienza."
+          }
+        />
+      ) : (
+        <>
+          {/* 4. Franja de totales por equipo */}
+          {d.totales && (
+            <Card className="grid grid-cols-2 divide-x divide-navy/10 p-4">
+              <TotalesMitad
+                nombre={d.equipos.local.nombre}
+                totales={d.totales.local}
+                align="left"
+              />
+              <TotalesMitad
+                nombre={d.equipos.visitante.nombre}
+                totales={d.totales.visitante}
+                align="right"
+              />
+            </Card>
+          )}
+
+          {/* 5. SCORE por tiempo */}
+          {d.score_por_tiempo && (
+            <Card className="p-4">
+              <ScorePorTiempo score={d.score_por_tiempo} />
+            </Card>
+          )}
+
+          {/* 6. Estadísticas por jugador */}
+          <EstadisticasJugadores detalle={d} />
+
+          {/* 7. Timeline */}
+          <section>
+            <h2 className="heading mb-2 text-2xl text-navy">Minuto a minuto</h2>
+            <TimelineDetalle detalle={d} />
+          </section>
+
+          {/* Metadata del acta */}
+          {d.metadata && (
+            <Card className="p-4 text-sm">
+              <p className="text-navy">
+                <span className="text-navy/50">Planillero: </span>
+                {d.metadata.planillero_nombre ?? "—"}
+              </p>
+              {d.metadata.observaciones && (
+                <p className="mt-1 text-navy">
+                  <span className="text-navy/50">Observaciones: </span>
+                  {d.metadata.observaciones}
+                </p>
+              )}
+            </Card>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function TeamLado({
+  nombre,
+  logoUrl,
+}: {
+  nombre: string;
+  logoUrl: string | null;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-2 text-center">
+      <TeamCrest nombre={nombre} logoUrl={logoUrl} size="lg" />
+      <span className="text-sm font-semibold leading-tight text-navy">
+        {nombre}
+      </span>
+    </div>
+  );
+}
+
+function TotalesMitad({
+  nombre,
+  totales,
+  align,
+}: {
+  nombre: string;
+  totales: {
+    amonestaciones: number;
+    exclusiones_2min: number;
+    descalificaciones: number;
+    goles: number;
+  };
+  align: "left" | "right";
+}) {
+  const items = [
+    { icon: "🟨", label: "Amonest.", value: totales.amonestaciones },
+    { icon: "⏱2", label: "Exclus.", value: totales.exclusiones_2min },
+    { icon: "🟥", label: "Descal.", value: totales.descalificaciones },
+    { icon: "⚽", label: "Goles", value: totales.goles },
+  ];
+  return (
+    <div className={align === "left" ? "pr-3" : "pl-3"}>
+      <p
+        className={`mb-2 truncate text-xs font-semibold uppercase text-navy/50 ${
+          align === "right" ? "text-right" : ""
+        }`}
+      >
+        {nombre}
+      </p>
+      <div className="grid grid-cols-4 gap-1">
+        {items.map((it) => (
+          <div key={it.label} className="text-center">
+            <div className="text-sm" aria-hidden="true">
+              {it.icon}
+            </div>
+            <div className="heading text-lg text-navy">{it.value}</div>
+            <div className="text-[10px] uppercase text-navy/40">{it.label}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ScorePorTiempo({
+  score,
+}: {
+  score: {
+    primer_tiempo: { local: number; visitante: number };
+    segundo_tiempo: { local: number; visitante: number };
+  };
+}) {
+  const fila = (label: string, l: number, v: number) => (
+    <div className="flex items-center justify-between py-2">
+      <span className="heading w-10 text-center text-2xl text-navy">{l}</span>
+      <span className="text-xs font-semibold uppercase tracking-wide text-navy/50">
+        {label}
+      </span>
+      <span className="heading w-10 text-center text-2xl text-navy">{v}</span>
+    </div>
+  );
+  return (
+    <div className="divide-y divide-navy/5">
+      {fila("Primer tiempo", score.primer_tiempo.local, score.primer_tiempo.visitante)}
+      {fila("Segundo tiempo", score.segundo_tiempo.local, score.segundo_tiempo.visitante)}
+    </div>
+  );
+}
+
+function EstadisticasJugadores({ detalle }: { detalle: PartidoDetalle }) {
+  const [tab, setTab] = useState<"local" | "visitante">("local");
+  const equipo = tab === "local" ? detalle.equipos.local : detalle.equipos.visitante;
+  const filas = detalle.estadisticas_jugadores[tab] as FilaJugador[];
+  const totales =
+    detalle.totales && (tab === "local" ? detalle.totales.local : detalle.totales.visitante);
+
+  return (
+    <section>
+      <h2 className="heading mb-2 text-2xl text-navy">Jugadores</h2>
+      {/* Tabs lado a lado (no se apilan en móvil) */}
+      <div className="mb-3 grid grid-cols-2 gap-2">
+        {(["local", "visitante"] as const).map((t) => {
+          const eq = t === "local" ? detalle.equipos.local : detalle.equipos.visitante;
+          const active = tab === t;
+          return (
+            <button
+              key={t}
+              onClick={() => setTab(t)}
+              aria-pressed={active}
+              className={`truncate rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
+                active ? "bg-navy text-cream" : "bg-white text-navy/70 hover:bg-navy/10"
+              }`}
+            >
+              {eq.nombre}
+            </button>
+          );
+        })}
+      </div>
+
+      <Card className="overflow-hidden">
+        <table className="w-full table-fixed text-sm">
+          <thead>
+            <tr className="border-b border-navy/10 bg-cream/60 text-[11px] uppercase text-navy/50">
+              <th className="w-9 py-2 text-center font-semibold">#</th>
+              <th className="py-2 pl-1 text-left font-semibold">Jugador</th>
+              <th className="w-9 py-2 text-center font-semibold" title="Amonestaciones">A</th>
+              <th className="w-9 py-2 text-center font-semibold" title="Exclusiones 2 min">2'</th>
+              <th className="w-9 py-2 text-center font-semibold" title="Descalificaciones">D</th>
+              <th className="w-9 py-2 text-center font-semibold" title="Goles">⚽</th>
+            </tr>
+          </thead>
+          <tbody>
+            {totales && (
+              <tr className="border-b border-navy/10 bg-gold/10 text-navy">
+                <td />
+                <td className="py-1.5 pl-1 text-xs font-bold uppercase text-navy/60">
+                  Totales · {equipo.nombre}
+                </td>
+                <Num v={totales.amonestaciones} bold />
+                <Num v={totales.exclusiones_2min} bold />
+                <Num v={totales.descalificaciones} bold />
+                <Num v={totales.goles} bold gold />
+              </tr>
+            )}
+            {filas.map((f) => (
+              <tr key={f.jugador_id} className="border-b border-navy/5 last:border-0">
+                <td
+                  className={`py-2 text-center font-display ${
+                    f.descalificado ? "text-red-600" : "text-navy/60"
+                  }`}
+                >
+                  {f.numero_camiseta}
+                </td>
+                <td
+                  className={`truncate py-2 pl-1 ${
+                    f.descalificado
+                      ? "text-navy/50 line-through"
+                      : "font-medium text-navy"
+                  }`}
+                >
+                  {f.nombre}
+                </td>
+                <Num v={f.amonestaciones} />
+                <Num v={f.exclusiones_2min} />
+                <Num v={f.descalificaciones} />
+                <Num v={f.goles} gold />
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Card>
+    </section>
+  );
+}
+
+function Num({
+  v,
+  bold = false,
+  gold = false,
+}: {
+  v: number;
+  bold?: boolean;
+  gold?: boolean;
+}) {
+  const cls =
+    v === 0
+      ? "text-navy/25"
+      : gold
+        ? "font-bold text-gold-dark"
+        : "font-bold text-navy";
+  return <td className={`py-2 text-center ${bold ? "font-bold" : ""} ${cls}`}>{v}</td>;
+}
+
+function TimelineDetalle({ detalle }: { detalle: PartidoDetalle }) {
+  const eventos = detalle.timeline;
+  if (eventos.length === 0) {
+    return (
+      <Card className="p-4">
+        <p className="text-sm text-navy/60">Sin eventos registrados.</p>
+      </Card>
+    );
+  }
+
+  const ht = detalle.score_por_tiempo?.primer_tiempo;
+  // Índice del primer evento del segundo tiempo (para el separador).
+  const idxSegundo = eventos.findIndex((e) => e.tiempo === "SEGUNDO_TIEMPO");
+
+  const fila = (e: TimelineItem) => (
+    <li
+      key={e.id}
+      className="flex items-center gap-3 rounded-lg border-l-4 bg-white px-3 py-2 shadow-card"
+      style={{ borderLeftColor: e.color }}
+    >
+      <span className="flex h-7 w-9 shrink-0 items-center justify-center rounded bg-navy font-display text-xs text-cream">
+        {e.minuto}'
+      </span>
+      <span aria-hidden="true">{ICONO_EVENTO[e.tipo]}</span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-semibold text-navy">
+          {e.jugador_nombre ?? TIPO_EVENTO_LABEL[e.tipo]}
+        </p>
+        <p className="truncate text-xs text-navy/50">
+          {e.equipo_lado === "local"
+            ? detalle.equipos.local.nombre
+            : detalle.equipos.visitante.nombre}
+          {e.jugador_nombre ? ` · ${TIPO_EVENTO_LABEL[e.tipo]}` : ""}
+        </p>
+      </div>
+    </li>
+  );
+
+  return (
+    <ul className="space-y-2">
+      {eventos.map((e, i) => (
+        <Fragment key={e.id}>
+          {i === idxSegundo && idxSegundo > 0 && ht && (
+            <li className="my-1 flex items-center gap-3 py-1 text-center text-xs font-semibold uppercase tracking-widest text-navy/40">
+              <span className="h-px flex-1 bg-navy/15" />
+              Medio tiempo · {ht.local} : {ht.visitante}
+              <span className="h-px flex-1 bg-navy/15" />
+            </li>
+          )}
+          {fila(e)}
+        </Fragment>
+      ))}
+    </ul>
+  );
+}
+
+function PlantelesPreview({
+  local,
+  visitante,
+  nombreLocal,
+  nombreVisitante,
+  mensaje,
+}: {
+  local: PlantelItem[];
+  visitante: PlantelItem[];
+  nombreLocal: string;
+  nombreVisitante: string;
+  mensaje: string;
+}) {
+  const columna = (nombre: string, plantel: PlantelItem[]) => (
+    <Card className="overflow-hidden">
+      <p className="truncate bg-cream/60 px-3 py-2 text-xs font-semibold uppercase text-navy/60">
+        {nombre}
+      </p>
+      {plantel.length === 0 ? (
+        <p className="px-3 py-3 text-sm text-navy/50">Sin plantel cargado.</p>
+      ) : (
+        <ul className="divide-y divide-navy/5">
+          {plantel.map((j) => (
+            <li key={j.id} className="flex items-center gap-2 px-3 py-2">
+              <span className="flex h-6 w-7 shrink-0 items-center justify-center rounded bg-gold/20 font-display text-xs text-gold-dark">
+                {j.numero_camiseta}
+              </span>
+              <span className="truncate text-sm text-navy">{j.nombre}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+
+  return (
+    <div className="space-y-3">
+      <Card className="bg-navy/5 p-3 text-center text-sm text-navy/60">{mensaje}</Card>
+      <h2 className="heading text-2xl text-navy">Planteles</h2>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        {columna(nombreLocal, local)}
+        {columna(nombreVisitante, visitante)}
+      </div>
+    </div>
+  );
+}

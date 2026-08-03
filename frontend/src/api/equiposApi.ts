@@ -5,13 +5,16 @@ export interface EquipoInput {
   nombre: string;
   categoria: Categoria;
   logo_url?: string | null;
+  grupo?: string;
+  anio_edicion?: number | null;
 }
 
 export const equiposApi = {
-  async list(categoria?: Categoria): Promise<Equipo[]> {
-    const res = await client.get<{ data: Equipo[] }>("/equipos", {
-      params: categoria ? { categoria } : undefined,
-    });
+  async list(categoria?: Categoria, grupo?: string): Promise<Equipo[]> {
+    const params: Record<string, string> = {};
+    if (categoria) params.categoria = categoria;
+    if (grupo) params.grupo = grupo;
+    const res = await client.get<{ data: Equipo[] }>("/equipos", { params });
     return unwrap(res.data);
   },
 

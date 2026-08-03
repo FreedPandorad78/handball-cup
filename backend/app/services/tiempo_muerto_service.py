@@ -1,0 +1,46 @@
+from app.extensions import db
+from app.models import TiempoMuerto
+from app.models.partido import EstadoPartidoEnum
+from app.services.partido_service import get_partido_or_404
+from app.utils.constants import MAX_TIEMPOS_MUERTOS
+from app.utils.errors import ConflictError, ValidationError
+
+
+def create_tiempo_muerto(data):
+    partido = get_partido_or_404(data["partido_id"])
+
+    if partido.estado != EstadoPartidoEnum.EN_CURSO:
+        raise ConflictError(
+            "Solo se pueden pedir tiempos muertos en partidos EN_CURSO"
+        )
+
+    equipo_id = data["equipo_id"]
+    if equipo_id not in (partido.equipo_local_id, partido.equipo_visitante_id):
+        raise ValidationError(
+            details={"equipo_id": "El equipo no participa en este partido"}
+        )
+
+    minuto = data["minuto"]
+    limite_minuto = partido.duracion_tiempo * 2
+    if minuto > limite_minuto:
+        raise ValidationError(
+            details={"minuto": f"El minuto no puede superar {limite_minuto}"}
+        )
+
+    usados = TiempoMuerto.query.filter_by(
+        partido_id=partido.id, equipo_id=equipo_id
+    ).count()
+    if usados >= MAX_TIEMPOS_MUERTOS:
+        raise ConflictError(
+            f"El equipo ya usó sus {MAX_TIEMPOS_MUERTOS} tiempos muertos"
+        )
+
+    tm = TiempoMuerto(
+        partido_id=partido.id,
+        equipo_id=equipo_id,
+        numero=usados + 1,
+        minuto=minuto,
+    )
+    db.session.add(tm)
+    db.session.commit()
+    return tm.to_dict()

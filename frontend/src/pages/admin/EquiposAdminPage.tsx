@@ -16,7 +16,12 @@ import { ErrorState } from "../../components/ui/ErrorState";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { TeamCrest } from "../../components/handball/TeamCrest";
 
-const VACIO: EquipoInput = { nombre: "", categoria: "CADETE_MASCULINO", logo_url: "" };
+const VACIO: EquipoInput = {
+  nombre: "",
+  categoria: "CADETE_MASCULINO",
+  logo_url: "",
+  grupo: "A",
+};
 
 export function EquiposAdminPage() {
   const { data, loading, error, reload } = useAsync(() => equiposApi.list(), []);
@@ -40,6 +45,8 @@ export function EquiposAdminPage() {
       nombre: equipo.nombre,
       categoria: equipo.categoria,
       logo_url: equipo.logo_url ?? "",
+      grupo: equipo.grupo ?? "A",
+      anio_edicion: equipo.anio_edicion,
     });
     setFormError(null);
     setModalOpen(true);
@@ -155,14 +162,24 @@ export function EquiposAdminPage() {
             onChange={(e) => setForm({ ...form, nombre: e.target.value })}
             required
           />
-          <Select
-            label="Categoría"
-            value={form.categoria}
-            onChange={(e) =>
-              setForm({ ...form, categoria: e.target.value as Categoria })
-            }
-            options={CATEGORIAS.map((c) => ({ value: c, label: CATEGORIA_LABEL[c] }))}
-          />
+          <div className="grid grid-cols-[1fr_auto] gap-3">
+            <Select
+              label="Categoría"
+              value={form.categoria}
+              onChange={(e) =>
+                setForm({ ...form, categoria: e.target.value as Categoria })
+              }
+              options={CATEGORIAS.map((c) => ({ value: c, label: CATEGORIA_LABEL[c] }))}
+            />
+            <div className="w-24">
+              <Input
+                label="Grupo"
+                value={form.grupo ?? "A"}
+                onChange={(e) => setForm({ ...form, grupo: e.target.value })}
+                placeholder="A"
+              />
+            </div>
+          </div>
           <Input
             label="URL del logo (opcional)"
             value={form.logo_url ?? ""}

@@ -38,6 +38,9 @@ export interface Equipo {
   nombre: string;
   logo_url: string | null;
   categoria: Categoria;
+  grupo: string;
+  anio_edicion: number | null;
+  color?: string;
   created_at: string | null;
   updated_at: string | null;
 }
@@ -52,6 +55,13 @@ export interface Jugador {
   updated_at: string | null;
 }
 
+export type Tiempo = "PRIMER_TIEMPO" | "SEGUNDO_TIEMPO";
+
+export interface Arbitro {
+  id: number;
+  nombre: string;
+}
+
 export interface Partido {
   id: number;
   equipo_local_id: number;
@@ -62,12 +72,100 @@ export interface Partido {
   hora: string;
   cancha: string | null;
   estado: EstadoPartido;
-  goles_local: number;
-  goles_visitante: number;
+  // El backend oculta el marcador (null) al público hasta FINALIZADO.
+  goles_local: number | null;
+  goles_visitante: number | null;
+  marcador_visible: boolean;
   categoria: Categoria;
+  grupo: string;
   fase: string | null;
+  duracion_tiempo: number;
+  tiempo_actual: Tiempo | null;
+  planillero_nombre: string | null;
+  observaciones: string | null;
+  arbitros: Arbitro[];
   created_at: string | null;
   updated_at: string | null;
+}
+
+export interface PlantelItem {
+  id: number;
+  nombre: string;
+  numero_camiseta: number;
+  foto_url?: string | null;
+}
+
+export interface EquipoDetalle {
+  id: number | null;
+  nombre: string;
+  logo_url: string | null;
+  color: string;
+  plantel: PlantelItem[];
+}
+
+export interface FilaJugador {
+  jugador_id: number;
+  numero_camiseta: number;
+  nombre: string;
+  amonestaciones: number;
+  exclusiones_2min: number;
+  descalificaciones: number;
+  goles: number;
+  descalificado: boolean;
+}
+
+export interface TotalesEquipo {
+  amonestaciones: number;
+  exclusiones_2min: number;
+  descalificaciones: number;
+  goles: number;
+}
+
+export interface MarcadorLado {
+  local: number;
+  visitante: number;
+}
+
+export interface TimelineItem {
+  id: number;
+  minuto: number;
+  tiempo: Tiempo | null;
+  tipo: TipoEvento;
+  equipo_id: number;
+  equipo_lado: "local" | "visitante";
+  jugador_id: number | null;
+  jugador_nombre: string | null;
+  color: string;
+}
+
+export interface PartidoDetalle {
+  disponible: boolean;
+  estado: EstadoPartido;
+  contexto: { categoria: Categoria; fase: string | null; estado: EstadoPartido };
+  encabezado: {
+    fecha: string | null;
+    hora: string | null;
+    cancha: string | null;
+    arbitros: Arbitro[];
+  };
+  equipos: { local: EquipoDetalle; visitante: EquipoDetalle };
+  marcador: {
+    visible: boolean;
+    final: MarcadorLado | null;
+    primer_tiempo: MarcadorLado | null;
+  };
+  totales: { local: TotalesEquipo; visitante: TotalesEquipo } | null;
+  score_por_tiempo: {
+    primer_tiempo: MarcadorLado;
+    segundo_tiempo: MarcadorLado;
+  } | null;
+  estadisticas_jugadores: {
+    local: FilaJugador[] | PlantelItem[];
+    visitante: FilaJugador[] | PlantelItem[];
+  };
+  timeline: TimelineItem[];
+  metadata: { planillero_nombre: string | null; observaciones: string | null } | null;
+  partido: Partido;
 }
 
 export interface Evento {
@@ -77,6 +175,27 @@ export interface Evento {
   equipo_id: number;
   tipo: TipoEvento;
   minuto: number;
+  tiempo: Tiempo | null;
+  orden_en_equipo: number | null;
+  created_at: string | null;
+}
+
+export interface TiempoMuerto {
+  id: number;
+  partido_id: number;
+  equipo_id: number;
+  numero: number;
+  minuto: number;
+  created_at: string | null;
+}
+
+export interface GaleriaFoto {
+  id: number;
+  anio: number;
+  titulo: string;
+  descripcion: string | null;
+  image_url: string;
+  categoria: Categoria | null;
   created_at: string | null;
 }
 
@@ -87,19 +206,57 @@ export interface Goleador {
   nombre_equipo: string;
   foto_url: string | null;
   categoria: Categoria;
+  grupo: string;
   goles: number;
+}
+
+export type TipoActividad =
+  | "CEREMONIA"
+  | "REUNION_TECNICA"
+  | "RECREATIVO"
+  | "PREMIACION"
+  | "OTRO";
+
+export const TIPO_ACTIVIDAD_LABEL: Record<TipoActividad, string> = {
+  CEREMONIA: "Ceremonia",
+  REUNION_TECNICA: "Reunión técnica",
+  RECREATIVO: "Recreativo",
+  PREMIACION: "Premiación",
+  OTRO: "Otro",
+};
+
+export const TIPOS_ACTIVIDAD: TipoActividad[] = [
+  "CEREMONIA",
+  "REUNION_TECNICA",
+  "RECREATIVO",
+  "PREMIACION",
+  "OTRO",
+];
+
+export interface ActividadAgenda {
+  id: number;
+  titulo: string;
+  descripcion: string | null;
+  fecha: string;
+  hora_inicio: string;
+  hora_fin: string | null;
+  tipo: TipoActividad;
+  ubicacion: string | null;
+  visible: boolean;
+  created_at: string | null;
 }
 
 export interface PosicionFila {
   equipo_id: number;
   nombre_equipo: string;
   categoria: Categoria;
-  PJ: number;
-  PG: number;
-  PE: number;
-  PP: number;
-  GF: number;
-  GC: number;
-  DG: number;
-  PTS: number;
+  grupo: string;
+  pj: number;
+  pg: number;
+  pe: number;
+  pp: number;
+  gf: number;
+  gc: number;
+  dg: number;
+  pts: number;
 }

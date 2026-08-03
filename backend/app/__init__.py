@@ -13,6 +13,10 @@ from app.routes import (
     partidos_bp,
     eventos_bp,
     estadisticas_bp,
+    tiempos_muertos_bp,
+    galeria_bp,
+    arbitros_bp,
+    agenda_bp,
 )
 from app.utils.errors import register_error_handlers, register_jwt_handlers
 
@@ -36,7 +40,16 @@ def create_app(env: str = None) -> Flask:
     jwt.init_app(app)
 
     # Importar modelos para que Alembic los detecte en las migraciones
-    from app.models import Equipo, Jugador, Partido, Evento  # noqa: F401
+    from app.models import (  # noqa: F401
+        Equipo,
+        Jugador,
+        Partido,
+        Evento,
+        TiempoMuerto,
+        GaleriaFoto,
+        Arbitro,
+        ActividadAgenda,
+    )
 
     api_prefix = "/api/v1"
     app.register_blueprint(health_bp, url_prefix=api_prefix)
@@ -47,8 +60,32 @@ def create_app(env: str = None) -> Flask:
     app.register_blueprint(partidos_bp, url_prefix=api_prefix)
     app.register_blueprint(eventos_bp, url_prefix=api_prefix)
     app.register_blueprint(estadisticas_bp, url_prefix=api_prefix)
+    app.register_blueprint(tiempos_muertos_bp, url_prefix=api_prefix)
+    app.register_blueprint(galeria_bp, url_prefix=api_prefix)
+    app.register_blueprint(arbitros_bp, url_prefix=api_prefix)
+    app.register_blueprint(agenda_bp, url_prefix=api_prefix)
 
     register_error_handlers(app)
     register_jwt_handlers(jwt)
 
+    _register_cli(app)
+
     return app
+
+
+def _register_cli(app):
+    """Comandos de línea (semillas)."""
+    import click
+    from app.services import arbitro_service, seed_service
+
+    @app.cli.command("seed-arbitros")
+    def seed_arbitros_cmd():
+        """Crea los 8 árbitros oficiales (idempotente)."""
+        creados = arbitro_service.seed_arbitros()
+        click.echo(f"Árbitros creados: {creados}")
+
+    @app.cli.command("seed-2023")
+    def seed_2023_cmd():
+        """Carga los equipos confirmados de la edición 2023 (idempotente)."""
+        creados, existentes = seed_service.seed_2023()
+        click.echo(f"Equipos 2023 -> creados: {creados}, ya existían: {existentes}")

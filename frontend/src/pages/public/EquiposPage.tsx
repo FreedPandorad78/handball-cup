@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { equiposApi } from "../../api/equiposApi";
 import { jugadoresApi } from "../../api/jugadoresApi";
 import type { Categoria, Equipo } from "../../api/types";
@@ -16,6 +16,7 @@ import { TeamCrest } from "../../components/handball/TeamCrest";
 
 export function EquiposPage() {
   const [categoria, setCategoria] = useState<Categoria | "">("");
+  const [grupo, setGrupo] = useState<string>("");
   const [seleccionado, setSeleccionado] = useState<Equipo | null>(null);
 
   const { data, loading, error, reload } = useAsync(
@@ -23,34 +24,94 @@ export function EquiposPage() {
     [categoria],
   );
 
+  const gruposDisponibles = useMemo(() => {
+    const s = new Set((data ?? []).map((e) => e.grupo));
+    return Array.from(s).sort();
+  }, [data]);
+
+  // Estructura Categoría -> Grupo -> equipos, respetando el orden oficial.
+  const bloques = useMemo(() => {
+    const equipos = (data ?? []).filter((e) => !grupo || e.grupo === grupo);
+    const porCat = new Map<Categoria, Map<string, Equipo[]>>();
+    for (const e of equipos) {
+      if (!porCat.has(e.categoria)) porCat.set(e.categoria, new Map());
+      const g = porCat.get(e.categoria)!;
+      if (!g.has(e.grupo)) g.set(e.grupo, []);
+      g.get(e.grupo)!.push(e);
+    }
+    return CATEGORIAS.filter((c) => porCat.has(c)).map((cat) => ({
+      categoria: cat,
+      grupos: Array.from(porCat.get(cat)!.keys())
+        .sort()
+        .map((g) => ({ grupo: g, equipos: porCat.get(cat)!.get(g)! })),
+    }));
+  }, [data, grupo]);
+
   return (
     <div className="space-y-5">
       <SectionTitle>Equipos</SectionTitle>
 
-      <FilterPills<Categoria>
-        label="Categoría"
-        value={categoria}
-        onChange={setCategoria}
-        options={[
-          { value: "", label: "Todas" },
-          ...CATEGORIAS.map((c) => ({ value: c, label: CATEGORIA_LABEL[c] })),
-        ]}
-      />
+      <div className="space-y-3">
+        <FilterPills<Categoria>
+          label="Categoría"
+          value={categoria}
+          onChange={(v) => {
+            setCategoria(v);
+            setGrupo("");
+          }}
+          options={[
+            { value: "", label: "Todas" },
+            ...CATEGORIAS.map((c) => ({ value: c, label: CATEGORIA_LABEL[c] })),
+          ]}
+        />
+        {gruposDisponibles.length > 1 && (
+          <FilterPills
+            label="Grupo"
+            value={grupo}
+            onChange={setGrupo}
+            options={[
+              { value: "", label: "Todos" },
+              ...gruposDisponibles.map((g) => ({ value: g, label: `Grupo ${g}` })),
+            ]}
+          />
+        )}
+      </div>
 
       {loading ? (
         <LoadingState />
       ) : error ? (
         <ErrorState message={error} onRetry={reload} />
-      ) : !data || data.length === 0 ? (
+      ) : bloques.length === 0 ? (
         <EmptyState title="Sin equipos" message="Aún no hay equipos registrados." />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {data.map((equipo) => (
-            <TeamCard
-              key={equipo.id}
-              equipo={equipo}
-              onSelect={setSeleccionado}
-            />
+        <div className="space-y-8">
+          {bloques.map((b) => (
+            <section key={b.categoria}>
+              <h2 className="heading text-2xl text-navy">
+                {CATEGORIA_LABEL[b.categoria]}
+              </h2>
+              <div className="mt-3 space-y-5">
+                {b.grupos.map((g) => (
+                  <div key={g.grupo}>
+                    <div className="mb-2 inline-flex items-center rounded-full bg-navy px-3 py-1 text-xs font-semibold uppercase tracking-wide text-cream">
+                      Grupo {g.grupo}
+                      <span className="ml-2 text-cream/60">
+                        {g.equipos.length}
+                      </span>
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                      {g.equipos.map((equipo) => (
+                        <TeamCard
+                          key={equipo.id}
+                          equipo={equipo}
+                          onSelect={setSeleccionado}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
           ))}
         </div>
       )}

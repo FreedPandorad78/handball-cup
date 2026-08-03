@@ -10,10 +10,13 @@ export const estadisticasApi = {
     return unwrap(res.data);
   },
 
-  async posiciones(categoria?: Categoria): Promise<PosicionFila[]> {
+  async posiciones(categoria?: Categoria, grupo?: string): Promise<PosicionFila[]> {
+    const params: Record<string, string> = {};
+    if (categoria) params.categoria = categoria;
+    if (grupo) params.grupo = grupo;
     const res = await client.get<{ data: PosicionFila[] }>(
       "/estadisticas/posiciones",
-      { params: categoria ? { categoria } : undefined },
+      { params },
     );
     return unwrap(res.data);
   },

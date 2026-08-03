@@ -14,15 +14,26 @@ function nombreEquipo(p: Partido, lado: "local" | "visitante") {
 export function MatchCard({
   partido,
   highlight = false,
+  clickable,
 }: {
   partido: Partido;
   highlight?: boolean;
+  /** Enlaza al detalle. Por defecto solo los finalizados son clicables. */
+  clickable?: boolean;
 }) {
-  const mostrarMarcador = partido.estado !== "PROGRAMADO";
+  // El backend expone marcador_visible: solo se muestra el marcador cuando el
+  // partido está FINALIZADO (o si un admin autenticado consulta).
+  const mostrarMarcador =
+    partido.marcador_visible && partido.goles_local !== null;
+  const enVivo = partido.estado === "EN_CURSO";
+  const finalizado = partido.estado === "FINALIZADO";
+  const linkable = clickable ?? finalizado;
 
-  return (
+  const contenido = (
     <Card
-      className={`overflow-hidden ${highlight ? "ring-2 ring-gold" : ""}`}
+      className={`h-full overflow-hidden ${highlight ? "ring-2 ring-gold" : ""} ${
+        linkable ? "transition-transform hover:-translate-y-0.5 hover:ring-2 hover:ring-gold" : ""
+      }`}
     >
       <div className="flex items-center justify-between border-b border-navy/5 bg-cream/60 px-4 py-2 text-xs text-navy/60">
         <span className="font-semibold uppercase tracking-wide">
@@ -50,6 +61,8 @@ export function MatchCard({
               <span className="mx-1 text-navy/30">:</span>
               {partido.goles_visitante}
             </span>
+          ) : enVivo ? (
+            <span className="heading text-xl text-red-600">En vivo</span>
           ) : (
             <span className="heading text-2xl text-navy/40">VS</span>
           )}
@@ -71,15 +84,21 @@ export function MatchCard({
           </span>
         </div>
       </div>
-
-      {partido.estado !== "PROGRAMADO" && (
-        <Link
-          to={`/fixture?partido=${partido.id}`}
-          className="block border-t border-navy/5 py-2 text-center text-xs font-semibold uppercase tracking-wide text-gold-dark hover:bg-cream/60"
-        >
-          Ver detalle
-        </Link>
-      )}
     </Card>
   );
+
+  // Enlace al detalle (siempre para finalizados; opcional en fixture).
+  if (linkable) {
+    return (
+      <Link
+        to={`/partidos/${partido.id}`}
+        className="block rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+        aria-label={`Ver detalle de ${nombreEquipo(partido, "local")} vs ${nombreEquipo(partido, "visitante")}`}
+      >
+        {contenido}
+      </Link>
+    );
+  }
+
+  return contenido;
 }
