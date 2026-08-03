@@ -13,11 +13,12 @@ equipos_bp = Blueprint("equipos", __name__)
 @equipos_bp.get("/equipos")
 def listar_equipos():
     categoria = request.args.get("categoria")
+    grupo = request.args.get("grupo")
     if categoria and categoria not in CATEGORIAS_VALIDAS:
         raise ValidationError(
             details={"categoria": f"Valores permitidos: {CATEGORIAS_VALIDAS}"}
         )
-    return success(equipo_service.list_equipos(categoria=categoria))
+    return success(equipo_service.list_equipos(categoria=categoria, grupo=grupo))
 
 
 @equipos_bp.get("/equipos/<int:equipo_id>")

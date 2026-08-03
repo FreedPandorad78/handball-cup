@@ -31,6 +31,22 @@ def _validate_fields(data, errors, partial):
         else:
             cleaned["logo_url"] = logo_url
 
+    if "grupo" in data:
+        grupo = data.get("grupo")
+        if not isinstance(grupo, str) or not grupo.strip():
+            errors["grupo"] = "El grupo no puede estar vacío"
+        else:
+            cleaned["grupo"] = grupo.strip().upper()
+
+    if "anio_edicion" in data:
+        anio = data.get("anio_edicion")
+        if anio in (None, ""):
+            cleaned["anio_edicion"] = None
+        elif isinstance(anio, bool) or not isinstance(anio, int):
+            errors["anio_edicion"] = "anio_edicion debe ser un entero"
+        else:
+            cleaned["anio_edicion"] = anio
+
     return cleaned
 
 

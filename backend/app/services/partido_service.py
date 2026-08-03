@@ -12,10 +12,12 @@ def _now():
     return datetime.now(timezone.utc)
 
 
-def list_partidos(categoria=None, estado=None, fecha=None, public=False):
+def list_partidos(categoria=None, estado=None, fecha=None, grupo=None, public=False):
     query = Partido.query
     if categoria:
         query = query.filter(Partido.categoria == categoria)
+    if grupo:
+        query = query.filter(Partido.grupo == grupo)
     if estado:
         query = query.filter(Partido.estado == estado)
     if fecha is not None:
@@ -36,8 +38,18 @@ def get_partido(partido_id, public=False):
 
 
 def create_partido(data):
-    get_equipo_or_404(data["equipo_local_id"])
-    get_equipo_or_404(data["equipo_visitante_id"])
+    local = get_equipo_or_404(data["equipo_local_id"])
+    visitante = get_equipo_or_404(data["equipo_visitante_id"])
+
+    # Regla de negocio: el partido es entre equipos de la misma categoría.
+    cat = getattr(local.categoria, "value", local.categoria)
+    cat_v = getattr(visitante.categoria, "value", visitante.categoria)
+    if cat != data["categoria"] or cat_v != data["categoria"]:
+        raise ValidationError(
+            details={
+                "categoria": "Ambos equipos deben pertenecer a la categoría del partido"
+            }
+        )
 
     partido = Partido(
         equipo_local_id=data["equipo_local_id"],
@@ -46,6 +58,7 @@ def create_partido(data):
         hora=data["hora"],
         cancha=data["cancha"],
         categoria=data["categoria"],
+        grupo=data["grupo"],
         fase=data["fase"],
         estado=data.get("estado", "PROGRAMADO"),
         goles_local=data.get("goles_local", 0),

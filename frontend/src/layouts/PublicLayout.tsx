@@ -19,11 +19,12 @@ export function PublicLayout() {
     <div className="flex min-h-screen flex-col bg-cream">
       <header className="sticky top-0 z-30 border-b border-white/10 bg-navy text-cream">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-          <Link to="/" className="flex items-center gap-2">
-            <img src={LOGO} alt="Medellín Handball Cup" className="h-9 w-auto" />
-            <span className="heading hidden text-xl leading-none text-cream sm:block">
-              Medellín Handball Cup
-            </span>
+          <Link
+            to="/"
+            className="flex items-center rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-navy"
+            aria-label="Medellín Handball Cup — Inicio"
+          >
+            <img src={LOGO} alt="Medellín Handball Cup" className="h-10 w-auto" />
           </Link>
           <nav className="hidden items-center gap-1 md:flex">
             {NAV.map((item) => (

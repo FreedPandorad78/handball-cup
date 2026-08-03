@@ -36,6 +36,7 @@ class Partido(db.Model):
     categoria = db.Column(
         db.Enum(CategoriaEnum, native_enum=False, length=30), nullable=False
     )
+    grupo = db.Column(db.String(10), nullable=False, server_default="A", default="A")
     fase = db.Column(db.String(50))
 
     # Cronómetro del acta (timestamps de cada tiempo) y duración configurable.
@@ -113,6 +114,7 @@ class Partido(db.Model):
             "goles_visitante": None if ocultar_marcador else self.goles_visitante,
             "marcador_visible": not ocultar_marcador,
             "categoria": self.categoria.value,
+            "grupo": self.grupo,
             "fase": self.fase,
             "duracion_tiempo": self.duracion_tiempo,
             "tiempo_actual": self.tiempo_actual(),

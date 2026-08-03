@@ -38,6 +38,9 @@ export interface Equipo {
   nombre: string;
   logo_url: string | null;
   categoria: Categoria;
+  grupo: string;
+  anio_edicion: number | null;
+  color?: string;
   created_at: string | null;
   updated_at: string | null;
 }
@@ -74,6 +77,7 @@ export interface Partido {
   goles_visitante: number | null;
   marcador_visible: boolean;
   categoria: Categoria;
+  grupo: string;
   fase: string | null;
   duracion_tiempo: number;
   tiempo_actual: Tiempo | null;

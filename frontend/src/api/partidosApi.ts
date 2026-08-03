@@ -21,12 +21,14 @@ export interface PartidoInput {
   hora: string;
   cancha: string;
   categoria: Categoria;
+  grupo: string;
   fase: string;
   estado?: EstadoPartido;
 }
 
 export interface PartidoFiltros {
   categoria?: Categoria;
+  grupo?: string;
   estado?: EstadoPartido;
   fecha?: string;
 }

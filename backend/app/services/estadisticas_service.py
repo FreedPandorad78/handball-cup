@@ -67,10 +67,12 @@ def _fila_vacia(equipo):
     }
 
 
-def posiciones(categoria=None):
+def posiciones(categoria=None, grupo=None):
     query = Partido.query.filter(Partido.estado == EstadoPartidoEnum.FINALIZADO)
     if categoria:
         query = query.filter(Partido.categoria == categoria)
+    if grupo:
+        query = query.filter(Partido.grupo == grupo)
     partidos = query.all()
 
     tabla = {}

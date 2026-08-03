@@ -23,6 +23,7 @@ def _es_admin():
 @jwt_required(optional=True)
 def listar_partidos():
     categoria = request.args.get("categoria")
+    grupo = request.args.get("grupo")
     estado = request.args.get("estado")
     fecha_raw = request.args.get("fecha")
 
@@ -38,7 +39,11 @@ def listar_partidos():
 
     return success(
         partido_service.list_partidos(
-            categoria=categoria, estado=estado, fecha=fecha, public=not _es_admin()
+            categoria=categoria,
+            estado=estado,
+            fecha=fecha,
+            grupo=grupo,
+            public=not _es_admin(),
         )
     )
 

@@ -52,7 +52,7 @@ export function SiteFooter() {
     : "";
 
   return (
-    <footer className="mt-10 bg-navy text-cream">
+    <footer className="mt-10 border-t-2 border-gold bg-navy text-cream">
       <div className="mx-auto grid max-w-5xl gap-8 px-4 py-10 sm:grid-cols-3">
         <div>
           <div className="flex items-center gap-2">

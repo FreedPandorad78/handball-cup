@@ -26,6 +26,7 @@ interface FormState {
   hora: string;
   cancha: string;
   categoria: Categoria;
+  grupo: string;
   fase: string;
 }
 
@@ -36,6 +37,7 @@ const VACIO: FormState = {
   hora: "",
   cancha: "",
   categoria: "CADETE_MASCULINO",
+  grupo: "A",
   fase: "GRUPOS",
 };
 
@@ -82,6 +84,7 @@ export function PartidosAdminPage() {
       hora: form.hora,
       cancha: form.cancha.trim(),
       categoria: form.categoria,
+      grupo: form.grupo.trim().toUpperCase() || "A",
       fase: form.fase.trim(),
     };
 
@@ -264,6 +267,15 @@ export function PartidosAdminPage() {
               value={form.fase}
               onChange={(e) => setForm({ ...form, fase: e.target.value })}
               placeholder="GRUPOS, SEMIFINAL…"
+              required
+            />
+          </div>
+          <div className="w-32">
+            <Input
+              label="Grupo"
+              value={form.grupo}
+              onChange={(e) => setForm({ ...form, grupo: e.target.value })}
+              placeholder="A"
               required
             />
           </div>

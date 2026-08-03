@@ -1,39 +1,66 @@
 import { Link } from "react-router-dom";
 import { partidosApi } from "../../api/partidosApi";
 import { estadisticasApi } from "../../api/estadisticasApi";
-import type { Goleador, Partido, PosicionFila } from "../../api/types";
+import { galeriaApi } from "../../api/galeriaApi";
+import { equiposApi } from "../../api/equiposApi";
+import type {
+  GaleriaFoto,
+  Goleador,
+  Partido,
+  PosicionFila,
+} from "../../api/types";
 import { useAsync } from "../../hooks/useAsync";
 import { Card } from "../../components/ui/Card";
-import { SectionTitle } from "../../components/ui/SectionTitle";
 import { LoadingState } from "../../components/ui/LoadingState";
 import { ErrorState } from "../../components/ui/ErrorState";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { Reveal } from "../../components/ui/Reveal";
 import { MatchCard } from "../../components/handball/MatchCard";
+import { TeamCrest } from "../../components/handball/TeamCrest";
 import { StandingsTable } from "../../components/handball/StandingsTable";
 import { TopScorersTable } from "../../components/handball/TopScorersTable";
+import { formatFecha } from "../../lib/format";
+
+interface HomeStats {
+  equipos: number;
+  jugados: number;
+  goles: number;
+}
 
 interface HomeData {
   enVivo: Partido[];
   proximos: Partido[];
   posiciones: PosicionFila[];
   goleadores: Goleador[];
+  fotos: GaleriaFoto[];
+  heroFoto: string | null;
+  stats: HomeStats;
 }
-
-const YT = import.meta.env.VITE_YOUTUBE_URL ?? "https://www.youtube.com";
 
 export function HomePage() {
   const { data, loading, error, reload } = useAsync<HomeData>(async () => {
-    const [enVivo, programados, posiciones, goleadores] = await Promise.all([
-      partidosApi.list({ estado: "EN_CURSO" }),
-      partidosApi.list({ estado: "PROGRAMADO" }),
-      estadisticasApi.posiciones(),
-      estadisticasApi.goleadores(undefined, 5),
-    ]);
+    const [enVivo, programados, posiciones, goleadores, fotos, equipos, finalizados] =
+      await Promise.all([
+        partidosApi.list({ estado: "EN_CURSO" }),
+        partidosApi.list({ estado: "PROGRAMADO" }),
+        estadisticasApi.posiciones(),
+        estadisticasApi.goleadores(undefined, 5),
+        galeriaApi.list().catch(() => []),
+        equiposApi.list().catch(() => []),
+        partidosApi.list({ estado: "FINALIZADO" }).catch(() => []),
+      ]);
     return {
       enVivo,
       proximos: programados.slice(0, 4),
       posiciones: posiciones.slice(0, 5),
       goleadores,
+      fotos: fotos.slice(0, 6),
+      heroFoto: fotos[0]?.image_url ?? null,
+      stats: {
+        equipos: equipos.length,
+        jugados: finalizados.length,
+        goles: posiciones.reduce((s, f) => s + f.GF, 0),
+      },
     };
   }, []);
 
@@ -41,118 +68,322 @@ export function HomePage() {
   if (error) return <ErrorState message={error} onRetry={reload} />;
   if (!data) return null;
 
+  const esVivo = data.enVivo.length > 0;
+  const destacado = data.enVivo[0] ?? data.proximos[0] ?? null;
+  const masPartidos = esVivo ? data.proximos : data.proximos.slice(1);
+
   return (
-    <div className="space-y-10">
-      <section className="overflow-hidden rounded-2xl bg-navy px-6 py-8 text-cream">
-        <p className="text-sm font-semibold uppercase tracking-widest text-gold">
-          Torneo universitario
-        </p>
-        <h1 className="heading mt-1 text-4xl leading-none sm:text-5xl">
-          Medellín Handball Cup
-        </h1>
-        <p className="mt-2 max-w-lg text-sm text-cream/70">
-          Sigue los resultados en vivo, el fixture, la tabla de posiciones y los
-          goleadores del torneo.
-        </p>
-      </section>
+    <div className="space-y-14 pb-4">
+      {/* 1–4. HERO full-bleed con foto + franja de partido destacado */}
+      <Hero esVivo={esVivo} heroFoto={data.heroFoto} destacado={destacado} />
 
-      {data.enVivo.length > 0 && (
-        <section>
-          <SectionTitle>En vivo</SectionTitle>
+      {/* 5. Más partidos */}
+      {masPartidos.length > 0 && (
+        <Reveal as="section">
+          <SectionHead
+            eyebrow="Lo que viene"
+            titulo="Próximos partidos"
+            to="/fixture"
+            cta="Ver fixture"
+          />
           <div className="grid gap-4 sm:grid-cols-2">
-            {data.enVivo.map((p) => (
-              <MatchCard key={p.id} partido={p} highlight />
-            ))}
-          </div>
-        </section>
-      )}
-
-      <section>
-        <SectionTitle
-          action={
-            <Link to="/fixture" className="text-sm font-semibold text-gold-dark">
-              Ver fixture →
-            </Link>
-          }
-        >
-          Próximos partidos
-        </SectionTitle>
-        {data.proximos.length === 0 ? (
-          <EmptyState title="Sin partidos programados" />
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-2">
-            {data.proximos.map((p) => (
+            {masPartidos.map((p) => (
               <MatchCard key={p.id} partido={p} />
             ))}
           </div>
+        </Reveal>
+      )}
+
+      {/* Resumen rápido */}
+      <Reveal as="section">
+        <SectionHead
+          eyebrow="El pulso del torneo"
+          titulo="Resumen rápido"
+          to="/estadisticas"
+          cta="Ver estadísticas"
+        />
+        <div className="grid gap-6 lg:grid-cols-2">
+          <div>
+            <h3 className="heading mb-3 text-xl text-navy">Goleadores</h3>
+            <Card className="p-4">
+              {data.goleadores.length === 0 ? (
+                <EmptyState title="Sin goles aún" />
+              ) : (
+                <TopScorersTable goleadores={data.goleadores} />
+              )}
+            </Card>
+          </div>
+          <div>
+            <h3 className="heading mb-3 text-xl text-navy">Posiciones</h3>
+            <Card className="p-4">
+              <StandingsTable filas={data.posiciones} />
+            </Card>
+          </div>
+        </div>
+      </Reveal>
+
+      {/* Teaser de galería histórica */}
+      <Reveal as="section">
+        <SectionHead
+          eyebrow="Desde 2017"
+          titulo="Galería histórica"
+          to="/galeria"
+          cta="Ver galería completa"
+        />
+        <GaleriaTeaser fotos={data.fotos} />
+      </Reveal>
+
+      {/* El torneo en números (reemplaza el CTA genérico por datos útiles) */}
+      <Reveal as="section">
+        <SectionHead eyebrow="El torneo en números" titulo="Estadísticas del torneo" />
+        <div className="grid grid-cols-3 gap-3">
+          <StatChip valor={data.stats.equipos} label="Equipos" />
+          <StatChip valor={data.stats.jugados} label="Partidos jugados" />
+          <StatChip valor={data.stats.goles} label="Goles" />
+        </div>
+      </Reveal>
+    </div>
+  );
+}
+
+/* ---------------- Hero ---------------- */
+
+function Hero({
+  esVivo,
+  heroFoto,
+  destacado,
+}: {
+  esVivo: boolean;
+  heroFoto: string | null;
+  destacado: Partido | null;
+}) {
+  const subtitulo = esVivo
+    ? "Hay acción en la cancha ahora mismo. Sigue cada jugada en tiempo real."
+    : destacado
+      ? "El torneo continúa. Consulta el fixture y no te pierdas lo que viene."
+      : "Resultados, fixture, equipos y estadísticas. Todo el torneo, en un solo lugar.";
+
+  return (
+    <section className="relative left-1/2 -mt-6 flex w-screen -translate-x-1/2 flex-col overflow-hidden bg-navy text-cream min-h-[78vh] sm:min-h-[82vh]">
+      {/* Fondo: foto real de acción (o degradado si no hay) */}
+      <div className="hero-bg absolute inset-0" aria-hidden="true">
+        {heroFoto ? (
+          <img src={heroFoto} alt="" className="h-full w-full object-cover" />
+        ) : (
+          <div className="h-full w-full bg-gradient-to-br from-[#12212e] via-navy to-[#0a1219]" />
         )}
-      </section>
+      </div>
+      {/* Overlays para contraste AA del texto (oscurece abajo e izquierda) */}
+      <div
+        className="absolute inset-0 bg-gradient-to-t from-navy via-navy/80 to-navy/45"
+        aria-hidden="true"
+      />
+      <div
+        className="absolute inset-0 bg-gradient-to-r from-navy/85 via-navy/40 to-transparent"
+        aria-hidden="true"
+      />
 
-      <section className="grid gap-6 lg:grid-cols-2">
-        <div>
-          <SectionTitle
-            action={
-              <Link
-                to="/estadisticas"
-                className="text-sm font-semibold text-gold-dark"
-              >
-                Ver tabla →
-              </Link>
-            }
+      {/* Contenido (alineado a la izquierda, contenedor consistente) */}
+      <div className="relative mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 pt-20 pb-6">
+        <div className="max-w-2xl">
+          <p
+            className="hero-item text-xs font-semibold uppercase tracking-[0.3em] text-gold sm:text-sm"
+            style={{ animationDelay: "0ms" }}
           >
-            Posiciones
-          </SectionTitle>
-          <Card className="p-4">
-            <StandingsTable filas={data.posiciones} />
-          </Card>
-        </div>
-
-        <div>
-          <SectionTitle
-            action={
-              <Link
-                to="/estadisticas"
-                className="text-sm font-semibold text-gold-dark"
-              >
-                Ver todos →
-              </Link>
-            }
-          >
-            Goleadores
-          </SectionTitle>
-          <Card className="p-4">
-            <TopScorersTable goleadores={data.goleadores} />
-          </Card>
-        </div>
-      </section>
-
-      <section>
-        <SectionTitle
-          action={
-            <Link
-              to="/transmisiones"
-              className="text-sm font-semibold text-gold-dark"
-            >
-              Ver más →
-            </Link>
-          }
-        >
-          Ediciones anteriores
-        </SectionTitle>
-        <Card className="flex flex-col items-center gap-3 p-8 text-center">
-          <p className="text-sm text-navy/60">
-            Revive los mejores momentos de ediciones pasadas en nuestro canal.
+            {esVivo ? "En vivo ahora" : "Torneo universitario · Balonmano"}
           </p>
-          <a
-            href={YT}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-gold px-5 py-2.5 text-sm font-semibold text-navy shadow-sm transition-all duration-150 hover:bg-gold-dark hover:shadow-md active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-cream"
+          <h1
+            className="hero-item mt-3 text-5xl leading-[0.95] sm:text-7xl"
+            style={{ animationDelay: "90ms" }}
           >
-            Ir al canal de YouTube
-          </a>
-        </Card>
-      </section>
+            Medellín
+            <br />
+            Handball Cup
+          </h1>
+          <p
+            className="hero-item mt-4 max-w-lg text-base text-cream/80 sm:text-lg"
+            style={{ animationDelay: "180ms" }}
+          >
+            {subtitulo}
+          </p>
+          <div
+            className="hero-item mt-8 flex flex-col items-start gap-3 sm:flex-row sm:items-center"
+            style={{ animationDelay: "270ms" }}
+          >
+            <Link
+              to="/fixture"
+              className="inline-flex min-h-[48px] items-center justify-center rounded-xl bg-gold px-6 py-3 text-base font-semibold text-navy shadow-sm transition-all duration-200 hover:bg-gold-dark hover:shadow-md active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-navy"
+            >
+              Ver Fixture
+            </Link>
+            <Link
+              to="/estadisticas"
+              className="inline-flex min-h-[44px] items-center gap-1 rounded-lg px-2 py-2 text-sm font-semibold text-cream/85 transition-colors hover:text-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-cream focus-visible:ring-offset-2 focus-visible:ring-offset-navy"
+            >
+              Ver resultados →
+            </Link>
+          </div>
+        </div>
+      </div>
+
+      {/* Franja de partido destacado (above-the-fold) */}
+      {destacado && (
+        <div className="relative mx-auto w-full max-w-5xl px-4 pb-6">
+          <FeaturedStrip partido={destacado} esVivo={esVivo} />
+        </div>
+      )}
+    </section>
+  );
+}
+
+function FeaturedStrip({
+  partido,
+  esVivo,
+}: {
+  partido: Partido;
+  esVivo: boolean;
+}) {
+  const nombre = (lado: "local" | "visitante") =>
+    (lado === "local" ? partido.equipo_local : partido.equipo_visitante)?.nombre ??
+    `Equipo ${lado}`;
+
+  return (
+    <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-sm">
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+        <div className="flex flex-col items-center gap-1.5 text-center">
+          <TeamCrest
+            nombre={nombre("local")}
+            logoUrl={partido.equipo_local?.logo_url}
+            size="lg"
+          />
+          <span className="line-clamp-2 text-xs font-semibold leading-tight text-cream sm:text-sm">
+            {nombre("local")}
+          </span>
+        </div>
+
+        <div className="flex flex-col items-center px-2 text-center">
+          {esVivo ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-red-500/25 px-3 py-1 text-xs font-bold uppercase tracking-wide text-red-100">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-300" />
+              En vivo
+            </span>
+          ) : (
+            <>
+              <span className="heading text-2xl leading-none text-cream sm:text-3xl">
+                {partido.hora}
+              </span>
+              <span className="mt-0.5 text-[10px] uppercase tracking-wide text-cream/60">
+                {formatFecha(partido.fecha)}
+              </span>
+            </>
+          )}
+        </div>
+
+        <div className="flex flex-col items-center gap-1.5 text-center">
+          <TeamCrest
+            nombre={nombre("visitante")}
+            logoUrl={partido.equipo_visitante?.logo_url}
+            size="lg"
+          />
+          <span className="line-clamp-2 text-xs font-semibold leading-tight text-cream sm:text-sm">
+            {nombre("visitante")}
+          </span>
+        </div>
+      </div>
+      <div className="mt-3 border-t border-white/10 pt-2 text-center">
+        <Link
+          to="/fixture"
+          className="text-sm font-semibold text-gold transition-colors hover:text-gold-dark focus:outline-none focus-visible:underline"
+        >
+          {esVivo ? "Ver el partido en el fixture" : "Ver todo el fixture"} →
+        </Link>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- Piezas ---------------- */
+
+function SectionHead({
+  eyebrow,
+  titulo,
+  to,
+  cta,
+}: {
+  eyebrow: string;
+  titulo: string;
+  to?: string;
+  cta?: string;
+}) {
+  return (
+    <div className="mb-5 flex flex-wrap items-end justify-between gap-x-4 gap-y-1">
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-[0.25em] text-gold-dark">
+          {eyebrow}
+        </p>
+        <h2 className="heading text-3xl text-navy sm:text-4xl">{titulo}</h2>
+      </div>
+      {to && cta && (
+        <Link
+          to={to}
+          className="text-sm font-semibold text-gold-dark hover:underline"
+        >
+          {cta} →
+        </Link>
+      )}
+    </div>
+  );
+}
+
+function StatChip({ valor, label }: { valor: number; label: string }) {
+  return (
+    <Card className="p-4 text-center">
+      <p className="heading text-4xl text-gold-dark sm:text-5xl">{valor}</p>
+      <p className="mt-1 text-[11px] uppercase tracking-wide text-navy/60 sm:text-xs">
+        {label}
+      </p>
+    </Card>
+  );
+}
+
+function GaleriaTeaser({ fotos }: { fotos: GaleriaFoto[] }) {
+  if (fotos.length === 0) {
+    return (
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <div
+            key={i}
+            className="flex aspect-square items-center justify-center rounded-xl bg-navy/5 text-navy/20"
+            aria-hidden="true"
+          >
+            <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
+              <rect x="3" y="3" width="18" height="18" rx="2" />
+              <circle cx="8.5" cy="8.5" r="1.5" />
+              <path strokeLinecap="round" strokeLinejoin="round" d="M21 15l-5-5L5 21" />
+            </svg>
+          </div>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+      {fotos.map((foto) => (
+        <Link
+          key={foto.id}
+          to="/galeria"
+          className="group relative aspect-square overflow-hidden rounded-xl bg-navy/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+          aria-label={`Galería: ${foto.titulo}`}
+        >
+          <img
+            src={foto.image_url}
+            alt={foto.titulo}
+            loading="lazy"
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-110"
+          />
+          <span className="absolute inset-0 bg-navy/0 transition-colors duration-200 group-hover:bg-navy/20" />
+        </Link>
+      ))}
     </div>
   );
 }

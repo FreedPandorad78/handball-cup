@@ -73,10 +73,16 @@ def create_app(env: str = None) -> Flask:
 def _register_cli(app):
     """Comandos de línea (semillas)."""
     import click
-    from app.services import arbitro_service
+    from app.services import arbitro_service, seed_service
 
     @app.cli.command("seed-arbitros")
     def seed_arbitros_cmd():
         """Crea los 8 árbitros oficiales (idempotente)."""
         creados = arbitro_service.seed_arbitros()
         click.echo(f"Árbitros creados: {creados}")
+
+    @app.cli.command("seed-2023")
+    def seed_2023_cmd():
+        """Carga los equipos confirmados de la edición 2023 (idempotente)."""
+        creados, existentes = seed_service.seed_2023()
+        click.echo(f"Equipos 2023 -> creados: {creados}, ya existían: {existentes}")
