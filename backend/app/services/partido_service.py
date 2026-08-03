@@ -75,6 +75,11 @@ def update_partido(partido_id, data):
         get_equipo_or_404(nuevo_visitante)
 
     if "estado" in data:
+        # Finalizar requiere planillero y árbitros: se hace por /finalizar.
+        if data["estado"] == EstadoPartidoEnum.FINALIZADO.value:
+            raise ConflictError(
+                "Para finalizar usa la planilla (requiere planillero y árbitros)."
+            )
         _validar_transicion_estado(partido, data["estado"])
 
     for field, value in data.items():
@@ -103,22 +108,26 @@ def delete_partido(partido_id):
 
 # --- Flujo de estado / cronómetro del acta -------------------------------
 
+ACCION_INVALIDA = "No se puede completar esta acción en el estado actual del partido."
+
+
 def iniciar_partido(partido_id):
     partido = get_partido_or_404(partido_id)
     if partido.estado != EstadoPartidoEnum.PROGRAMADO:
-        raise ConflictError("Solo se puede iniciar un partido PROGRAMADO")
+        raise ConflictError(ACCION_INVALIDA)
     partido.estado = EstadoPartidoEnum.EN_CURSO
-    partido.inicio_t1 = _now()
+    if not partido.inicio_t1:
+        partido.inicio_t1 = _now()
     db.session.commit()
     return partido.to_dict()
 
 
+# Endpoints legados de tiempos (se conservan por compatibilidad; la UI ya no
+# los usa). No bloquean el flujo principal PROGRAMADO -> EN_CURSO -> FINALIZADO.
 def fin_primer_tiempo(partido_id):
     partido = get_partido_or_404(partido_id)
-    if partido.estado != EstadoPartidoEnum.EN_CURSO or not partido.inicio_t1:
-        raise ConflictError("El primer tiempo no está en curso")
-    if partido.fin_t1:
-        raise ConflictError("El primer tiempo ya finalizó")
+    if partido.estado != EstadoPartidoEnum.EN_CURSO:
+        raise ConflictError(ACCION_INVALIDA)
     partido.fin_t1 = _now()
     db.session.commit()
     return partido.to_dict()
@@ -126,25 +135,34 @@ def fin_primer_tiempo(partido_id):
 
 def iniciar_segundo_tiempo(partido_id):
     partido = get_partido_or_404(partido_id)
-    if not partido.fin_t1:
-        raise ConflictError("Primero debe finalizar el primer tiempo")
-    if partido.inicio_t2:
-        raise ConflictError("El segundo tiempo ya inició")
+    if partido.estado != EstadoPartidoEnum.EN_CURSO:
+        raise ConflictError(ACCION_INVALIDA)
     partido.inicio_t2 = _now()
     db.session.commit()
     return partido.to_dict()
 
 
-def finalizar_partido(partido_id, observaciones=None):
+def finalizar_partido(partido_id, planillero_nombre, observaciones=None):
     partido = get_partido_or_404(partido_id)
     if partido.estado != EstadoPartidoEnum.EN_CURSO:
-        raise ConflictError("Solo se puede finalizar un partido EN_CURSO")
+        raise ConflictError(
+            "No se puede finalizar: el partido no está en curso."
+        )
+    if not planillero_nombre or not planillero_nombre.strip():
+        raise ValidationError(
+            details={"planillero_nombre": "El nombre del planillero es obligatorio"}
+        )
+    if len(partido.arbitros) != 2:
+        raise ConflictError(
+            "Debes asignar los 2 árbitros del partido antes de finalizar."
+        )
     ahora = _now()
     if not partido.fin_t1:
         partido.fin_t1 = ahora
     if not partido.fin_t2:
         partido.fin_t2 = ahora
     partido.estado = EstadoPartidoEnum.FINALIZADO
+    partido.planillero_nombre = planillero_nombre.strip()
     if observaciones is not None:
         partido.observaciones = observaciones
     db.session.commit()
@@ -168,4 +186,82 @@ def get_acta(partido_id):
         "partido": partido.to_dict(public=False),
         "eventos": [e.to_dict() for e in eventos],
         "tiempos_muertos": [tm.to_dict() for tm in tiempos_muertos],
+    }
+
+
+def _nombres_jugadores(eventos):
+    from app.models import Jugador
+
+    ids = {e.jugador_id for e in eventos if e.jugador_id is not None}
+    if not ids:
+        return {}
+    filas = Jugador.query.filter(Jugador.id.in_(ids)).all()
+    return {j.id: j.nombre for j in filas}
+
+
+def get_detalle(partido_id, public=False):
+    """
+    Detalle de partido para público y admin.
+    - FINALIZADO (o admin): devuelve todo (marcador, timeline, goleadores,
+      sanciones, árbitros, planillero, observaciones).
+    - PROGRAMADO/EN_CURSO para el público: solo metadata, sin marcador/eventos.
+    """
+    partido = get_partido_or_404(partido_id)
+    finalizado = partido.estado == EstadoPartidoEnum.FINALIZADO
+    disponible = finalizado or not public
+
+    if not disponible:
+        return {
+            "partido": partido.to_dict(public=True),
+            "disponible": False,
+            "eventos": [],
+            "tiempos_muertos": [],
+            "goleadores": [],
+            "sanciones": [],
+        }
+
+    eventos = (
+        Evento.query.filter_by(partido_id=partido_id)
+        .order_by(Evento.minuto.asc(), Evento.id.asc())
+        .all()
+    )
+    tiempos_muertos = (
+        TiempoMuerto.query.filter_by(partido_id=partido_id)
+        .order_by(TiempoMuerto.minuto.asc())
+        .all()
+    )
+    nombres = _nombres_jugadores(eventos)
+
+    # Goleadores del partido, agrupados por jugador.
+    conteo = {}
+    for e in eventos:
+        if e.tipo.value == "GOL" and e.jugador_id is not None:
+            key = e.jugador_id
+            if key not in conteo:
+                conteo[key] = {
+                    "jugador_id": e.jugador_id,
+                    "nombre_jugador": nombres.get(e.jugador_id, f"Jugador #{e.jugador_id}"),
+                    "equipo_id": e.equipo_id,
+                    "goles": 0,
+                }
+            conteo[key]["goles"] += 1
+    goleadores = sorted(conteo.values(), key=lambda g: g["goles"], reverse=True)
+
+    sanciones = [
+        {
+            **e.to_dict(),
+            "nombre_jugador": nombres.get(e.jugador_id) if e.jugador_id else None,
+        }
+        for e in eventos
+        if e.tipo.value in ("TARJETA_AMARILLA", "TARJETA_ROJA")
+    ]
+
+    return {
+        # Para público FINALIZADO, to_dict(public=True) ya muestra el marcador.
+        "partido": partido.to_dict(public=public),
+        "disponible": True,
+        "eventos": [e.to_dict() for e in eventos],
+        "tiempos_muertos": [tm.to_dict() for tm in tiempos_muertos],
+        "goleadores": goleadores,
+        "sanciones": sanciones,
     }

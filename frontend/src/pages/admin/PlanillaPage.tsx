@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { partidosApi, tiemposMuertosApi } from "../../api/partidosApi";
 import { jugadoresApi } from "../../api/jugadoresApi";
 import { eventosApi } from "../../api/eventosApi";
+import { arbitrosApi } from "../../api/arbitrosApi";
 import { getErrorMessage } from "../../api/client";
 import type {
   Evento,
@@ -104,11 +105,12 @@ function PlanillaActiva({
 }) {
   const inicial = useAsync(async () => {
     const acta = await partidosApi.acta(partidoId);
-    const [rosterLocal, rosterVisitante] = await Promise.all([
+    const [rosterLocal, rosterVisitante, arbitros] = await Promise.all([
       jugadoresApi.list({ equipo_id: acta.partido.equipo_local_id }),
       jugadoresApi.list({ equipo_id: acta.partido.equipo_visitante_id }),
+      arbitrosApi.list(),
     ]);
-    return { acta, rosterLocal, rosterVisitante };
+    return { acta, rosterLocal, rosterVisitante, arbitros };
   }, [partidoId]);
 
   const [partido, setPartido] = useState<Partido | null>(null);
@@ -116,6 +118,9 @@ function PlanillaActiva({
   const [tiemposMuertos, setTiemposMuertos] = useState<TiempoMuerto[]>([]);
   const [minuto, setMinuto] = useState("");
   const [observaciones, setObservaciones] = useState("");
+  const [planilleroNombre, setPlanilleroNombre] = useState("");
+  const [arbitro1, setArbitro1] = useState("");
+  const [arbitro2, setArbitro2] = useState("");
   const [alert, setAlert] = useState<AlertState | null>(null);
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
@@ -125,9 +130,13 @@ function PlanillaActiva({
 
   useEffect(() => {
     if (inicial.data) {
-      setPartido(inicial.data.acta.partido);
+      const pt = inicial.data.acta.partido;
+      setPartido(pt);
       setEventos(inicial.data.acta.eventos);
       setTiemposMuertos(inicial.data.acta.tiempos_muertos);
+      // Precarga los árbitros ya asignados (si los hay).
+      if (pt.arbitros[0]) setArbitro1(String(pt.arbitros[0].id));
+      if (pt.arbitros[1]) setArbitro2(String(pt.arbitros[1].id));
     }
   }, [inicial.data]);
 
@@ -144,14 +153,7 @@ function PlanillaActiva({
     eventos.filter((e) => e.tipo === "TARJETA_ROJA").map((e) => e.jugador_id),
   );
 
-  const cron = (partido as Partido & {
-    cronometro?: {
-      inicio_t1: string | null;
-      fin_t1: string | null;
-      inicio_t2: string | null;
-      fin_t2: string | null;
-    };
-  }).cronometro;
+  const arbitros = inicial.data?.arbitros ?? [];
 
   const validarMinuto = () => {
     const n = Number(minuto);
@@ -249,13 +251,24 @@ function PlanillaActiva({
     }
   };
 
-  const accionCronometro = async (fn: () => Promise<Partido>, msg: string) => {
+  const guardarArbitros = async () => {
+    if (!arbitro1 || !arbitro2) {
+      setAlert({ tone: "error", message: "Selecciona los 2 árbitros." });
+      return;
+    }
+    if (arbitro1 === arbitro2) {
+      setAlert({ tone: "error", message: "Los dos árbitros deben ser distintos." });
+      return;
+    }
     setBusy(true);
     setAlert(null);
     try {
-      const p = await fn();
+      const p = await arbitrosApi.asignar(partido.id, [
+        Number(arbitro1),
+        Number(arbitro2),
+      ]);
       setPartido(p);
-      setAlert({ tone: "success", message: msg });
+      setAlert({ tone: "success", message: "Árbitros guardados." });
     } catch (err) {
       setAlert({ tone: "error", message: getErrorMessage(err) });
     } finally {
@@ -264,6 +277,17 @@ function PlanillaActiva({
   };
 
   const finalizar = async () => {
+    if (!planilleroNombre.trim()) {
+      setAlert({ tone: "error", message: "Escribe el nombre del planillero." });
+      return;
+    }
+    if (partido.arbitros.length !== 2) {
+      setAlert({
+        tone: "error",
+        message: "Asigna y guarda los 2 árbitros antes de finalizar.",
+      });
+      return;
+    }
     if (
       !confirm(
         "¿Finalizar el partido? Se publicará el marcador y no podrás registrar más eventos.",
@@ -272,7 +296,11 @@ function PlanillaActiva({
       return;
     setBusy(true);
     try {
-      await partidosApi.finalizar(partido.id, observaciones.trim() || undefined);
+      await partidosApi.finalizar(
+        partido.id,
+        planilleroNombre.trim(),
+        observaciones.trim() || undefined,
+      );
       onVolver();
     } catch (err) {
       setAlert({ tone: "error", message: getErrorMessage(err) });
@@ -320,52 +348,53 @@ function PlanillaActiva({
         </div>
       </Card>
 
-      {/* Cronómetro / control de tiempos */}
-      <Card className="flex flex-wrap items-center gap-2 p-3">
-        <span className="mr-1 text-xs font-semibold uppercase text-navy/40">
-          Cronómetro
-        </span>
-        {cron && !cron.fin_t1 && (
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy}
-            onClick={() =>
-              accionCronometro(
-                () => partidosApi.finPrimerTiempo(partido.id),
-                "Fin del primer tiempo.",
-              )
-            }
-          >
-            Fin 1er tiempo
-          </Button>
-        )}
-        {cron && cron.fin_t1 && !cron.inicio_t2 && (
-          <Button
-            size="sm"
-            variant="success"
-            disabled={busy}
-            onClick={() =>
-              accionCronometro(
-                () => partidosApi.iniciarSegundoTiempo(partido.id),
-                "Segundo tiempo iniciado.",
-              )
-            }
-          >
-            Iniciar 2º tiempo
-          </Button>
-        )}
-        <div className="ml-auto flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={busy || eventos.length === 0}
-            onClick={deshacer}
-          >
-            ↶ Deshacer
-          </Button>
+      {/* Preparación: árbitros del partido (2 obligatorios antes de finalizar) */}
+      <Card className="space-y-3 p-4">
+        <div className="flex items-center justify-between">
+          <h3 className="heading text-xl text-navy">Árbitros</h3>
+          {partido.arbitros.length === 2 && (
+            <span className="text-xs font-semibold text-emerald-600">
+              ✓ Asignados
+            </span>
+          )}
         </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Select
+            label="Árbitro 1"
+            value={arbitro1}
+            onChange={(e) => setArbitro1(e.target.value)}
+            placeholder="Selecciona…"
+            options={arbitros.map((a) => ({
+              value: String(a.id),
+              label: a.nombre,
+            }))}
+          />
+          <Select
+            label="Árbitro 2"
+            value={arbitro2}
+            onChange={(e) => setArbitro2(e.target.value)}
+            placeholder="Selecciona…"
+            options={arbitros.map((a) => ({
+              value: String(a.id),
+              label: a.nombre,
+            }))}
+          />
+        </div>
+        <Button variant="outline" size="sm" onClick={guardarArbitros} disabled={busy}>
+          Guardar árbitros
+        </Button>
       </Card>
+
+      <div className="flex justify-end">
+        <Button
+          size="sm"
+          variant="ghost"
+          disabled={busy || eventos.length === 0}
+          onClick={deshacer}
+        >
+          ↶ Deshacer último evento
+        </Button>
+      </div>
 
       <Alert alert={alert} onDismiss={() => setAlert(null)} />
 
@@ -424,9 +453,16 @@ function PlanillaActiva({
         />
       </div>
 
-      {/* Finalizar con observaciones */}
+      {/* Finalizar: nombre del planillero (obligatorio) + observaciones */}
       <Card className="space-y-3 p-4">
         <h3 className="heading text-xl text-navy">Finalizar partido</h3>
+        <Input
+          label="Nombre del planillero *"
+          value={planilleroNombre}
+          onChange={(e) => setPlanilleroNombre(e.target.value)}
+          placeholder="Quién diligencia el acta"
+          required
+        />
         <Input
           label="Observaciones (opcional)"
           value={observaciones}

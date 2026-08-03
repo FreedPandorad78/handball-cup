@@ -94,11 +94,24 @@ def iniciar_segundo_tiempo(partido_id):
 @jwt_required()
 def finalizar(partido_id):
     data = request.get_json(silent=True) or {}
+    planillero_nombre = data.get("planillero_nombre")
     observaciones = data.get("observaciones")
-    return success(partido_service.finalizar_partido(partido_id, observaciones))
+    return success(
+        partido_service.finalizar_partido(
+            partido_id, planillero_nombre, observaciones
+        )
+    )
 
 
 @partidos_bp.get("/partidos/<int:partido_id>/acta")
 @jwt_required()
 def acta(partido_id):
     return success(partido_service.get_acta(partido_id))
+
+
+@partidos_bp.get("/partidos/<int:partido_id>/detalle")
+@jwt_required(optional=True)
+def detalle(partido_id):
+    return success(
+        partido_service.get_detalle(partido_id, public=not _es_admin())
+    )

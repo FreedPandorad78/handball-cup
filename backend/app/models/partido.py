@@ -48,6 +48,7 @@ class Partido(db.Model):
     inicio_t2 = db.Column(db.DateTime(timezone=True), nullable=True)
     fin_t2 = db.Column(db.DateTime(timezone=True), nullable=True)
     observaciones = db.Column(db.String(1000), nullable=True)
+    planillero_nombre = db.Column(db.String(150), nullable=True)
 
     created_at = db.Column(
         db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
@@ -69,6 +70,9 @@ class Partido(db.Model):
     eventos = db.relationship("Evento", back_populates="partido", lazy="dynamic")
     tiempos_muertos = db.relationship(
         "TiempoMuerto", back_populates="partido", lazy="dynamic"
+    )
+    arbitros = db.relationship(
+        "Arbitro", secondary="partido_arbitros", lazy="joined"
     )
 
     __table_args__ = (
@@ -112,6 +116,10 @@ class Partido(db.Model):
             "fase": self.fase,
             "duracion_tiempo": self.duracion_tiempo,
             "tiempo_actual": self.tiempo_actual(),
+            # Datos del acta visibles en el detalle (nulos hasta finalizar).
+            "planillero_nombre": self.planillero_nombre,
+            "observaciones": self.observaciones,
+            "arbitros": [a.to_dict() for a in self.arbitros],
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
@@ -123,5 +131,4 @@ class Partido(db.Model):
                 "inicio_t2": self.inicio_t2.isoformat() if self.inicio_t2 else None,
                 "fin_t2": self.fin_t2.isoformat() if self.fin_t2 else None,
             }
-            data["observaciones"] = self.observaciones
         return data

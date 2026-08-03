@@ -10,6 +10,7 @@ import { EstadisticasPage } from "../pages/public/EstadisticasPage";
 import { AgendaPage } from "../pages/public/AgendaPage";
 import { GaleriaPage } from "../pages/public/GaleriaPage";
 import { TransmisionesPage } from "../pages/public/TransmisionesPage";
+import { PartidoDetallePage } from "../pages/public/PartidoDetallePage";
 
 import { LoginPage } from "../pages/admin/LoginPage";
 import { DashboardPage } from "../pages/admin/DashboardPage";
@@ -31,6 +32,7 @@ export function AppRouter() {
           <Route path="agenda" element={<AgendaPage />} />
           <Route path="galeria" element={<GaleriaPage />} />
           <Route path="transmisiones" element={<TransmisionesPage />} />
+          <Route path="partidos/:id" element={<PartidoDetallePage />} />
         </Route>
 
         <Route path="/admin/login" element={<LoginPage />} />

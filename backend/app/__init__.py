@@ -15,6 +15,7 @@ from app.routes import (
     estadisticas_bp,
     tiempos_muertos_bp,
     galeria_bp,
+    arbitros_bp,
 )
 from app.utils.errors import register_error_handlers, register_jwt_handlers
 
@@ -45,6 +46,7 @@ def create_app(env: str = None) -> Flask:
         Evento,
         TiempoMuerto,
         GaleriaFoto,
+        Arbitro,
     )
 
     api_prefix = "/api/v1"
@@ -58,8 +60,23 @@ def create_app(env: str = None) -> Flask:
     app.register_blueprint(estadisticas_bp, url_prefix=api_prefix)
     app.register_blueprint(tiempos_muertos_bp, url_prefix=api_prefix)
     app.register_blueprint(galeria_bp, url_prefix=api_prefix)
+    app.register_blueprint(arbitros_bp, url_prefix=api_prefix)
 
     register_error_handlers(app)
     register_jwt_handlers(jwt)
 
+    _register_cli(app)
+
     return app
+
+
+def _register_cli(app):
+    """Comandos de línea (semillas)."""
+    import click
+    from app.services import arbitro_service
+
+    @app.cli.command("seed-arbitros")
+    def seed_arbitros_cmd():
+        """Crea los 8 árbitros oficiales (idempotente)."""
+        creados = arbitro_service.seed_arbitros()
+        click.echo(f"Árbitros creados: {creados}")

@@ -79,6 +79,15 @@ flask --app run:app db upgrade
 
 ---
 
+## Semillas (seed)
+
+```bash
+# Crea los 8 árbitros oficiales del torneo (idempotente)
+flask --app run:app seed-arbitros
+```
+
+---
+
 ## Formato de respuestas
 
 Todas las respuestas siguen un formato consistente.

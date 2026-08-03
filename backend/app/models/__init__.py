@@ -4,5 +4,15 @@ from .partido import Partido
 from .evento import Evento
 from .tiempo_muerto import TiempoMuerto
 from .galeria import GaleriaFoto
+from .arbitro import Arbitro, partido_arbitros
 
-__all__ = ["Equipo", "Jugador", "Partido", "Evento", "TiempoMuerto", "GaleriaFoto"]
+__all__ = [
+    "Equipo",
+    "Jugador",
+    "Partido",
+    "Evento",
+    "TiempoMuerto",
+    "GaleriaFoto",
+    "Arbitro",
+    "partido_arbitros",
+]

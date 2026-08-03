@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import type { Partido } from "../../api/types";
 import { CATEGORIA_LABEL } from "../../api/types";
 import { formatFecha } from "../../lib/format";
@@ -22,10 +23,13 @@ export function MatchCard({
   const mostrarMarcador =
     partido.marcador_visible && partido.goles_local !== null;
   const enVivo = partido.estado === "EN_CURSO";
+  const finalizado = partido.estado === "FINALIZADO";
 
-  return (
+  const contenido = (
     <Card
-      className={`overflow-hidden ${highlight ? "ring-2 ring-gold" : ""}`}
+      className={`h-full overflow-hidden ${highlight ? "ring-2 ring-gold" : ""} ${
+        finalizado ? "transition-transform hover:-translate-y-0.5 hover:ring-2 hover:ring-gold" : ""
+      }`}
     >
       <div className="flex items-center justify-between border-b border-navy/5 bg-cream/60 px-4 py-2 text-xs text-navy/60">
         <span className="font-semibold uppercase tracking-wide">
@@ -78,4 +82,19 @@ export function MatchCard({
       </div>
     </Card>
   );
+
+  // Los partidos finalizados llevan al detalle completo del acta.
+  if (finalizado) {
+    return (
+      <Link
+        to={`/partidos/${partido.id}`}
+        className="block rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+        aria-label={`Ver detalle de ${nombreEquipo(partido, "local")} vs ${nombreEquipo(partido, "visitante")}`}
+      >
+        {contenido}
+      </Link>
+    );
+  }
+
+  return contenido;
 }

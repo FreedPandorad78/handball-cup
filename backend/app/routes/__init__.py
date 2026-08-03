@@ -8,6 +8,7 @@ from .eventos import eventos_bp
 from .estadisticas import estadisticas_bp
 from .tiempos_muertos import tiempos_muertos_bp
 from .galeria import galeria_bp
+from .arbitros import arbitros_bp
 
 __all__ = [
     "auth_bp",
@@ -20,4 +21,5 @@ __all__ = [
     "estadisticas_bp",
     "tiempos_muertos_bp",
     "galeria_bp",
+    "arbitros_bp",
 ]

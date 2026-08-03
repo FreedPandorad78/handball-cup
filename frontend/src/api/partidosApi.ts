@@ -4,6 +4,7 @@ import type {
   EstadoPartido,
   Evento,
   Partido,
+  PartidoDetalle,
   TiempoMuerto,
 } from "./types";
 
@@ -77,16 +78,27 @@ export const partidosApi = {
     return unwrap(res.data);
   },
 
-  async finalizar(id: number, observaciones?: string): Promise<Partido> {
+  async finalizar(
+    id: number,
+    planilleroNombre: string,
+    observaciones?: string,
+  ): Promise<Partido> {
     const res = await client.post<{ data: Partido }>(
       `/partidos/${id}/finalizar`,
-      { observaciones },
+      { planillero_nombre: planilleroNombre, observaciones },
     );
     return unwrap(res.data);
   },
 
   async acta(id: number): Promise<Acta> {
     const res = await client.get<{ data: Acta }>(`/partidos/${id}/acta`);
+    return unwrap(res.data);
+  },
+
+  async detalle(id: number): Promise<PartidoDetalle> {
+    const res = await client.get<{ data: PartidoDetalle }>(
+      `/partidos/${id}/detalle`,
+    );
     return unwrap(res.data);
   },
 };

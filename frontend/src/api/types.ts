@@ -54,6 +54,11 @@ export interface Jugador {
 
 export type Tiempo = "PRIMER_TIEMPO" | "SEGUNDO_TIEMPO";
 
+export interface Arbitro {
+  id: number;
+  nombre: string;
+}
+
 export interface Partido {
   id: number;
   equipo_local_id: number;
@@ -72,9 +77,31 @@ export interface Partido {
   fase: string | null;
   duracion_tiempo: number;
   tiempo_actual: Tiempo | null;
-  observaciones?: string | null;
+  planillero_nombre: string | null;
+  observaciones: string | null;
+  arbitros: Arbitro[];
   created_at: string | null;
   updated_at: string | null;
+}
+
+export interface GoleadorPartido {
+  jugador_id: number;
+  nombre_jugador: string;
+  equipo_id: number;
+  goles: number;
+}
+
+export interface SancionDetalle extends Evento {
+  nombre_jugador: string | null;
+}
+
+export interface PartidoDetalle {
+  partido: Partido;
+  disponible: boolean;
+  eventos: Evento[];
+  tiempos_muertos: TiempoMuerto[];
+  goleadores: GoleadorPartido[];
+  sanciones: SancionDetalle[];
 }
 
 export interface Evento {
