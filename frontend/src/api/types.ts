@@ -84,24 +84,84 @@ export interface Partido {
   updated_at: string | null;
 }
 
-export interface GoleadorPartido {
+export interface PlantelItem {
+  id: number;
+  nombre: string;
+  numero_camiseta: number;
+  foto_url?: string | null;
+}
+
+export interface EquipoDetalle {
+  id: number | null;
+  nombre: string;
+  logo_url: string | null;
+  color: string;
+  plantel: PlantelItem[];
+}
+
+export interface FilaJugador {
   jugador_id: number;
-  nombre_jugador: string;
-  equipo_id: number;
+  numero_camiseta: number;
+  nombre: string;
+  amonestaciones: number;
+  exclusiones_2min: number;
+  descalificaciones: number;
+  goles: number;
+  descalificado: boolean;
+}
+
+export interface TotalesEquipo {
+  amonestaciones: number;
+  exclusiones_2min: number;
+  descalificaciones: number;
   goles: number;
 }
 
-export interface SancionDetalle extends Evento {
-  nombre_jugador: string | null;
+export interface MarcadorLado {
+  local: number;
+  visitante: number;
+}
+
+export interface TimelineItem {
+  id: number;
+  minuto: number;
+  tiempo: Tiempo | null;
+  tipo: TipoEvento;
+  equipo_id: number;
+  equipo_lado: "local" | "visitante";
+  jugador_id: number | null;
+  jugador_nombre: string | null;
+  color: string;
 }
 
 export interface PartidoDetalle {
-  partido: Partido;
   disponible: boolean;
-  eventos: Evento[];
-  tiempos_muertos: TiempoMuerto[];
-  goleadores: GoleadorPartido[];
-  sanciones: SancionDetalle[];
+  estado: EstadoPartido;
+  contexto: { categoria: Categoria; fase: string | null; estado: EstadoPartido };
+  encabezado: {
+    fecha: string | null;
+    hora: string | null;
+    cancha: string | null;
+    arbitros: Arbitro[];
+  };
+  equipos: { local: EquipoDetalle; visitante: EquipoDetalle };
+  marcador: {
+    visible: boolean;
+    final: MarcadorLado | null;
+    primer_tiempo: MarcadorLado | null;
+  };
+  totales: { local: TotalesEquipo; visitante: TotalesEquipo } | null;
+  score_por_tiempo: {
+    primer_tiempo: MarcadorLado;
+    segundo_tiempo: MarcadorLado;
+  } | null;
+  estadisticas_jugadores: {
+    local: FilaJugador[] | PlantelItem[];
+    visitante: FilaJugador[] | PlantelItem[];
+  };
+  timeline: TimelineItem[];
+  metadata: { planillero_nombre: string | null; observaciones: string | null } | null;
+  partido: Partido;
 }
 
 export interface Evento {

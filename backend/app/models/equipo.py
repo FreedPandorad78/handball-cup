@@ -9,6 +9,23 @@ class CategoriaEnum(str, enum.Enum):
     INFANTIL_MASCULINO = "INFANTIL_MASCULINO"
 
 
+# Paleta estable para derivar el color de cada equipo por su id (timeline/UI).
+COLOR_PALETTE = [
+    "#2a6f97",
+    "#c8a84b",
+    "#b5651d",
+    "#5c8001",
+    "#7b2cbf",
+    "#c9184a",
+    "#118ab2",
+    "#e07a5f",
+]
+
+
+def color_por_id(equipo_id: int) -> str:
+    return COLOR_PALETTE[(equipo_id or 0) % len(COLOR_PALETTE)]
+
+
 class Equipo(db.Model):
     __tablename__ = "equipos"
 
@@ -47,6 +64,7 @@ class Equipo(db.Model):
             "nombre": self.nombre,
             "logo_url": self.logo_url,
             "categoria": self.categoria.value,
+            "color": color_por_id(self.id),
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }

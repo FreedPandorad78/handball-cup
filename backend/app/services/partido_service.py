@@ -189,79 +189,212 @@ def get_acta(partido_id):
     }
 
 
-def _nombres_jugadores(eventos):
+def _plantel(equipo_id):
     from app.models import Jugador
 
-    ids = {e.jugador_id for e in eventos if e.jugador_id is not None}
-    if not ids:
-        return {}
-    filas = Jugador.query.filter(Jugador.id.in_(ids)).all()
-    return {j.id: j.nombre for j in filas}
+    return (
+        Jugador.query.filter_by(equipo_id=equipo_id)
+        .order_by(Jugador.numero_camiseta.asc())
+        .all()
+    )
+
+
+def _equipo_bloque(equipo, plantel):
+    """Datos de un equipo para el detalle: incluye color y plantel."""
+    d = equipo.to_dict() if equipo else {"id": None, "nombre": "—", "logo_url": None, "color": "#0f1923"}
+    d["plantel"] = [
+        {
+            "id": j.id,
+            "nombre": j.nombre,
+            "numero_camiseta": j.numero_camiseta,
+            "foto_url": j.foto_url,
+        }
+        for j in plantel
+    ]
+    return d
+
+
+def _fila_jugador_vacia(j):
+    return {
+        "jugador_id": j.id,
+        "numero_camiseta": j.numero_camiseta,
+        "nombre": j.nombre,
+        "amonestaciones": 0,
+        "exclusiones_2min": 0,
+        "descalificaciones": 0,
+        "goles": 0,
+        "descalificado": False,
+    }
+
+
+def _stats_jugadores(eventos, plantel):
+    """Fila por jugador del plantel (incluye ceros), ordenada goles desc, dorsal asc."""
+    rows = {j.id: _fila_jugador_vacia(j) for j in plantel}
+    for e in eventos:
+        r = rows.get(e.jugador_id)
+        if r is None:
+            continue
+        tipo = e.tipo.value
+        if tipo == "GOL":
+            r["goles"] += 1
+        elif tipo == "TARJETA_AMARILLA":
+            r["amonestaciones"] += 1
+        elif tipo == "TARJETA_ROJA":
+            r["descalificaciones"] += 1
+            r["descalificado"] = True
+    return sorted(
+        rows.values(), key=lambda x: (-x["goles"], x["numero_camiseta"])
+    )
+
+
+def _totales_equipo(eventos_equipo):
+    def _c(tipo):
+        return sum(1 for e in eventos_equipo if e.tipo.value == tipo)
+
+    return {
+        "amonestaciones": _c("TARJETA_AMARILLA"),
+        # El torneo actual no captura exclusiones de 2 minutos.
+        "exclusiones_2min": 0,
+        "descalificaciones": _c("TARJETA_ROJA"),
+        "goles": _c("GOL"),
+    }
 
 
 def get_detalle(partido_id, public=False):
     """
-    Detalle de partido para público y admin.
-    - FINALIZADO (o admin): devuelve todo (marcador, timeline, goleadores,
-      sanciones, árbitros, planillero, observaciones).
-    - PROGRAMADO/EN_CURSO para el público: solo metadata, sin marcador/eventos.
+    Detalle unificado del partido (estilo acta IHF adaptado).
+    - FINALIZADO (o admin): todo (marcador, totales, score por tiempo,
+      estadísticas por jugador, timeline, metadata).
+    - PROGRAMADO/EN_CURSO para el público: contexto + plantel, sin números.
     """
+    from app.models.evento import TipoEventoEnum  # noqa: F401
+
     partido = get_partido_or_404(partido_id)
     finalizado = partido.estado == EstadoPartidoEnum.FINALIZADO
-    disponible = finalizado or not public
+    full = finalizado or not public  # admin ve todo; público solo si finalizado
 
-    if not disponible:
-        return {
-            "partido": partido.to_dict(public=True),
-            "disponible": False,
-            "eventos": [],
-            "tiempos_muertos": [],
-            "goleadores": [],
-            "sanciones": [],
-        }
+    local = partido.equipo_local
+    visitante = partido.equipo_visitante
+    plantel_local = _plantel(partido.equipo_local_id)
+    plantel_visitante = _plantel(partido.equipo_visitante_id)
+
+    contexto = {
+        "categoria": partido.categoria.value,
+        "fase": partido.fase,
+        "estado": partido.estado.value,
+    }
+    encabezado = {
+        "fecha": partido.fecha.isoformat() if partido.fecha else None,
+        "hora": partido.hora.strftime("%H:%M") if partido.hora else None,
+        "cancha": partido.cancha,
+        "arbitros": [a.to_dict() for a in partido.arbitros],
+    }
+    equipos = {
+        "local": _equipo_bloque(local, plantel_local),
+        "visitante": _equipo_bloque(visitante, plantel_visitante),
+    }
+
+    base = {
+        "disponible": full,
+        "estado": partido.estado.value,
+        "contexto": contexto,
+        "encabezado": encabezado,
+        "equipos": equipos,
+        "partido": partido.to_dict(public=public),
+    }
+
+    if not full:
+        # Sin marcador, totales, score, timeline ni metadata.
+        base.update(
+            {
+                "marcador": {"visible": False, "final": None, "primer_tiempo": None},
+                "totales": None,
+                "score_por_tiempo": None,
+                "estadisticas_jugadores": {
+                    "local": [
+                        {"jugador_id": j.id, "numero_camiseta": j.numero_camiseta, "nombre": j.nombre}
+                        for j in plantel_local
+                    ],
+                    "visitante": [
+                        {"jugador_id": j.id, "numero_camiseta": j.numero_camiseta, "nombre": j.nombre}
+                        for j in plantel_visitante
+                    ],
+                },
+                "timeline": [],
+                "metadata": None,
+            }
+        )
+        return base
 
     eventos = (
         Evento.query.filter_by(partido_id=partido_id)
         .order_by(Evento.minuto.asc(), Evento.id.asc())
         .all()
     )
-    tiempos_muertos = (
-        TiempoMuerto.query.filter_by(partido_id=partido_id)
-        .order_by(TiempoMuerto.minuto.asc())
-        .all()
-    )
-    nombres = _nombres_jugadores(eventos)
+    ev_local = [e for e in eventos if e.equipo_id == partido.equipo_local_id]
+    ev_visit = [e for e in eventos if e.equipo_id == partido.equipo_visitante_id]
 
-    # Goleadores del partido, agrupados por jugador.
-    conteo = {}
-    for e in eventos:
-        if e.tipo.value == "GOL" and e.jugador_id is not None:
-            key = e.jugador_id
-            if key not in conteo:
-                conteo[key] = {
-                    "jugador_id": e.jugador_id,
-                    "nombre_jugador": nombres.get(e.jugador_id, f"Jugador #{e.jugador_id}"),
-                    "equipo_id": e.equipo_id,
-                    "goles": 0,
-                }
-            conteo[key]["goles"] += 1
-    goleadores = sorted(conteo.values(), key=lambda g: g["goles"], reverse=True)
+    def _goles_tiempo(evs, segundo):
+        return sum(
+            1
+            for e in evs
+            if e.tipo.value == "GOL"
+            and ((e.tiempo == "SEGUNDO_TIEMPO") == segundo)
+        )
 
-    sanciones = [
+    t1_local, t1_visit = _goles_tiempo(ev_local, False), _goles_tiempo(ev_visit, False)
+    t2_local, t2_visit = _goles_tiempo(ev_local, True), _goles_tiempo(ev_visit, True)
+
+    nombres = {j.id: j.nombre for j in [*plantel_local, *plantel_visitante]}
+    color_local = equipos["local"]["color"]
+    color_visit = equipos["visitante"]["color"]
+
+    timeline = [
         {
-            **e.to_dict(),
-            "nombre_jugador": nombres.get(e.jugador_id) if e.jugador_id else None,
+            "id": e.id,
+            "minuto": e.minuto,
+            "tiempo": e.tiempo,
+            "tipo": e.tipo.value,
+            "equipo_id": e.equipo_id,
+            "equipo_lado": "local"
+            if e.equipo_id == partido.equipo_local_id
+            else "visitante",
+            "jugador_id": e.jugador_id,
+            "jugador_nombre": nombres.get(e.jugador_id) if e.jugador_id else None,
+            "color": color_local
+            if e.equipo_id == partido.equipo_local_id
+            else color_visit,
         }
         for e in eventos
-        if e.tipo.value in ("TARJETA_AMARILLA", "TARJETA_ROJA")
     ]
 
-    return {
-        # Para público FINALIZADO, to_dict(public=True) ya muestra el marcador.
-        "partido": partido.to_dict(public=public),
-        "disponible": True,
-        "eventos": [e.to_dict() for e in eventos],
-        "tiempos_muertos": [tm.to_dict() for tm in tiempos_muertos],
-        "goleadores": goleadores,
-        "sanciones": sanciones,
-    }
+    base.update(
+        {
+            "marcador": {
+                "visible": True,
+                "final": {
+                    "local": partido.goles_local,
+                    "visitante": partido.goles_visitante,
+                },
+                "primer_tiempo": {"local": t1_local, "visitante": t1_visit},
+            },
+            "totales": {
+                "local": _totales_equipo(ev_local),
+                "visitante": _totales_equipo(ev_visit),
+            },
+            "score_por_tiempo": {
+                "primer_tiempo": {"local": t1_local, "visitante": t1_visit},
+                "segundo_tiempo": {"local": t2_local, "visitante": t2_visit},
+            },
+            "estadisticas_jugadores": {
+                "local": _stats_jugadores(ev_local, plantel_local),
+                "visitante": _stats_jugadores(ev_visit, plantel_visitante),
+            },
+            "timeline": timeline,
+            "metadata": {
+                "planillero_nombre": partido.planillero_nombre,
+                "observaciones": partido.observaciones,
+            },
+        }
+    )
+    return base

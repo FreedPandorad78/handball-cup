@@ -1,0 +1,110 @@
+"""Tests de reglas críticas: visibilidad pública por estado y disciplina."""
+
+
+def _finalizar_directo(app, partido_id):
+    from app.extensions import db
+    from app.models import Partido
+
+    with app.app_context():
+        p = db.session.get(Partido, partido_id)
+        p.estado = "FINALIZADO"
+        db.session.commit()
+
+
+# --- Visibilidad pública por estado --------------------------------------
+
+def test_publico_no_ve_marcador_en_curso(client, seed, auth):
+    # Registrar un gol (admin) en el partido EN_CURSO.
+    client.post(
+        "/api/v1/eventos",
+        headers=auth,
+        json={
+            "partido_id": seed["p"],
+            "equipo_id": seed["e1"],
+            "jugador_id": seed["j1"],
+            "tipo": "GOL",
+            "minuto": 5,
+        },
+    )
+    # Público (sin token) NO debe ver marcador ni timeline.
+    d = client.get(f"/api/v1/partidos/{seed['p']}/detalle").get_json()["data"]
+    assert d["disponible"] is False
+    assert d["marcador"]["visible"] is False
+    assert d["marcador"]["final"] is None
+    assert d["timeline"] == []
+    assert d["totales"] is None
+
+
+def test_publico_ve_todo_finalizado(client, seed, auth, app):
+    client.post(
+        "/api/v1/eventos",
+        headers=auth,
+        json={
+            "partido_id": seed["p"],
+            "equipo_id": seed["e1"],
+            "jugador_id": seed["j1"],
+            "tipo": "GOL",
+            "minuto": 5,
+        },
+    )
+    _finalizar_directo(app, seed["p"])
+
+    d = client.get(f"/api/v1/partidos/{seed['p']}/detalle").get_json()["data"]
+    assert d["disponible"] is True
+    assert d["marcador"]["visible"] is True
+    assert d["marcador"]["final"]["local"] == 1
+    assert len(d["timeline"]) == 1
+    assert d["totales"]["local"]["goles"] == 1
+
+
+def test_admin_ve_en_curso(client, seed, auth):
+    # Un admin (con token) sí ve el detalle aunque no esté finalizado.
+    d = client.get(
+        f"/api/v1/partidos/{seed['p']}/detalle", headers=auth
+    ).get_json()["data"]
+    assert d["disponible"] is True
+    assert d["marcador"]["visible"] is True
+
+
+# --- Validación disciplinaria --------------------------------------------
+
+def test_descalificado_no_anota(client, seed, auth):
+    # Roja directa al jugador 1...
+    r = client.post(
+        "/api/v1/eventos",
+        headers=auth,
+        json={
+            "partido_id": seed["p"],
+            "equipo_id": seed["e1"],
+            "jugador_id": seed["j1"],
+            "tipo": "TARJETA_ROJA",
+            "minuto": 10,
+        },
+    )
+    assert r.status_code == 201
+    # ...luego intenta anotar gol => 409.
+    r2 = client.post(
+        "/api/v1/eventos",
+        headers=auth,
+        json={
+            "partido_id": seed["p"],
+            "equipo_id": seed["e1"],
+            "jugador_id": seed["j1"],
+            "tipo": "GOL",
+            "minuto": 12,
+        },
+    )
+    assert r2.status_code == 409
+    assert "descalificado" in r2.get_json()["error"]["message"].lower()
+
+
+def test_max_una_amonestacion(client, seed, auth):
+    base = {
+        "partido_id": seed["p"],
+        "equipo_id": seed["e1"],
+        "jugador_id": seed["j1"],
+        "tipo": "TARJETA_AMARILLA",
+    }
+    assert client.post("/api/v1/eventos", headers=auth, json={**base, "minuto": 3}).status_code == 201
+    r = client.post("/api/v1/eventos", headers=auth, json={**base, "minuto": 8})
+    assert r.status_code == 409
