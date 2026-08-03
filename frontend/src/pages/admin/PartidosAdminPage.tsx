@@ -182,7 +182,11 @@ export function PartidosAdminPage() {
               </div>
               <div className="mt-3 flex flex-wrap justify-end gap-2">
                 {p.estado === "PROGRAMADO" && (
-                  <Button size="sm" onClick={() => cambiarEstado(p, "EN_CURSO")}>
+                  <Button
+                    size="sm"
+                    variant="success"
+                    onClick={() => cambiarEstado(p, "EN_CURSO")}
+                  >
                     Iniciar
                   </Button>
                 )}

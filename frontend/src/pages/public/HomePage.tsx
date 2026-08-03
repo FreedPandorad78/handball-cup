@@ -147,7 +147,7 @@ export function HomePage() {
             href={YT}
             target="_blank"
             rel="noreferrer"
-            className="rounded-lg bg-gold px-4 py-2 text-sm font-semibold text-navy hover:bg-gold-dark"
+            className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-gold px-5 py-2.5 text-sm font-semibold text-navy shadow-sm transition-all duration-150 hover:bg-gold-dark hover:shadow-md active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-cream"
           >
             Ir al canal de YouTube
           </a>

@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { useEffect } from "react";
+import { Button } from "./Button";
 
 export function Modal({
   open,
@@ -35,15 +36,17 @@ export function Modal({
       >
         <div className="mb-4 flex items-center justify-between">
           <h3 className="heading text-2xl text-navy">{title}</h3>
-          <button
+          <Button
+            variant="ghost"
+            size="icon"
             onClick={onClose}
-            className="rounded-md p-1 text-navy/60 hover:bg-navy/10"
             aria-label="Cerrar"
+            className="text-navy/60"
           >
-            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
               <path strokeLinecap="round" d="M6 6l12 12M18 6L6 18" />
             </svg>
-          </button>
+          </Button>
         </div>
         {children}
       </div>

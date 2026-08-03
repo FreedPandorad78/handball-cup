@@ -95,6 +95,9 @@ function PlanillaActiva({
   const [minuto, setMinuto] = useState("");
   const [alert, setAlert] = useState<AlertState | null>(null);
   const [busy, setBusy] = useState(false);
+  // Identifica el botón exacto que está registrando (ej. "local:GOL") para
+  // mostrar el spinner solo en él mientras se deshabilitan todos los demás.
+  const [pending, setPending] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [jugadorLocal, setJugadorLocal] = useState("");
   const [jugadorVisitante, setJugadorVisitante] = useState("");
@@ -137,6 +140,7 @@ function PlanillaActiva({
     }
 
     setBusy(true);
+    setPending(`${lado}:${tipo}`);
     setAlert(null);
     try {
       const res = await eventosApi.create({
@@ -148,11 +152,12 @@ function PlanillaActiva({
       });
       setPartido(res.partido);
       setEventos([...(listaEventos ?? []), res.evento]);
-      setAlert({ tone: "success", message: "Evento registrado." });
+      setAlert({ tone: "success", message: "¡Listo! Evento registrado." });
     } catch (err) {
       setAlert({ tone: "error", message: getErrorMessage(err) });
     } finally {
       setBusy(false);
+      setPending(null);
     }
   };
 
@@ -224,20 +229,24 @@ function PlanillaActiva({
           <LadoPanel
             titulo={partido.equipo_local?.nombre ?? "Local"}
             ladoLabel="Local"
+            lado="local"
             jugadores={rostersReq.data?.local ?? []}
             jugadorSel={jugadorLocal}
             onSelJugador={setJugadorLocal}
             onRegistrar={(tipo) => registrar("local", tipo)}
             busy={busy}
+            pending={pending}
           />
           <LadoPanel
             titulo={partido.equipo_visitante?.nombre ?? "Visitante"}
             ladoLabel="Visitante"
+            lado="visitante"
             jugadores={rostersReq.data?.visitante ?? []}
             jugadorSel={jugadorVisitante}
             onSelJugador={setJugadorVisitante}
             onRegistrar={(tipo) => registrar("visitante", tipo)}
             busy={busy}
+            pending={pending}
           />
         </div>
       )}
@@ -267,20 +276,26 @@ function PlanillaActiva({
 function LadoPanel({
   titulo,
   ladoLabel,
+  lado,
   jugadores,
   jugadorSel,
   onSelJugador,
   onRegistrar,
   busy,
+  pending,
 }: {
   titulo: string;
   ladoLabel: string;
+  lado: "local" | "visitante";
   jugadores: Jugador[];
   jugadorSel: string;
   onSelJugador: (v: string) => void;
   onRegistrar: (tipo: TipoEvento) => void;
   busy: boolean;
+  pending: string | null;
 }) {
+  const isPending = (tipo: TipoEvento) => pending === `${lado}:${tipo}`;
+
   return (
     <Card className="space-y-3 p-4">
       <h4 className="heading text-xl text-navy">{titulo}</h4>
@@ -294,32 +309,38 @@ function LadoPanel({
           label: `#${j.numero_camiseta} ${j.nombre}`,
         }))}
       />
+      {/* Acción principal: gol (mayor peso visual) */}
       <Button
+        variant="primary"
         size="lg"
-        className="w-full"
+        fullWidth
         onClick={() => onRegistrar("GOL")}
+        loading={isPending("GOL")}
         disabled={busy}
         aria-label={`Registrar gol de ${ladoLabel}`}
       >
         ⚽ Gol {ladoLabel}
       </Button>
+      {/* Acciones secundarias: tarjetas (menor peso, con color de apoyo) */}
       <div className="grid grid-cols-2 gap-2">
         <Button
+          variant="outline"
           size="md"
-          variant="ghost"
-          className="border-amber-400 text-amber-700 hover:bg-amber-50"
           onClick={() => onRegistrar("TARJETA_AMARILLA")}
+          loading={isPending("TARJETA_AMARILLA")}
           disabled={busy}
+          className="border-amber-400 text-amber-700 hover:bg-amber-50 focus-visible:ring-amber-500"
           aria-label={`Registrar tarjeta amarilla de ${ladoLabel}`}
         >
           🟨 Amarilla
         </Button>
         <Button
+          variant="outline"
           size="md"
-          variant="ghost"
-          className="border-red-400 text-red-700 hover:bg-red-50"
           onClick={() => onRegistrar("TARJETA_ROJA")}
+          loading={isPending("TARJETA_ROJA")}
           disabled={busy}
+          className="border-red-400 text-red-700 hover:bg-red-50 focus-visible:ring-red-500"
           aria-label={`Registrar tarjeta roja de ${ladoLabel}`}
         >
           🟥 Roja

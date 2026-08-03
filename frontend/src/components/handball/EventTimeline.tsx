@@ -1,6 +1,7 @@
 import type { Equipo, Evento, Jugador } from "../../api/types";
 import { TIPO_EVENTO_LABEL } from "../../api/types";
 import { EmptyState } from "../ui/EmptyState";
+import { Button } from "../ui/Button";
 
 const ICONO: Record<Evento["tipo"], string> = {
   GOL: "⚽",
@@ -55,14 +56,16 @@ export function EventTimeline({
             </p>
           </div>
           {onDelete && (
-            <button
+            <Button
+              variant="ghost"
+              size="sm"
               onClick={() => onDelete(ev.id)}
-              disabled={deletingId === ev.id}
-              className="rounded-md px-2 py-1 text-xs font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
-              aria-label="Eliminar evento"
+              loading={deletingId === ev.id}
+              className="min-h-0 px-2 py-1 text-xs text-red-600 hover:bg-red-50"
+              aria-label={`Eliminar evento al minuto ${ev.minuto}`}
             >
-              {deletingId === ev.id ? "…" : "Eliminar"}
-            </button>
+              Eliminar
+            </Button>
           )}
         </li>
       ))}
