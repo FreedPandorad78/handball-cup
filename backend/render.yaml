@@ -1,10 +1,51 @@
 services:
+  # ---------------------------------------------------------------------------
+  # STAGING — desplegar y validar acá ANTES de tocar producción.
+  # ---------------------------------------------------------------------------
+  - type: web
+    name: handball-cup-api-staging
+    runtime: python
+    plan: free
+    branch: devDavid
+    buildCommand: pip install -r requirements.txt
+    # Corre las migraciones antes de publicar la versión nueva. Si falla, Render
+    # aborta el deploy y deja viva la versión anterior.
+    # OJO: preDeployCommand no está disponible en el plan free; si tu servicio
+    # es free, borrá esta línea y corré `flask --app run:app db upgrade` a mano
+    # desde el Shell de Render tras cada deploy con migraciones nuevas.
+    preDeployCommand: flask --app run:app db upgrade
+    startCommand: gunicorn run:app --bind 0.0.0.0:$PORT
+    # Liveness: no toca la base a propósito (ver app/routes/health.py).
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: FLASK_ENV
+        value: staging
+      - key: SECRET_KEY
+        generateValue: true
+      - key: JWT_SECRET_KEY
+        generateValue: true
+      # DATABASE_URL: base de STAGING, nunca la de producción.
+      - key: DATABASE_URL
+        sync: false
+      - key: ADMIN_USERNAME
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+
+  # ---------------------------------------------------------------------------
+  # PRODUCCIÓN
+  # ---------------------------------------------------------------------------
   - type: web
     name: handball-cup-api
     runtime: python
     plan: free
+    branch: main
     buildCommand: pip install -r requirements.txt
+    preDeployCommand: flask --app run:app db upgrade
     startCommand: gunicorn run:app --bind 0.0.0.0:$PORT
+    healthCheckPath: /api/v1/health
     envVars:
       - key: FLASK_ENV
         value: production
@@ -20,3 +61,5 @@ services:
         sync: false
       - key: CORS_ORIGINS
         sync: false
+      # Sin SEED_PLANILLERO_*: en producción los planilleros se crean desde el
+      # panel admin, no por semilla.

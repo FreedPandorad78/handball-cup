@@ -73,16 +73,25 @@ cd backend
 python3 -m venv venv
 source venv/bin/activate          # Windows: venv\Scripts\activate
 pip install -r requirements.txt
-cp .env.example .env              # edita los valores
 
-# Base de datos (PostgreSQL local o Supabase). Para PostgreSQL local:
-#   createdb handball_cup
+cp .env.development.example .env.development   # edita DATABASE_URL
+
+# Base de datos PostgreSQL local
+createdb handball_cup
 flask --app run:app db upgrade    # aplica las migraciones
-flask --app run:app run --debug   # http://localhost:5000
+flask --app run:app seed-all      # equipos 2023 + árbitros (idempotente)
+flask --app run:app run --debug --port 5001    # http://localhost:5001
 ```
 
-> **Prueba sin PostgreSQL:** exporta `DATABASE_URL="sqlite:////tmp/hb.db"` antes
-> de `db upgrade` y `run`.
+> **PostgreSQL es obligatorio** en desarrollo, staging y producción: el mismo
+> motor en todos los entornos evita que una migración pase en local y falle en
+> el servidor. SQLite queda solo para la suite de tests.
+>
+> ⚠️ **Nunca pongas la base en `/tmp`.** macOS borra esa carpeta en cada
+> arranque. Así se perdió la base de desarrollo el 2026-08-04.
+>
+> Detalles en [`docs/DEPLOY_CHECKLIST.md`](docs/DEPLOY_CHECKLIST.md) y
+> [`docs/DB_BACKUP_RESTORE.md`](docs/DB_BACKUP_RESTORE.md).
 
 ### 4.2 Frontend
 

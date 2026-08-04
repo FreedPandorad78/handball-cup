@@ -1,0 +1,205 @@
+# Checklist de despliegue — Medellín Handball Cup
+
+Orden obligatorio: **local → staging → producción**. No se despliega a producción
+nada que no haya pasado por staging.
+
+---
+
+## 0. Local (PostgreSQL) — una sola vez
+
+```bash
+export PGBIN=/Library/PostgreSQL/17/bin
+
+# 1) Crear la base
+$PGBIN/createdb -h localhost -U postgres handball_cup
+
+# 2) Configurar el entorno
+cd backend
+cp .env.development.example .env.development
+#    → editar DATABASE_URL con tu contraseña de PostgreSQL
+
+# 3) Migrar y sembrar
+./venv/bin/flask --app run:app db upgrade
+./venv/bin/flask --app run:app seed-all
+
+# 4) Verificar
+./venv/bin/flask --app run:app run --debug --port 5001
+curl http://localhost:5001/api/v1/health/db
+#    → {"database":"ok","dialect":"postgresql","status":"ok"}
+```
+
+> El puerto 5001 no es capricho: AirPlay Receiver de macOS ocupa el 5000.
+
+### Correr los tests contra PostgreSQL
+
+```bash
+$PGBIN/createdb -h localhost -U postgres handball_cup_test
+
+TEST_DATABASE_URL="postgresql://postgres:TU_PASSWORD@localhost:5432/handball_cup_test" \
+  ./venv/bin/python -m pytest tests/ -q
+```
+
+---
+
+## 1. Crear la base PostgreSQL (Supabase)
+
+- [ ] Proyecto de **staging** creado
+- [ ] Proyecto de **producción** creado (separado, nunca compartir base)
+- [ ] Copiar la connection string de cada uno
+      (Project Settings → Database → Connection string)
+- [ ] Si Render no conecta por conexión directa, usar la cadena del **pooler**
+      (Session mode). El pooler en modo *transaction* puede romper algunas
+      operaciones de SQLAlchemy: si aparecen errores raros de sentencias
+      preparadas, cambiá a Session mode.
+
+---
+
+## 2. Configurar variables de entorno
+
+En el panel de Render (**no** en archivos dentro del servidor):
+
+| Variable | Obligatoria | Nota |
+| -------- | ----------- | ---- |
+| `FLASK_ENV` | Sí | `staging` o `production` |
+| `DATABASE_URL` | Sí | La app no arranca sin ella |
+| `SECRET_KEY` | Sí | `generateValue: true` en render.yaml |
+| `JWT_SECRET_KEY` | Sí | idem |
+| `ADMIN_USERNAME` | Sí | |
+| `ADMIN_PASSWORD` | Sí | fuerte, distinto entre staging y prod |
+| `CORS_ORIGINS` | Sí en la práctica | dominio de Vercel. **Nunca `*`** |
+| `DB_POOL_SIZE` | No | por defecto 5 |
+| `SEED_PLANILLERO_*` | No | **no usar en producción** |
+
+- [ ] Variables cargadas en staging
+- [ ] Variables cargadas en producción
+- [ ] `CORS_ORIGINS` apunta al dominio real del frontend
+- [ ] Frontend: `VITE_API_URL=https://<backend>/api/v1` en Vercel
+
+> La app valida al arrancar: si falta `DATABASE_URL`, `SECRET_KEY`,
+> `JWT_SECRET_KEY`, `ADMIN_USERNAME` o `ADMIN_PASSWORD` en staging/producción,
+> falla con un mensaje explícito en vez de arrancar mal configurada.
+
+---
+
+## 3. Correr migraciones
+
+Con `preDeployCommand` en `render.yaml`, corren solas en cada deploy.
+Si el servicio es plan free (sin preDeploy), desde el Shell de Render:
+
+```bash
+flask --app run:app db upgrade
+flask --app run:app db current   # confirmar que quedó en head
+```
+
+- [ ] Staging en `head`
+- [ ] Producción en `head`
+- [ ] **Backup previo** si el deploy trae migraciones (ver `DB_BACKUP_RESTORE.md`)
+
+---
+
+## 4. Correr el seed
+
+```bash
+flask --app run:app seed-all
+```
+
+Idempotente: se puede repetir sin duplicar. Crea equipos 2023 y árbitros; el
+planillero solo si `SEED_PLANILLERO_*` está definido (no lo definas en prod).
+
+- [ ] Staging sembrado
+- [ ] Producción sembrada
+- [ ] Categorías reportadas: las 4 (Cadete M/F, Infantil M/F)
+
+---
+
+## 5. Validar endpoints críticos
+
+```bash
+API=https://<tu-backend>/api/v1
+curl $API/health        # {"status":"ok"}
+curl $API/health/db     # {"database":"ok","dialect":"postgresql",...}
+curl $API/equipos
+curl "$API/estadisticas/posiciones?categoria=CADETE_MASCULINO&grupo=A"
+curl $API/arbitros
+curl $API/agenda/actividades
+curl $API/galeria
+```
+
+- [ ] Todos responden 200
+- [ ] `/health/db` reporta `postgresql`
+
+---
+
+## 6. Validar login admin + planillero
+
+```bash
+TOKEN=$(curl -s -X POST $API/auth/login -H "Content-Type: application/json" \
+  -d '{"username":"<ADMIN_USERNAME>","password":"<ADMIN_PASSWORD>"}' \
+  | python3 -c "import sys,json;print(json.load(sys.stdin)['access_token'])")
+
+curl $API/protected/me -H "Authorization: Bearer $TOKEN"
+# → {"identity":"...","role":"ADMIN"}
+```
+
+- [ ] Login ADMIN devuelve `role: ADMIN`
+- [ ] Login PLANILLERO devuelve `role: PLANILLERO`
+- [ ] Un PLANILLERO recibe **403** al intentar crear un equipo
+- [ ] Credenciales incorrectas devuelven 401
+
+---
+
+## 7. Validar creación y finalización de partido
+
+Flujo completo desde la UI (`/staff/login`):
+
+- [ ] Crear jugadores en dos equipos de la misma categoría y grupo
+- [ ] Crear partido (categoría, grupo, fecha, hora, cancha, fase)
+- [ ] **Iniciar** → estado `EN_CURSO`
+- [ ] Registrar gol, amonestación y exclusión 2 min desde la planilla
+- [ ] Público **no** ve marcador ni eventos mientras está `EN_CURSO`
+- [ ] **Finalizar 1er tiempo** → marcador de 1T queda congelado
+- [ ] Registrar evento durante el descanso → rechazado (409)
+- [ ] **Iniciar 2do tiempo** → se pueden registrar eventos otra vez
+- [ ] Asignar exactamente 2 árbitros
+- [ ] Finalizar con nombre de planillero → estado `FINALIZADO`
+- [ ] Finalizar sin árbitros o sin planillero → rechazado (409)
+
+---
+
+## 8. Validar estadísticas y detalle finalizado
+
+- [ ] `/partidos/<id>/detalle` visible al público tras `FINALIZADO`
+- [ ] Marcador final correcto
+- [ ] Marcador de primer tiempo correcto (congelado, no recalculado)
+- [ ] Totales de disciplina (amonestaciones, 2', descalificaciones) correctos
+- [ ] Timeline completo, con separador de medio tiempo
+- [ ] Posiciones con regla **2/1/0** (victoria 2, empate 1, derrota 0)
+- [ ] `PJ = PG + PE + PP` en cada fila
+- [ ] Posiciones **separadas por grupo** (no mezcla grupos)
+- [ ] Goleadores con categoría y grupo
+
+---
+
+## 9. Post-deploy
+
+- [ ] `pg_dump` de producción tras el primer deploy exitoso
+- [ ] Backup diario programado (`DB_BACKUP_RESTORE.md` §3)
+- [ ] Prueba de restauración en staging agendada (§4)
+- [ ] Revisar que el proyecto de Supabase no se pause por inactividad antes de
+      las fechas del torneo
+
+---
+
+## Rollback
+
+Si un deploy sale mal:
+
+1. Revertir el servicio a la versión anterior desde el panel de Render.
+2. Si la migración ya corrió y hay que deshacerla:
+   ```bash
+   flask --app run:app db downgrade <revision_anterior>
+   ```
+   `-1` **no funciona** como argumento (Click lo lee como opción). Usar el hash
+   de la revisión, que se obtiene con `flask --app run:app db history`.
+3. Si los datos quedaron inconsistentes, restaurar el último dump
+   (`DB_BACKUP_RESTORE.md` §2).
