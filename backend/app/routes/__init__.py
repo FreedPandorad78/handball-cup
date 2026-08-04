@@ -10,6 +10,7 @@ from .tiempos_muertos import tiempos_muertos_bp
 from .galeria import galeria_bp
 from .arbitros import arbitros_bp
 from .agenda import agenda_bp
+from .planilleros import planilleros_bp
 
 __all__ = [
     "auth_bp",
@@ -24,4 +25,5 @@ __all__ = [
     "galeria_bp",
     "arbitros_bp",
     "agenda_bp",
+    "planilleros_bp",
 ]

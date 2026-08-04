@@ -45,10 +45,10 @@ export function PublicLayout() {
             ))}
           </nav>
           <Link
-            to="/admin/login"
+            to="/staff/login"
             className="rounded-md border border-cream/30 px-3 py-1.5 text-xs font-semibold text-cream/90 hover:bg-white/10"
           >
-            Admin
+            Ingreso staff
           </Link>
         </div>
       </header>

@@ -8,6 +8,7 @@ from app.schemas.partido_schema import (
     parse_filtro_fecha,
 )
 from app.services import partido_service
+from app.utils.auth import ROL_ADMIN, role_required
 from app.utils.errors import ValidationError
 from app.utils.responses import success
 
@@ -55,21 +56,21 @@ def obtener_partido(partido_id):
 
 
 @partidos_bp.post("/partidos")
-@jwt_required()
+@role_required(ROL_ADMIN)
 def crear_partido():
     data = partido_schema.validate_create(request.get_json(silent=True))
     return success(partido_service.create_partido(data), status_code=201)
 
 
 @partidos_bp.put("/partidos/<int:partido_id>")
-@jwt_required()
+@role_required(ROL_ADMIN)
 def actualizar_partido(partido_id):
     data = partido_schema.validate_update(request.get_json(silent=True))
     return success(partido_service.update_partido(partido_id, data))
 
 
 @partidos_bp.delete("/partidos/<int:partido_id>")
-@jwt_required()
+@role_required(ROL_ADMIN)
 def eliminar_partido(partido_id):
     partido_service.delete_partido(partido_id)
     return success({"deleted": partido_id})

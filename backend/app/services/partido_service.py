@@ -135,13 +135,16 @@ def iniciar_partido(partido_id):
     return partido.to_dict()
 
 
-# Endpoints legados de tiempos (se conservan por compatibilidad; la UI ya no
-# los usa). No bloquean el flujo principal PROGRAMADO -> EN_CURSO -> FINALIZADO.
 def fin_primer_tiempo(partido_id):
     partido = get_partido_or_404(partido_id)
     if partido.estado != EstadoPartidoEnum.EN_CURSO:
-        raise ConflictError(ACCION_INVALIDA)
+        raise ConflictError("Solo se puede cerrar el 1er tiempo si el partido está en curso.")
+    if partido.etapa() != "PRIMER_TIEMPO":
+        raise ConflictError("El primer tiempo ya fue finalizado.")
     partido.fin_t1 = _now()
+    # Congela el marcador exacto del primer tiempo.
+    partido.goles_local_t1 = partido.goles_local
+    partido.goles_visita_t1 = partido.goles_visitante
     db.session.commit()
     return partido.to_dict()
 
@@ -149,7 +152,11 @@ def fin_primer_tiempo(partido_id):
 def iniciar_segundo_tiempo(partido_id):
     partido = get_partido_or_404(partido_id)
     if partido.estado != EstadoPartidoEnum.EN_CURSO:
-        raise ConflictError(ACCION_INVALIDA)
+        raise ConflictError("El partido no está en curso.")
+    if not partido.fin_t1:
+        raise ConflictError("Primero debes finalizar el primer tiempo.")
+    if partido.inicio_t2:
+        raise ConflictError("El segundo tiempo ya fue iniciado.")
     partido.inicio_t2 = _now()
     db.session.commit()
     return partido.to_dict()
@@ -252,6 +259,8 @@ def _stats_jugadores(eventos, plantel):
             r["goles"] += 1
         elif tipo == "TARJETA_AMARILLA":
             r["amonestaciones"] += 1
+        elif tipo == "EXCLUSION_2MIN":
+            r["exclusiones_2min"] += 1
         elif tipo == "TARJETA_ROJA":
             r["descalificaciones"] += 1
             r["descalificado"] = True
@@ -266,8 +275,7 @@ def _totales_equipo(eventos_equipo):
 
     return {
         "amonestaciones": _c("TARJETA_AMARILLA"),
-        # El torneo actual no captura exclusiones de 2 minutos.
-        "exclusiones_2min": 0,
+        "exclusiones_2min": _c("EXCLUSION_2MIN"),
         "descalificaciones": _c("TARJETA_ROJA"),
         "goles": _c("GOL"),
     }
@@ -355,8 +363,16 @@ def get_detalle(partido_id, public=False):
             and ((e.tiempo == "SEGUNDO_TIEMPO") == segundo)
         )
 
-    t1_local, t1_visit = _goles_tiempo(ev_local, False), _goles_tiempo(ev_visit, False)
-    t2_local, t2_visit = _goles_tiempo(ev_local, True), _goles_tiempo(ev_visit, True)
+    # 1T: marcador congelado en fin_primer_tiempo; si es nulo (histórico), se
+    # calcula desde los eventos. 2T = final - 1T.
+    if partido.goles_local_t1 is not None:
+        t1_local = partido.goles_local_t1
+        t1_visit = partido.goles_visita_t1 or 0
+    else:
+        t1_local = _goles_tiempo(ev_local, False)
+        t1_visit = _goles_tiempo(ev_visit, False)
+    t2_local = partido.goles_local - t1_local
+    t2_visit = partido.goles_visitante - t1_visit
 
     nombres = {j.id: j.nombre for j in [*plantel_local, *plantel_visitante]}
     color_local = equipos["local"]["color"]

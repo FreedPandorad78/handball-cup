@@ -6,6 +6,7 @@ from .tiempo_muerto import TiempoMuerto
 from .galeria import GaleriaFoto
 from .arbitro import Arbitro, partido_arbitros
 from .actividad import ActividadAgenda
+from .planillero import Planillero
 
 __all__ = [
     "Equipo",
@@ -17,4 +18,5 @@ __all__ = [
     "Arbitro",
     "partido_arbitros",
     "ActividadAgenda",
+    "Planillero",
 ]

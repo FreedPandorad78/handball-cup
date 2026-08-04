@@ -1,13 +1,16 @@
 import { client } from "./client";
 
+export type Rol = "ADMIN" | "PLANILLERO";
+
 export interface LoginResponse {
   access_token: string;
   token_type: string;
+  role: Rol;
 }
 
 export interface AdminIdentity {
   identity: string;
-  role: string;
+  role: Rol;
 }
 
 export const authApi = {

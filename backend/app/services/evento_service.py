@@ -3,7 +3,11 @@ from app.models import Evento, Jugador
 from app.models.evento import TipoEventoEnum
 from app.models.partido import EstadoPartidoEnum
 from app.services.partido_service import get_partido_or_404
-from app.utils.constants import MAX_AMONESTACIONES_JUGADOR, MAX_GOLES_POR_EQUIPO
+from app.utils.constants import (
+    EXCLUSIONES_PARA_DESCALIFICAR,
+    MAX_AMONESTACIONES_JUGADOR,
+    MAX_GOLES_POR_EQUIPO,
+)
 from app.utils.errors import ConflictError, NotFoundError, ValidationError
 
 
@@ -71,6 +75,11 @@ def create_evento(data):
     if partido.estado != EstadoPartidoEnum.EN_CURSO:
         raise ConflictError("Solo se pueden registrar eventos en partidos EN_CURSO")
 
+    if partido.etapa() == "DESCANSO":
+        raise ConflictError(
+            "El partido está en descanso. Inicia el segundo tiempo para continuar."
+        )
+
     equipo_id = data["equipo_id"]
     if equipo_id not in (partido.equipo_local_id, partido.equipo_visitante_id):
         raise ValidationError(
@@ -111,6 +120,17 @@ def create_evento(data):
                     "El jugador ya tiene una amonestación en este partido"
                 )
 
+    # Disciplina: a la 3ª exclusión de 2min el jugador queda descalificado.
+    descalificar_auto = False
+    if tipo == TipoEventoEnum.EXCLUSION_2MIN.value and jugador_id is not None:
+        exclusiones = Evento.query.filter_by(
+            partido_id=partido.id,
+            jugador_id=jugador_id,
+            tipo=TipoEventoEnum.EXCLUSION_2MIN,
+        ).count()
+        if exclusiones + 1 >= EXCLUSIONES_PARA_DESCALIFICAR:
+            descalificar_auto = True
+
     orden = None
     if tipo == TipoEventoEnum.GOL.value:
         goles_equipo = Evento.query.filter_by(
@@ -137,12 +157,29 @@ def create_evento(data):
         db.session.flush()
         if tipo == TipoEventoEnum.GOL.value:
             _recalcular_marcador(partido)
+        if descalificar_auto:
+            # Se agrega la descalificación (roja) que bloquea eventos futuros.
+            db.session.add(
+                Evento(
+                    partido_id=partido.id,
+                    jugador_id=jugador_id,
+                    equipo_id=equipo_id,
+                    tipo=TipoEventoEnum.TARJETA_ROJA.value,
+                    minuto=minuto,
+                    tiempo=partido.tiempo_actual(),
+                )
+            )
+            db.session.flush()
         db.session.commit()
     except Exception:
         db.session.rollback()
         raise
 
-    return {"evento": evento.to_dict(), "partido": partido.to_dict()}
+    return {
+        "evento": evento.to_dict(),
+        "partido": partido.to_dict(),
+        "descalificado": descalificar_auto,
+    }
 
 
 def delete_evento(evento_id):

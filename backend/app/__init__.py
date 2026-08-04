@@ -17,6 +17,7 @@ from app.routes import (
     galeria_bp,
     arbitros_bp,
     agenda_bp,
+    planilleros_bp,
 )
 from app.utils.errors import register_error_handlers, register_jwt_handlers
 
@@ -49,6 +50,7 @@ def create_app(env: str = None) -> Flask:
         GaleriaFoto,
         Arbitro,
         ActividadAgenda,
+        Planillero,
     )
 
     api_prefix = "/api/v1"
@@ -64,6 +66,7 @@ def create_app(env: str = None) -> Flask:
     app.register_blueprint(galeria_bp, url_prefix=api_prefix)
     app.register_blueprint(arbitros_bp, url_prefix=api_prefix)
     app.register_blueprint(agenda_bp, url_prefix=api_prefix)
+    app.register_blueprint(planilleros_bp, url_prefix=api_prefix)
 
     register_error_handlers(app)
     register_jwt_handlers(jwt)
@@ -89,3 +92,16 @@ def _register_cli(app):
         """Carga los equipos confirmados de la edición 2023 (idempotente)."""
         creados, existentes = seed_service.seed_2023()
         click.echo(f"Equipos 2023 -> creados: {creados}, ya existían: {existentes}")
+
+    @app.cli.command("crear-planillero")
+    @click.argument("username")
+    @click.argument("password")
+    @click.option("--nombre", default=None, help="Nombre visible del planillero")
+    def crear_planillero_cmd(username, password, nombre):
+        """Crea un planillero: flask crear-planillero <usuario> <clave>."""
+        from app.services import planillero_service
+
+        planillero_service.create_planillero(
+            {"username": username, "password": password, "nombre": nombre or username}
+        )
+        click.echo(f"Planillero '{username}' creado.")

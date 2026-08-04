@@ -1,6 +1,9 @@
 from flask import Blueprint, request, jsonify, current_app
 from flask_jwt_extended import create_access_token
 
+from app.models import Planillero
+from app.utils.auth import ROL_ADMIN, ROL_PLANILLERO
+
 auth_bp = Blueprint("auth", __name__)
 
 
@@ -16,11 +19,26 @@ def login():
     if not username or not password:
         return jsonify({"error": "username y password son requeridos"}), 400
 
+    # 1) Admin principal (definido por variables de entorno).
     admin_username = current_app.config["ADMIN_USERNAME"]
     admin_password = current_app.config["ADMIN_PASSWORD"]
+    if username == admin_username and password == admin_password:
+        token = create_access_token(
+            identity=username, additional_claims={"role": ROL_ADMIN}
+        )
+        return jsonify(
+            {"access_token": token, "token_type": "bearer", "role": ROL_ADMIN}
+        ), 200
 
-    if username != admin_username or password != admin_password:
-        return jsonify({"error": "Credenciales inválidas"}), 401
+    # 2) Planillero (usuario de base de datos, activo).
+    planillero = Planillero.query.filter_by(username=username, activo=True).first()
+    if planillero and planillero.check_password(password):
+        token = create_access_token(
+            identity=username,
+            additional_claims={"role": ROL_PLANILLERO, "planillero_id": planillero.id},
+        )
+        return jsonify(
+            {"access_token": token, "token_type": "bearer", "role": ROL_PLANILLERO}
+        ), 200
 
-    access_token = create_access_token(identity=username)
-    return jsonify({"access_token": access_token, "token_type": "bearer"}), 200
+    return jsonify({"error": "Credenciales inválidas"}), 401

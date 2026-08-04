@@ -19,6 +19,7 @@ import { TeamCrest } from "../../components/handball/TeamCrest";
 const ICONO_EVENTO: Record<string, string> = {
   GOL: "⚽",
   TARJETA_AMARILLA: "🟨",
+  EXCLUSION_2MIN: "⏱️",
   TARJETA_ROJA: "🟥",
 };
 

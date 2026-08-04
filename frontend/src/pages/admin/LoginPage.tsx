@@ -12,7 +12,7 @@ interface LocationState {
 }
 
 export function LoginPage() {
-  const { login, isAuthenticated, initializing } = useAuth();
+  const { login, isAuthenticated, isAdmin, initializing } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [username, setUsername] = useState("");
@@ -20,10 +20,11 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const from = (location.state as LocationState)?.from?.pathname ?? "/admin/dashboard";
+  const from = (location.state as LocationState)?.from?.pathname;
 
+  // Ya autenticado: redirige según rol.
   if (!initializing && isAuthenticated) {
-    return <Navigate to={from} replace />;
+    return <Navigate to={isAdmin ? from ?? "/admin/dashboard" : "/staff/planilla"} replace />;
   }
 
   const handleSubmit = async (e: FormEvent) => {
@@ -31,8 +32,11 @@ export function LoginPage() {
     setError(null);
     setSubmitting(true);
     try {
-      await login(username.trim(), password);
-      navigate(from, { replace: true });
+      const rol = await login(username.trim(), password);
+      // ADMIN -> dashboard (o destino previo); PLANILLERO -> su planilla.
+      const destino =
+        rol === "ADMIN" ? from ?? "/admin/dashboard" : "/staff/planilla";
+      navigate(destino, { replace: true });
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -45,8 +49,10 @@ export function LoginPage() {
       <div className="w-full max-w-sm">
         <div className="mb-6 flex flex-col items-center text-center">
           <img src={LOGO} alt="Medellín Handball Cup" className="h-16 w-auto" />
-          <h1 className="heading mt-3 text-3xl text-cream">Panel Admin</h1>
-          <p className="text-sm text-cream/60">Medellín Handball Cup</p>
+          <h1 className="heading mt-3 text-3xl text-cream">Ingreso staff</h1>
+          <p className="text-sm text-cream/60">
+            Administración y planilleros · Medellín Handball Cup
+          </p>
         </div>
 
         <form

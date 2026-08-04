@@ -1,6 +1,6 @@
 from flask import Blueprint, request
-from flask_jwt_extended import jwt_required
 
+from app.utils.auth import ROL_ADMIN, role_required
 from app.schemas import jugador_schema
 from app.schemas.equipo_schema import CATEGORIAS_VALIDAS
 from app.services import jugador_service
@@ -39,21 +39,21 @@ def obtener_jugador(jugador_id):
 
 
 @jugadores_bp.post("/jugadores")
-@jwt_required()
+@role_required(ROL_ADMIN)
 def crear_jugador():
     data = jugador_schema.validate_create(request.get_json(silent=True))
     return success(jugador_service.create_jugador(data), status_code=201)
 
 
 @jugadores_bp.put("/jugadores/<int:jugador_id>")
-@jwt_required()
+@role_required(ROL_ADMIN)
 def actualizar_jugador(jugador_id):
     data = jugador_schema.validate_update(request.get_json(silent=True))
     return success(jugador_service.update_jugador(jugador_id, data))
 
 
 @jugadores_bp.delete("/jugadores/<int:jugador_id>")
-@jwt_required()
+@role_required(ROL_ADMIN)
 def eliminar_jugador(jugador_id):
     jugador_service.delete_jugador(jugador_id)
     return success({"deleted": jugador_id})

@@ -1,7 +1,8 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { PublicLayout } from "../layouts/PublicLayout";
 import { AdminLayout } from "../layouts/AdminLayout";
-import { ProtectedRoute } from "./ProtectedRoute";
+import { StaffLayout } from "../layouts/StaffLayout";
+import { AdminRoute, StaffRoute } from "./ProtectedRoute";
 
 import { HomePage } from "../pages/public/HomePage";
 import { FixturePage } from "../pages/public/FixturePage";
@@ -20,6 +21,7 @@ import { PartidosAdminPage } from "../pages/admin/PartidosAdminPage";
 import { PlanillaPage } from "../pages/admin/PlanillaPage";
 import { GaleriaAdminPage } from "../pages/admin/GaleriaAdminPage";
 import { ActividadesAdminPage } from "../pages/admin/ActividadesAdminPage";
+import { PlanillerosAdminPage } from "../pages/admin/PlanillerosAdminPage";
 
 export function AppRouter() {
   return (
@@ -36,9 +38,21 @@ export function AppRouter() {
           <Route path="partidos/:id" element={<PartidoDetallePage />} />
         </Route>
 
-        <Route path="/admin/login" element={<LoginPage />} />
+        {/* Acceso staff (login único, redirección por rol) */}
+        <Route path="/staff/login" element={<LoginPage />} />
+        {/* Alias retrocompatible */}
+        <Route path="/admin/login" element={<Navigate to="/staff/login" replace />} />
 
-        <Route path="/admin" element={<ProtectedRoute />}>
+        {/* Panel del planillero (cualquier rol autenticado) */}
+        <Route path="/staff" element={<StaffRoute />}>
+          <Route element={<StaffLayout />}>
+            <Route index element={<Navigate to="/staff/planilla" replace />} />
+            <Route path="planilla" element={<PlanillaPage />} />
+          </Route>
+        </Route>
+
+        {/* Panel admin (solo rol ADMIN) */}
+        <Route path="/admin" element={<AdminRoute />}>
           <Route element={<AdminLayout />}>
             <Route index element={<Navigate to="/admin/dashboard" replace />} />
             <Route path="dashboard" element={<DashboardPage />} />
@@ -48,6 +62,7 @@ export function AppRouter() {
             <Route path="planilla" element={<PlanillaPage />} />
             <Route path="galeria" element={<GaleriaAdminPage />} />
             <Route path="agenda" element={<ActividadesAdminPage />} />
+            <Route path="planilleros" element={<PlanillerosAdminPage />} />
           </Route>
         </Route>
 
