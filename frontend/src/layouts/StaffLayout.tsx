@@ -1,4 +1,4 @@
-import { Outlet, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { Button } from "../components/ui/Button";
 
@@ -22,10 +22,23 @@ export function StaffLayout() {
             <img src={LOGO} alt="MHC" className="h-8 w-auto" />
             <span className="heading text-lg leading-none">Planilla</span>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2 sm:gap-3">
             <span className="hidden text-xs text-cream/70 sm:inline">
               {username} · Planillero
             </span>
+            <NavLink
+              to="/staff/guia-planillero"
+              className={({ isActive }) =>
+                `inline-flex min-h-[36px] items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-gold ${
+                  isActive
+                    ? "bg-gold text-navy"
+                    : "border border-cream/30 text-cream/90 hover:bg-white/10"
+                }`
+              }
+            >
+              <span aria-hidden="true">📘</span>
+              Guía
+            </NavLink>
             <Button
               variant="outline"
               size="sm"

@@ -1,3 +1,4 @@
+import os
 from datetime import datetime, timezone
 
 from app.extensions import db
@@ -178,10 +179,36 @@ def delete_partido(partido_id):
 ACCION_INVALIDA = "No se puede completar esta acción en el estado actual del partido."
 
 
+def _validar_ventana_inicio(partido):
+    """Bloquea iniciar un partido muy lejos de su hora programada.
+
+    DESACTIVADA por defecto: en un torneo real las jornadas se atrasan más de
+    una hora con frecuencia, y un bloqueo rígido impediría planillar un partido
+    que sí se está jugando. Se activa poniendo VENTANA_INICIO_MINUTOS > 0.
+    """
+    minutos = int(os.environ.get("VENTANA_INICIO_MINUTOS", 0))
+    if minutos <= 0:
+        return
+
+    programado = datetime.combine(partido.fecha, partido.hora)
+    ahora = datetime.now()
+    diferencia = abs((ahora - programado).total_seconds()) / 60
+    if diferencia > minutos:
+        raise ConflictError(
+            f"El partido está programado para el {partido.fecha} a las "
+            f"{partido.hora.strftime('%H:%M')}. Solo puede iniciarse dentro de "
+            f"±{minutos} minutos de esa hora."
+        )
+
+
 def iniciar_partido(partido_id):
     partido = get_partido_or_404(partido_id)
     if partido.estado != EstadoPartidoEnum.PROGRAMADO:
-        raise ConflictError(ACCION_INVALIDA)
+        raise ConflictError(
+            "Solo se puede iniciar un partido en estado PROGRAMADO. "
+            f"Este partido está {partido.estado.value}."
+        )
+    _validar_ventana_inicio(partido)
     partido.estado = EstadoPartidoEnum.EN_CURSO
     if not partido.inicio_t1:
         partido.inicio_t1 = _now()

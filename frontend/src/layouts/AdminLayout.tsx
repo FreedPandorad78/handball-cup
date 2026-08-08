@@ -13,6 +13,7 @@ const NAV = [
   { to: "/admin/galeria", label: "Galería" },
   { to: "/admin/agenda", label: "Agenda" },
   { to: "/admin/planilleros", label: "Planilleros" },
+  { to: "/staff/guia-planillero", label: "Guía" },
 ];
 
 export function AdminLayout() {

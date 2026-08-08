@@ -8,7 +8,7 @@ from app.schemas.partido_schema import (
     parse_filtro_fecha,
 )
 from app.services import partido_service
-from app.utils.auth import ROL_ADMIN, role_required
+from app.utils.auth import ROL_ADMIN, ROL_PLANILLERO, role_required
 from app.utils.errors import ValidationError
 from app.utils.responses import success
 
@@ -79,25 +79,25 @@ def eliminar_partido(partido_id):
 # --- Flujo de estado / cronómetro (privado) ------------------------------
 
 @partidos_bp.post("/partidos/<int:partido_id>/iniciar")
-@jwt_required()
+@role_required(ROL_ADMIN, ROL_PLANILLERO)
 def iniciar(partido_id):
     return success(partido_service.iniciar_partido(partido_id))
 
 
 @partidos_bp.post("/partidos/<int:partido_id>/fin-primer-tiempo")
-@jwt_required()
+@role_required(ROL_ADMIN, ROL_PLANILLERO)
 def fin_primer_tiempo(partido_id):
     return success(partido_service.fin_primer_tiempo(partido_id))
 
 
 @partidos_bp.post("/partidos/<int:partido_id>/iniciar-segundo-tiempo")
-@jwt_required()
+@role_required(ROL_ADMIN, ROL_PLANILLERO)
 def iniciar_segundo_tiempo(partido_id):
     return success(partido_service.iniciar_segundo_tiempo(partido_id))
 
 
 @partidos_bp.post("/partidos/<int:partido_id>/finalizar")
-@jwt_required()
+@role_required(ROL_ADMIN, ROL_PLANILLERO)
 def finalizar(partido_id):
     data = request.get_json(silent=True) or {}
     planillero_nombre = data.get("planillero_nombre")
@@ -110,7 +110,7 @@ def finalizar(partido_id):
 
 
 @partidos_bp.get("/partidos/<int:partido_id>/acta")
-@jwt_required()
+@role_required(ROL_ADMIN, ROL_PLANILLERO)
 def acta(partido_id):
     return success(partido_service.get_acta(partido_id))
 

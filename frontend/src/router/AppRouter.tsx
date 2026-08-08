@@ -20,6 +20,7 @@ import { EquiposAdminPage } from "../pages/admin/EquiposAdminPage";
 import { JugadoresAdminPage } from "../pages/admin/JugadoresAdminPage";
 import { PartidosAdminPage } from "../pages/admin/PartidosAdminPage";
 import { PlanillaPage } from "../pages/admin/PlanillaPage";
+import { GuiaPlanilleroPage } from "../pages/admin/GuiaPlanilleroPage";
 import { GaleriaAdminPage } from "../pages/admin/GaleriaAdminPage";
 import { ActividadesAdminPage } from "../pages/admin/ActividadesAdminPage";
 import { PlanillerosAdminPage } from "../pages/admin/PlanillerosAdminPage";
@@ -50,6 +51,7 @@ export function AppRouter() {
           <Route element={<StaffLayout />}>
             <Route index element={<Navigate to="/staff/planilla" replace />} />
             <Route path="planilla" element={<PlanillaPage />} />
+            <Route path="guia-planillero" element={<GuiaPlanilleroPage />} />
           </Route>
         </Route>
 

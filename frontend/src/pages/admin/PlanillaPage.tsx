@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { partidosApi, tiemposMuertosApi } from "../../api/partidosApi";
 import { jugadoresApi } from "../../api/jugadoresApi";
 import { eventosApi } from "../../api/eventosApi";
@@ -477,6 +478,7 @@ function PlanillaActiva({
             disabled={busy || eventos.length === 0}
             className="flex min-h-[48px] w-full shrink-0 flex-row items-center justify-center gap-2 rounded-xl border-2 border-navy/20 font-semibold text-navy transition-colors hover:bg-navy/5 active:scale-[0.98] disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-navy sm:w-24 sm:flex-col sm:gap-0"
             aria-label="Deshacer último evento"
+            title="Elimina el ÚLTIMO evento registrado. Usalo apenas notes el error."
           >
             <span className="text-xl leading-none">↶</span>
             <span className="text-xs">Deshacer</span>
@@ -488,6 +490,24 @@ function PlanillaActiva({
             : "Toca un jugador para elegir la sanción"}
           {" · "}
           <span className="text-navy/80">se usará el minuto {minuto || 0}</span>
+          {modo === "SANCION" && (
+            <>
+              {" · "}
+              <span
+                className="text-navy/50"
+                title="A la 3ª exclusión de 2 min el sistema genera la descalificación automáticamente."
+              >
+                3ª exclusión = roja automática ⓘ
+              </span>
+            </>
+          )}
+          {" · "}
+          <Link
+            to="/staff/guia-planillero"
+            className="font-semibold text-gold-dark hover:underline"
+          >
+            Ver guía
+          </Link>
         </p>
       </div>
 
@@ -696,8 +716,12 @@ function MinuteInputCompact({
       <label
         htmlFor="minuto-registro"
         className="block w-full text-center text-xs font-semibold uppercase tracking-wide text-navy/70"
+        title="Ajustá el minuto ANTES de tocar al jugador: es el que se guarda en el evento."
       >
         Minuto de registro
+        <span className="ml-1 text-navy/40" aria-hidden="true">
+          ⓘ
+        </span>
       </label>
       <div className="mt-1 flex w-full items-center justify-center gap-2">
         <button

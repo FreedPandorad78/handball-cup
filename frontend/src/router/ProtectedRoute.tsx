@@ -1,6 +1,7 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { LoadingState } from "../components/ui/LoadingState";
+import { SinPermisoPage } from "../pages/admin/SinPermisoPage";
 
 function Cargando() {
   return (
@@ -30,7 +31,8 @@ export function AdminRoute() {
     return <Navigate to="/staff/login" replace state={{ from: location }} />;
   }
   if (!isAdmin) {
-    return <Navigate to="/staff/planilla" replace />;
+    // 403 explicativo en vez de un redirect silencioso, que parecía un enlace roto.
+    return <SinPermisoPage />;
   }
   return <Outlet />;
 }
