@@ -37,19 +37,73 @@ def get_partido(partido_id, public=False):
     return get_partido_or_404(partido_id).to_dict(public=public)
 
 
+def _valor(v):
+    """Normaliza enums/strings a texto comparable (sin espacios, en mayúsculas)."""
+    v = getattr(v, "value", v)
+    return v.strip().upper() if isinstance(v, str) else v
+
+
+def validar_inscripcion_equipos(local, visitante, categoria, grupo=None):
+    """Confirma que ambos equipos estén inscritos en la categoría/grupo/edición
+    del partido. Cada motivo devuelve un error específico, para que el mensaje
+    diga exactamente qué está mal y en cuál de los dos equipos.
+
+    Se valida siempre en el backend, filtre o no el frontend.
+    """
+    errores = {}
+    categoria = _valor(categoria)
+    grupo = _valor(grupo)
+
+    # --- Categoría ---
+    for equipo, campo, etiqueta in (
+        (local, "equipo_local_id", "local"),
+        (visitante, "equipo_visitante_id", "visitante"),
+    ):
+        if _valor(equipo.categoria) != categoria:
+            errores[campo] = (
+                f"El equipo {etiqueta} «{equipo.nombre}» está inscrito en "
+                f"{_valor(equipo.categoria)}, no en {categoria}"
+            )
+
+    # --- Grupo (solo si el partido define uno) ---
+    if grupo and not errores:
+        for equipo, campo, etiqueta in (
+            (local, "equipo_local_id", "local"),
+            (visitante, "equipo_visitante_id", "visitante"),
+        ):
+            if _valor(equipo.grupo) != grupo:
+                errores[campo] = (
+                    f"El equipo {etiqueta} «{equipo.nombre}» pertenece al "
+                    f"Grupo {_valor(equipo.grupo)}, no al Grupo {grupo}"
+                )
+
+    # --- Edición: ambos equipos deben ser de la misma (si ambos la declaran) ---
+    if not errores:
+        a_local, a_visit = local.anio_edicion, visitante.anio_edicion
+        if a_local is not None and a_visit is not None and a_local != a_visit:
+            errores["equipo_visitante_id"] = (
+                f"Los equipos son de ediciones distintas: «{local.nombre}» de "
+                f"{a_local} y «{visitante.nombre}» de {a_visit}"
+            )
+
+    if errores:
+        raise ValidationError(details=errores)
+
+
 def create_partido(data):
+    if data["equipo_local_id"] == data["equipo_visitante_id"]:
+        raise ValidationError(
+            details={
+                "equipo_visitante_id": "El equipo local y visitante deben ser distintos"
+            }
+        )
+
     local = get_equipo_or_404(data["equipo_local_id"])
     visitante = get_equipo_or_404(data["equipo_visitante_id"])
 
-    # Regla de negocio: el partido es entre equipos de la misma categoría.
-    cat = getattr(local.categoria, "value", local.categoria)
-    cat_v = getattr(visitante.categoria, "value", visitante.categoria)
-    if cat != data["categoria"] or cat_v != data["categoria"]:
-        raise ValidationError(
-            details={
-                "categoria": "Ambos equipos deben pertenecer a la categoría del partido"
-            }
-        )
+    validar_inscripcion_equipos(
+        local, visitante, data["categoria"], data.get("grupo")
+    )
 
     partido = Partido(
         equipo_local_id=data["equipo_local_id"],

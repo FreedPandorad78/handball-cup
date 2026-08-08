@@ -12,6 +12,7 @@ import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { Input } from "../../components/ui/Input";
 import { Select } from "../../components/ui/Select";
+import { SearchableSelect } from "../../components/ui/SearchableSelect";
 import { Modal } from "../../components/ui/Modal";
 import { Alert, type AlertState } from "../../components/ui/Alert";
 import { EstadoBadge } from "../../components/ui/Badge";
@@ -50,6 +51,9 @@ export function PartidosAdminPage() {
   const [form, setForm] = useState<FormState>(VACIO);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+
+  // El grupo se usa como clave de los equipos elegibles: normalizado siempre.
+  const grupoNormalizado = form.grupo.trim().toUpperCase();
 
   const equipos = equiposReq.data ?? [];
   const equipoMap = useMemo(
@@ -125,7 +129,32 @@ export function PartidosAdminPage() {
     }
   };
 
-  const equipoOptions = equipos.map((e) => ({ value: String(e.id), label: e.nombre }));
+  // Equipos ELEGIBLES: solo los inscritos en la categoría + grupo del partido.
+  // Antes se cargaba la lista global (51 equipos, con nombres repetidos entre
+  // categorías) y elegir mal era lo normal, no la excepción.
+  const elegiblesReq = useAsync(
+    () =>
+      form.categoria && grupoNormalizado
+        ? equiposApi.elegibles(form.categoria, grupoNormalizado)
+        : Promise.resolve([]),
+    [form.categoria, grupoNormalizado],
+  );
+  const elegibles = elegiblesReq.data ?? [];
+  const equiposListos = Boolean(form.categoria && grupoNormalizado);
+
+  const opcionDe = (e: (typeof elegibles)[number]) => ({
+    value: String(e.id),
+    label: e.nombre,
+    hint: `${CATEGORIA_LABEL[e.categoria]} · Grupo ${e.grupo}`,
+  });
+
+  // Cada select excluye al equipo ya elegido en el otro.
+  const opcionesLocal = elegibles
+    .filter((e) => String(e.id) !== form.equipo_visitante_id)
+    .map(opcionDe);
+  const opcionesVisitante = elegibles
+    .filter((e) => String(e.id) !== form.equipo_local_id)
+    .map(opcionDe);
 
   return (
     <div className="space-y-4">
@@ -208,26 +237,69 @@ export function PartidosAdminPage() {
               {formError}
             </div>
           )}
-          <div className="grid grid-cols-2 gap-3">
+          {/* 1) Categoría y grupo definen qué equipos son elegibles. */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Select
-              label="Equipo local"
-              value={form.equipo_local_id}
+              label="Categoría"
+              value={form.categoria}
               onChange={(e) =>
-                setForm({ ...form, equipo_local_id: e.target.value })
+                setForm({
+                  ...form,
+                  categoria: e.target.value as Categoria,
+                  equipo_local_id: "",
+                  equipo_visitante_id: "",
+                })
               }
-              placeholder="Selecciona…"
-              options={equipoOptions}
+              options={CATEGORIAS.map((c) => ({
+                value: c,
+                label: CATEGORIA_LABEL[c],
+              }))}
             />
-            <Select
-              label="Equipo visitante"
-              value={form.equipo_visitante_id}
+            <Input
+              label="Grupo"
+              value={form.grupo}
               onChange={(e) =>
-                setForm({ ...form, equipo_visitante_id: e.target.value })
+                setForm({
+                  ...form,
+                  grupo: e.target.value,
+                  equipo_local_id: "",
+                  equipo_visitante_id: "",
+                })
               }
-              placeholder="Selecciona…"
-              options={equipoOptions}
+              placeholder="A"
+              required
             />
           </div>
+
+          {/* 2) Equipos: solo los elegibles de esa categoría + grupo. */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <SearchableSelect
+              label="Equipo local"
+              value={form.equipo_local_id}
+              onChange={(v) => setForm({ ...form, equipo_local_id: v })}
+              options={opcionesLocal}
+              disabled={!equiposListos || elegiblesReq.loading}
+              disabledHint="Elige categoría y grupo primero"
+              emptyMessage="Sin equipos elegibles"
+            />
+            <SearchableSelect
+              label="Equipo visitante"
+              value={form.equipo_visitante_id}
+              onChange={(v) => setForm({ ...form, equipo_visitante_id: v })}
+              options={opcionesVisitante}
+              disabled={!equiposListos || elegiblesReq.loading}
+              disabledHint="Elige categoría y grupo primero"
+              emptyMessage="Sin equipos elegibles"
+            />
+          </div>
+          {equiposListos && !elegiblesReq.loading && (
+            <p className="-mt-2 text-xs text-navy/60">
+              {elegibles.length} equipo{elegibles.length === 1 ? "" : "s"}{" "}
+              inscrito{elegibles.length === 1 ? "" : "s"} en{" "}
+              {CATEGORIA_LABEL[form.categoria]} · Grupo {grupoNormalizado}
+            </p>
+          )}
+
           <div className="grid grid-cols-2 gap-3">
             <Input
               label="Fecha"
@@ -250,32 +322,12 @@ export function PartidosAdminPage() {
             onChange={(e) => setForm({ ...form, cancha: e.target.value })}
             required
           />
-          <div className="grid grid-cols-2 gap-3">
-            <Select
-              label="Categoría"
-              value={form.categoria}
-              onChange={(e) =>
-                setForm({ ...form, categoria: e.target.value as Categoria })
-              }
-              options={CATEGORIAS.map((c) => ({
-                value: c,
-                label: CATEGORIA_LABEL[c],
-              }))}
-            />
+          <div className="w-full sm:w-64">
             <Input
               label="Fase"
               value={form.fase}
               onChange={(e) => setForm({ ...form, fase: e.target.value })}
               placeholder="GRUPOS, SEMIFINAL…"
-              required
-            />
-          </div>
-          <div className="w-32">
-            <Input
-              label="Grupo"
-              value={form.grupo}
-              onChange={(e) => setForm({ ...form, grupo: e.target.value })}
-              placeholder="A"
               required
             />
           </div>

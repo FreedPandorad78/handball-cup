@@ -216,7 +216,7 @@ function Hero({
             className="hero-item text-xs font-semibold uppercase tracking-[0.3em] text-gold sm:text-sm"
             style={{ animationDelay: "0ms" }}
           >
-            {esVivo ? "En vivo ahora" : "Torneo universitario · Balonmano"}
+            {esVivo ? "En vivo ahora" : "Torneo internacional · Balonmano"}
           </p>
           <h1
             className="hero-item mt-3 text-5xl leading-[0.95] sm:text-7xl"
@@ -354,7 +354,7 @@ function SobreTorneo({
       <Card className="p-6">
         <p className="text-sm text-navy/70 sm:text-base">
           La <strong className="text-navy">Medellín Handball Cup</strong> es un
-          torneo universitario de balonmano que reúne delegaciones de varias
+          torneo de balonmano que reúne delegaciones de varias
           ciudades y países. Aquí encuentras el fixture, los equipos, la agenda de
           actividades y las estadísticas del torneo en un solo lugar.
         </p>
