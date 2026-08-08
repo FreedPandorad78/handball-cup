@@ -216,6 +216,7 @@ export function PartidosAdminPage() {
                 {p.estado === "FINALIZADO" && (
                   <Link
                     to={`/partidos/${p.id}`}
+                    state={{ desde: "/admin/partidos" }}
                     className="rounded-lg px-3 py-1.5 text-sm font-semibold text-gold-dark hover:bg-navy/5"
                   >
                     Ver detalle

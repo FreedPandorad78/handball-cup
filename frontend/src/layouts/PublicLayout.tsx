@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { BottomNav } from "../components/handball/BottomNav";
 import { SiteFooter } from "../components/handball/SiteFooter";
+import { useAuth } from "../hooks/useAuth";
 
 const LOGO = "https://plotcom.com/mhc2023/appmhc/logoTrans.png";
 
@@ -16,6 +17,21 @@ const NAV = [
 ];
 
 export function PublicLayout() {
+  // Con sesión abierta el botón lleva de vuelta al panel que corresponde al
+  // rol. Antes decía siempre "Ingreso staff" y mandaba al login, que confundía
+  // a quien ya estaba dentro y llegaba acá desde el panel.
+  const { isAuthenticated, isAdmin } = useAuth();
+  const staffHref = !isAuthenticated
+    ? "/staff/login"
+    : isAdmin
+      ? "/admin/dashboard"
+      : "/staff/planilla";
+  const staffLabel = !isAuthenticated
+    ? "Ingreso staff"
+    : isAdmin
+      ? "Ir al panel"
+      : "Ir a la planilla";
+
   return (
     <div className="flex min-h-screen flex-col bg-cream">
       <header className="sticky top-0 z-30 border-b border-white/10 bg-navy text-cream">
@@ -46,10 +62,10 @@ export function PublicLayout() {
             ))}
           </nav>
           <Link
-            to="/staff/login"
-            className="rounded-md border border-cream/30 px-3 py-1.5 text-xs font-semibold text-cream/90 hover:bg-white/10"
+            to={staffHref}
+            className="shrink-0 rounded-md border border-cream/30 px-3 py-1.5 text-xs font-semibold text-cream/90 hover:bg-white/10"
           >
-            Ingreso staff
+            {staffLabel}
           </Link>
         </div>
       </header>

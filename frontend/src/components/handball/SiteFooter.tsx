@@ -94,8 +94,21 @@ export function SiteFooter() {
       </div>
 
       <div className="border-t border-white/10 py-4 text-center text-xs text-cream/50">
-        © {new Date().getFullYear()} Medellín Handball Cup · Todos los derechos
-        reservados
+        <p>
+          © {new Date().getFullYear()} Medellín Handball Cup · Todos los derechos
+          reservados
+        </p>
+        <p className="mt-1.5">
+          Desarrollado por{" "}
+          <span className="font-semibold text-cream/70">David Orozco Reales</span>
+          <span className="mx-1.5 text-cream/30" aria-hidden="true">
+            ·
+          </span>
+          Testeado por{" "}
+          <span className="font-semibold text-cream/70">
+            Jose David Galvan Valencia
+          </span>
+        </p>
       </div>
     </footer>
   );

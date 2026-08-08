@@ -1,5 +1,5 @@
 import { Fragment, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { partidosApi } from "../../api/partidosApi";
 import type {
   FilaJugador,
@@ -23,8 +23,28 @@ const ICONO_EVENTO: Record<string, string> = {
   TARJETA_ROJA: "🟥",
 };
 
+// Rutas desde las que se puede llegar al detalle. Si se entra por enlace
+// directo (sin estado de navegación) se vuelve al fixture, como antes.
+//
+// Incluye las rutas de admin/staff a propósito: el detalle es una página
+// pública, así que quien entra desde el panel sale del layout administrativo y
+// sin esto quedaba varado en el sitio público.
+const ORIGENES: Record<string, string> = {
+  "/agenda": "Volver a la agenda",
+  "/fixture": "Volver al fixture",
+  "/": "Volver al inicio",
+  "/admin/partidos": "Volver a partidos",
+  "/admin/dashboard": "Volver al panel",
+  "/admin/planilla": "Volver a la planilla",
+  "/staff/planilla": "Volver a la planilla",
+};
+
 export function PartidoDetallePage() {
   const { id } = useParams();
+  const location = useLocation();
+  const desde = (location.state as { desde?: string } | null)?.desde;
+  const volverA = desde && ORIGENES[desde] ? desde : "/fixture";
+  const volverLabel = ORIGENES[volverA] ?? "Volver al fixture";
   const partidoId = Number(id);
   const { data, loading, error, reload } = useAsync(
     () => partidosApi.detalle(partidoId),
@@ -43,10 +63,10 @@ export function PartidoDetallePage() {
       {/* 1. Barra de contexto */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Link
-          to="/fixture"
+          to={volverA}
           className="text-sm font-semibold text-gold-dark hover:underline"
         >
-          ← Volver al fixture
+          ← {volverLabel}
         </Link>
         <div className="flex items-center gap-3">
           <span className="text-xs font-semibold uppercase tracking-widest text-navy/50">

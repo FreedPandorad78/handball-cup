@@ -15,11 +15,17 @@ export function MatchCard({
   partido,
   highlight = false,
   clickable,
+  desde,
 }: {
   partido: Partido;
   highlight?: boolean;
   /** Enlaza al detalle. Por defecto solo los finalizados son clicables. */
   clickable?: boolean;
+  /**
+   * Ruta desde la que se abre el detalle (p. ej. "/agenda"). El detalle la usa
+   * para que el botón de volver lleve a donde estabas, no siempre al fixture.
+   */
+  desde?: string;
 }) {
   // El backend expone marcador_visible: solo se muestra el marcador cuando el
   // partido está FINALIZADO (o si un admin autenticado consulta).
@@ -92,6 +98,7 @@ export function MatchCard({
     return (
       <Link
         to={`/partidos/${partido.id}`}
+        state={desde ? { desde } : undefined}
         className="block rounded-xl focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
         aria-label={`Ver detalle de ${nombreEquipo(partido, "local")} vs ${nombreEquipo(partido, "visitante")}`}
       >

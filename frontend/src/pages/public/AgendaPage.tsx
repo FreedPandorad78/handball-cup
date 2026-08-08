@@ -129,7 +129,7 @@ export function AgendaPage() {
                 {dia.partidos.length > 0 && (
                   <div className="grid gap-4 sm:grid-cols-2">
                     {dia.partidos.map((p) => (
-                      <MatchCard key={p.id} partido={p} clickable />
+                      <MatchCard key={p.id} partido={p} clickable desde="/agenda" />
                     ))}
                   </div>
                 )}
