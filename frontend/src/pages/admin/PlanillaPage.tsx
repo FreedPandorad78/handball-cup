@@ -380,30 +380,40 @@ function PlanillaActiva({
       </button>
 
       {/* Marcador */}
-      <Card className="bg-navy p-4 text-center text-cream">
-        <div className="mb-1.5 flex items-center justify-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-red-500/25 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-red-100">
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-red-300" />
-            En vivo
-          </span>
-          {partido.tiempo_actual && (
-            <span className="rounded-full bg-white/10 px-2.5 py-0.5 text-xs font-semibold text-cream/80">
-              {TIEMPO_LABEL[partido.tiempo_actual]}
+      {/* Marcador sobre fondo BLANCO con texto oscuro.
+          Ojo: Card fija `bg-white` y concatena className sin tailwind-merge, así
+          que un `bg-navy` acá NO se aplica (en el CSS `.bg-white` va después y
+          gana). Por eso el texto va oscuro: es el fondo real del contenedor. */}
+      <Card className="p-4 sm:p-5">
+        <div className="flex flex-col items-center">
+          {/* Fila de badges — centrada */}
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
+              En vivo
             </span>
-          )}
-        </div>
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-          <span className="truncate text-right text-sm font-semibold">
-            {partido.equipo_local?.nombre ?? "Local"}
-          </span>
-          <span className="heading text-4xl leading-none">
-            {partido.goles_local ?? 0}
-            <span className="mx-1.5 text-cream/40">:</span>
-            {partido.goles_visitante ?? 0}
-          </span>
-          <span className="truncate text-left text-sm font-semibold">
-            {partido.equipo_visitante?.nombre ?? "Visitante"}
-          </span>
+            {partido.tiempo_actual && (
+              <span className="rounded-full bg-slate-600 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white">
+                {TIEMPO_LABEL[partido.tiempo_actual]}
+              </span>
+            )}
+          </div>
+
+          {/* Fila marcador — columnas laterales iguales (1fr) para que el
+              score quede exactamente en el centro sin importar los nombres. */}
+          <div className="mt-3 grid w-full grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4">
+            <span className="truncate text-right text-sm font-bold leading-tight text-gray-800 sm:text-lg">
+              {partido.equipo_local?.nombre ?? "Local"}
+            </span>
+            <span className="whitespace-nowrap text-center text-5xl font-extrabold leading-none tracking-tight text-gray-900 tabular-nums sm:text-6xl">
+              {partido.goles_local ?? 0}
+              <span className="mx-1.5 text-gray-500 sm:mx-2">:</span>
+              {partido.goles_visitante ?? 0}
+            </span>
+            <span className="truncate text-left text-sm font-bold leading-tight text-gray-800 sm:text-lg">
+              {partido.equipo_visitante?.nombre ?? "Visitante"}
+            </span>
+          </div>
         </div>
       </Card>
 
@@ -453,12 +463,19 @@ function PlanillaActiva({
       {/* Barra de control: modo + minuto global + deshacer (siempre visible) */}
       <div className="sticky top-16 z-20 space-y-3 rounded-xl bg-cream/95 p-2 shadow-card backdrop-blur">
         <ActionModeToggle modo={modo} onChange={setModo} />
-        <div className="flex items-stretch gap-2">
+        {/* Centrado real del bloque de minuto: en desktop hay un espaciador
+            izquierdo del MISMO ancho que Deshacer, así la columna central
+            coincide con el centro del contenedor (con flex-1 el minuto se
+            centraba en el espacio sobrante y quedaba corrido a la izquierda).
+            En móvil no caben las tres columnas, así que Deshacer baja a una
+            segunda fila y el minuto ocupa el ancho completo. */}
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-[6rem_1fr_6rem] sm:items-stretch">
+          <div className="hidden sm:block" aria-hidden="true" />
           <MinuteInputCompact value={minuto} onChange={setMinuto} max={maxMinuto} />
           <button
             onClick={deshacer}
             disabled={busy || eventos.length === 0}
-            className="flex min-h-[48px] w-24 shrink-0 flex-col items-center justify-center rounded-xl border-2 border-navy/20 font-semibold text-navy transition-colors hover:bg-navy/5 active:scale-[0.98] disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-navy"
+            className="flex min-h-[48px] w-full shrink-0 flex-row items-center justify-center gap-2 rounded-xl border-2 border-navy/20 font-semibold text-navy transition-colors hover:bg-navy/5 active:scale-[0.98] disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-navy sm:w-24 sm:flex-col sm:gap-0"
             aria-label="Deshacer último evento"
           >
             <span className="text-xl leading-none">↶</span>
@@ -675,14 +692,14 @@ function MinuteInputCompact({
     "flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-navy text-3xl font-bold text-cream select-none active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold";
 
   return (
-    <div className="flex-1 rounded-xl border border-navy/10 bg-white p-2 text-center">
+    <div className="w-full rounded-xl border border-navy/10 bg-white p-2 text-center">
       <label
         htmlFor="minuto-registro"
-        className="block text-xs font-semibold uppercase tracking-wide text-navy/60"
+        className="block w-full text-center text-xs font-semibold uppercase tracking-wide text-navy/70"
       >
         Minuto de registro
       </label>
-      <div className="mt-1 flex items-center justify-center gap-2">
+      <div className="mt-1 flex w-full items-center justify-center gap-2">
         <button
           type="button"
           {...holdProps(-1)}

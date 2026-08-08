@@ -11,7 +11,7 @@ from app.utils.constants import (
 )
 
 
-def goleadores(categoria=None, limit=10):
+def goleadores(categoria=None, limit=10, grupo=None):
     query = (
         db.session.query(
             Jugador.id.label("jugador_id"),
@@ -33,6 +33,8 @@ def goleadores(categoria=None, limit=10):
 
     if categoria:
         query = query.filter(Equipo.categoria == categoria)
+    if grupo:
+        query = query.filter(Equipo.grupo == grupo)
 
     query = (
         query.group_by(Jugador.id, Equipo.id)
@@ -75,48 +77,58 @@ def _fila_vacia(equipo):
 
 
 def posiciones(categoria=None, grupo=None):
-    # Solo partidos FINALIZADO; se agrupa el cálculo por categoría + grupo.
+    """Tabla de posiciones de los equipos INSCRITOS en la categoría/grupo.
+
+    La base son los equipos, no los partidos: un equipo inscrito que todavía no
+    jugó aparece igual, con todo en cero (equivale al LEFT JOIN + COALESCE
+    contra los partidos finalizados). Antes se partía de los partidos, así que
+    los equipos sin jugar quedaban fuera de la tabla.
+
+    Solo se contabilizan partidos FINALIZADO; los puntos siguen siendo 2/1/0.
+    """
+    eq_query = Equipo.query
+    if categoria:
+        eq_query = eq_query.filter(Equipo.categoria == categoria)
+    if grupo:
+        eq_query = eq_query.filter(Equipo.grupo == grupo)
+
+    # Toda fila arranca en cero: es el COALESCE del LEFT JOIN.
+    tabla = {e.id: _fila_vacia(e) for e in eq_query.all()}
+
     query = Partido.query.filter(Partido.estado == EstadoPartidoEnum.FINALIZADO)
     if categoria:
         query = query.filter(Partido.categoria == categoria)
     if grupo:
         query = query.filter(Partido.grupo == grupo)
-    partidos = query.all()
 
-    tabla = {}
+    for p in query.all():
+        local = tabla.get(p.equipo_local_id)
+        visitante = tabla.get(p.equipo_visitante_id)
+        # Un equipo podría no estar en la tabla si su inscripción quedó en otra
+        # categoría/grupo que el partido; cada lado se acumula por separado.
+        if local is None and visitante is None:
+            continue
 
-    def _asegurar(equipo):
-        if equipo.id not in tabla:
-            tabla[equipo.id] = _fila_vacia(equipo)
-        return tabla[equipo.id]
-
-    for p in partidos:
-        local = _asegurar(p.equipo_local)
-        visitante = _asegurar(p.equipo_visitante)
         gl, gv = p.goles_local, p.goles_visitante
 
-        local["pj"] += 1
-        visitante["pj"] += 1
-        local["gf"] += gl
-        local["gc"] += gv
-        visitante["gf"] += gv
-        visitante["gc"] += gl
-
-        if gl > gv:
-            local["pg"] += 1
-            visitante["pp"] += 1
-            local["pts"] += PUNTOS_VICTORIA
-            visitante["pts"] += PUNTOS_DERROTA
-        elif gl < gv:
-            visitante["pg"] += 1
-            local["pp"] += 1
-            visitante["pts"] += PUNTOS_VICTORIA
-            local["pts"] += PUNTOS_DERROTA
-        else:
-            local["pe"] += 1
-            visitante["pe"] += 1
-            local["pts"] += PUNTOS_EMPATE
-            visitante["pts"] += PUNTOS_EMPATE
+        for fila, propios, ajenos in (
+            (local, gl, gv),
+            (visitante, gv, gl),
+        ):
+            if fila is None:
+                continue
+            fila["pj"] += 1
+            fila["gf"] += propios
+            fila["gc"] += ajenos
+            if propios > ajenos:
+                fila["pg"] += 1
+                fila["pts"] += PUNTOS_VICTORIA
+            elif propios < ajenos:
+                fila["pp"] += 1
+                fila["pts"] += PUNTOS_DERROTA
+            else:
+                fila["pe"] += 1
+                fila["pts"] += PUNTOS_EMPATE
 
     for fila in tabla.values():
         fila["dg"] = fila["gf"] - fila["gc"]

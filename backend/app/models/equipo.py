@@ -39,6 +39,10 @@ class Equipo(db.Model):
     # Grupo dentro de la categoría (ej. "A") y edición del torneo.
     grupo = db.Column(db.String(10), nullable=False, server_default="A", default="A")
     anio_edicion = db.Column(db.Integer, nullable=True)
+    # Procedencia del registro: NULL = real (inscripción oficial o alta manual),
+    # "seed_demo" = relleno generado para la demo. Permite identificar y retirar
+    # los datos de demostración antes de operar el torneo de verdad.
+    origen = db.Column(db.String(20), nullable=True, index=True)
     created_at = db.Column(
         db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
     )
@@ -70,6 +74,7 @@ class Equipo(db.Model):
             "categoria": self.categoria.value,
             "grupo": self.grupo,
             "anio_edicion": self.anio_edicion,
+            "origen": self.origen,
             "color": color_por_id(self.id),
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,

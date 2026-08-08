@@ -95,7 +95,7 @@ def create_app(env: str = None) -> Flask:
 def _register_cli(app):
     """Comandos de línea (semillas)."""
     import click
-    from app.services import arbitro_service, seed_service
+    from app.services import arbitro_service, seed_demo_service, seed_service
 
     @app.cli.command("seed-arbitros")
     def seed_arbitros_cmd():
@@ -124,6 +124,74 @@ def _register_cli(app):
         click.echo(f"Grupos      -> {', '.join(cat['grupos']) or '(sin equipos)'}")
         for nombre, total in cat["equipos_por_categoria"].items():
             click.echo(f"    {nombre}: {total} equipos")
+
+    @app.cli.command("seed-demo-base")
+    def seed_demo_base_cmd():
+        """Crea los equipos demo faltantes (categorías/grupos). Idempotente."""
+        norm = seed_demo_service.normalizar_grupos()
+        creados, existentes, detalle = seed_demo_service.seed_demo_base()
+        if norm["equipos"] or norm["partidos"]:
+            click.echo(
+                f"Consolidado en Grupo A -> equipos: {norm['equipos']}, "
+                f"partidos: {norm['partidos']}"
+            )
+        click.echo(f"Equipos demo -> creados: {creados}, ya existían: {existentes}")
+        for d in detalle:
+            click.echo(f"    + {d}")
+
+    @app.cli.command("seed-demo-planteles")
+    def seed_demo_planteles_cmd():
+        """Completa los planteles a 12-15 jugadores por equipo. Idempotente."""
+        creados, completados, ya_ok, avisos = seed_demo_service.seed_demo_planteles()
+        click.echo(
+            f"Jugadores creados: {creados} "
+            f"(equipos completados: {completados}, ya estaban OK: {ya_ok})"
+        )
+        for a in avisos:
+            click.echo(f"    ! {a}")
+
+    @app.cli.command("seed-demo")
+    def seed_demo_cmd():
+        """Semilla demo completa: equipos faltantes + planteles. Idempotente."""
+        r = seed_demo_service.seed_demo()
+        eq, pl, norm = r["equipos"], r["planteles"], r["grupos_normalizados"]
+        if norm["equipos"] or norm["partidos"]:
+            click.echo(
+                f"Consolidado en Grupo A -> equipos: {norm['equipos']}, "
+                f"partidos: {norm['partidos']}"
+            )
+        click.echo(f"Equipos demo -> creados: {eq['creados']}, ya existían: {eq['ya_existian']}")
+        for d in eq["detalle"]:
+            click.echo(f"    + {d}")
+        click.echo(
+            f"Planteles   -> jugadores creados: {pl['jugadores_creados']} "
+            f"(equipos completados: {pl['equipos_completados']}, "
+            f"ya estaban OK: {pl['equipos_ya_completos']})"
+        )
+        for a in pl["avisos"]:
+            click.echo(f"    ! {a}")
+
+    @app.cli.command("validar-datos")
+    def validar_datos_cmd():
+        """Valida consistencia: categorías, grupos, planteles y dorsales."""
+        checks, resumen = seed_demo_service.validar_datos()
+        click.echo("VALIDACIONES")
+        for nombre, ok, detalle in checks:
+            click.echo(f"  [{'OK ' if ok else 'FAIL'}] {nombre} -> {detalle}")
+        click.echo("\nRESUMEN POR CATEGORÍA / GRUPO")
+        for f in resumen["por_categoria_grupo"]:
+            click.echo(
+                f"  {f['categoria']:20} Grupo {f['grupo']:2} "
+                f"equipos={f['equipos']:3}  jugadores={f['jugadores']:4}"
+            )
+        click.echo(
+            f"\nTOTAL equipos={resumen['equipos_total']} "
+            f"(demo: {resumen['equipos_demo']})  "
+            f"jugadores={resumen['jugadores_total']} "
+            f"(demo: {resumen['jugadores_demo']})"
+        )
+        if not all(ok for _, ok, _ in checks):
+            raise SystemExit(1)
 
     @app.cli.command("crear-planillero")
     @click.argument("username")

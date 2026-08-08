@@ -8,6 +8,7 @@ import { HomePage } from "../pages/public/HomePage";
 import { FixturePage } from "../pages/public/FixturePage";
 import { EquiposPage } from "../pages/public/EquiposPage";
 import { EstadisticasPage } from "../pages/public/EstadisticasPage";
+import { GoleadoresPage } from "../pages/public/GoleadoresPage";
 import { AgendaPage } from "../pages/public/AgendaPage";
 import { GaleriaPage } from "../pages/public/GaleriaPage";
 import { TransmisionesPage } from "../pages/public/TransmisionesPage";
@@ -32,6 +33,7 @@ export function AppRouter() {
           <Route path="fixture" element={<FixturePage />} />
           <Route path="equipos" element={<EquiposPage />} />
           <Route path="estadisticas" element={<EstadisticasPage />} />
+          <Route path="goleadores" element={<GoleadoresPage />} />
           <Route path="agenda" element={<AgendaPage />} />
           <Route path="galeria" element={<GaleriaPage />} />
           <Route path="transmisiones" element={<TransmisionesPage />} />

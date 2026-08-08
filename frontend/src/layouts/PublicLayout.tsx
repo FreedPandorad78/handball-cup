@@ -9,6 +9,7 @@ const NAV = [
   { to: "/fixture", label: "Fixture" },
   { to: "/equipos", label: "Equipos" },
   { to: "/estadisticas", label: "Estadísticas" },
+  { to: "/goleadores", label: "Goleadores" },
   { to: "/agenda", label: "Agenda" },
   { to: "/galeria", label: "Galería" },
   { to: "/transmisiones", label: "Transmisiones" },

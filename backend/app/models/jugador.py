@@ -10,6 +10,8 @@ class Jugador(db.Model):
     numero_camiseta = db.Column(db.Integer, nullable=False)
     foto_url = db.Column(db.String(500))
     equipo_id = db.Column(db.Integer, db.ForeignKey("equipos.id"), nullable=False)
+    # Ver Equipo.origen: NULL = real, "seed_demo" = generado para la demo.
+    origen = db.Column(db.String(20), nullable=True, index=True)
     created_at = db.Column(
         db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
     )
@@ -36,6 +38,7 @@ class Jugador(db.Model):
             "numero_camiseta": self.numero_camiseta,
             "foto_url": self.foto_url,
             "equipo_id": self.equipo_id,
+            "origen": self.origen,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
