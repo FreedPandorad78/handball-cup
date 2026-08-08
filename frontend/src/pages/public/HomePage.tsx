@@ -116,7 +116,7 @@ export function HomePage() {
           />
           <div className="grid gap-4 sm:grid-cols-2">
             {masPartidos.map((p) => (
-              <MatchCard key={p.id} partido={p} />
+              <MatchCard key={p.id} partido={p} desde="/" />
             ))}
           </div>
         </Reveal>
@@ -174,6 +174,9 @@ export function HomePage() {
 
 /* ---------------- Hero ---------------- */
 
+/** Foto de portada del torneo. Vive en frontend/public/ y se sirve desde la raíz. */
+const HERO_FOTO = "/hero-mhc.png";
+
 function Hero({
   esVivo,
   heroFoto,
@@ -189,12 +192,22 @@ function Hero({
       ? "El torneo continúa. Consulta el fixture y no te pierdas lo que viene."
       : "Resultados, fixture, equipos y estadísticas. Todo el torneo, en un solo lugar.";
 
+  // Foto oficial del torneo (frontend/public/). Si algún día se prefiere que
+  // mande la galería, basta con invertir el orden de este fallback.
+  const fondo = HERO_FOTO ?? heroFoto;
+
   return (
     <section className="relative left-1/2 -mt-6 flex w-screen -translate-x-1/2 flex-col overflow-hidden bg-navy text-cream min-h-[78vh] sm:min-h-[82vh]">
       {/* Fondo: foto real de acción (o degradado si no hay) */}
       <div className="hero-bg absolute inset-0" aria-hidden="true">
-        {heroFoto ? (
-          <img src={heroFoto} alt="" className="h-full w-full object-cover" />
+        {fondo ? (
+          <img
+            src={fondo}
+            alt=""
+            // object-position centrado arriba: en móvil el recorte conserva a
+            // los equipos y no se come la foto por el piso.
+            className="h-full w-full object-cover object-[center_35%]"
+          />
         ) : (
           <div className="h-full w-full bg-gradient-to-br from-[#12212e] via-navy to-[#0a1219]" />
         )}
@@ -216,7 +229,7 @@ function Hero({
             className="hero-item text-xs font-semibold uppercase tracking-[0.3em] text-gold sm:text-sm"
             style={{ animationDelay: "0ms" }}
           >
-            {esVivo ? "En vivo ahora" : "Torneo universitario · Balonmano"}
+            {esVivo ? "En vivo ahora" : "Torneo internacional · Balonmano"}
           </p>
           <h1
             className="hero-item mt-3 text-5xl leading-[0.95] sm:text-7xl"
@@ -354,7 +367,7 @@ function SobreTorneo({
       <Card className="p-6">
         <p className="text-sm text-navy/70 sm:text-base">
           La <strong className="text-navy">Medellín Handball Cup</strong> es un
-          torneo universitario de balonmano que reúne delegaciones de varias
+          torneo de balonmano que reúne delegaciones de varias
           ciudades y países. Aquí encuentras el fixture, los equipos, la agenda de
           actividades y las estadísticas del torneo en un solo lugar.
         </p>

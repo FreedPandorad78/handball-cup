@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { estadisticasApi } from "../../api/estadisticasApi";
 import { equiposApi } from "../../api/equiposApi";
-import type { Categoria, Equipo, Goleador, PosicionFila } from "../../api/types";
+import type { Categoria, Equipo, PosicionFila } from "../../api/types";
 import { CATEGORIAS, CATEGORIA_LABEL } from "../../api/types";
 import { useAsync } from "../../hooks/useAsync";
 import { SectionTitle } from "../../components/ui/SectionTitle";
@@ -11,11 +12,9 @@ import { LoadingState } from "../../components/ui/LoadingState";
 import { ErrorState } from "../../components/ui/ErrorState";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { StandingsTable } from "../../components/handball/StandingsTable";
-import { TopScorersTable } from "../../components/handball/TopScorersTable";
 
 interface Data {
   posiciones: PosicionFila[];
-  goleadores: Goleador[];
   equipos: Equipo[];
 }
 
@@ -36,12 +35,11 @@ export function EstadisticasPage() {
   const { data, loading, error, reload } = useAsync<Data>(
     async () => {
       const cat = categoria || undefined;
-      const [posiciones, goleadores, equipos] = await Promise.all([
+      const [posiciones, equipos] = await Promise.all([
         estadisticasApi.posiciones(cat),
-        estadisticasApi.goleadores(cat, 20),
         equiposApi.list(cat),
       ]);
-      return { posiciones, goleadores, equipos };
+      return { posiciones, equipos };
     },
     [categoria],
   );
@@ -175,13 +173,17 @@ export function EstadisticasPage() {
                     {b.grupos.length === 0 && (
                       <Card className="p-4">
                         <EmptyState
-                          title="Aún no hay equipos"
+                          title="Sin equipos inscritos"
                           message="Esta categoría todavía no tiene equipos inscritos."
                         />
                       </Card>
                     )}
                     {b.grupos.map((g) => {
                       const filas = filasDe(b.categoria, g);
+                      // El backend devuelve una fila por equipo inscrito, con
+                      // ceros si aún no jugó. Que no haya filas significa que no
+                      // hay equipos en el grupo, no que falten resultados.
+                      const sinJugar = filas.every((f) => f.pj === 0);
                       return (
                         <div key={g}>
                           <div className="mb-1.5 inline-flex items-center gap-2 rounded-full bg-navy px-3 py-1 text-xs font-semibold uppercase tracking-wide text-cream">
@@ -190,11 +192,19 @@ export function EstadisticasPage() {
                           <Card className="p-3 sm:p-4">
                             {filas.length === 0 ? (
                               <EmptyState
-                                title="Sin partidos finalizados"
-                                message="La tabla aparece cuando este grupo tenga resultados."
+                                title="Sin equipos inscritos"
+                                message="Este grupo todavía no tiene equipos inscritos."
                               />
                             ) : (
-                              <StandingsTable filas={filas} />
+                              <>
+                                <StandingsTable filas={filas} />
+                                {sinJugar && (
+                                  <p className="mt-3 text-xs text-navy/60">
+                                    Aún no se han jugado partidos en este grupo:
+                                    todos los equipos figuran en cero.
+                                  </p>
+                                )}
+                              </>
                             )}
                           </Card>
                         </div>
@@ -206,16 +216,29 @@ export function EstadisticasPage() {
             })
           )}
 
-          {/* Goleadores (por categoría) */}
-          <section className="mt-14 border-t border-navy/10 pt-10">
-            <h2 className="heading mb-3 text-2xl text-navy">Goleadores</h2>
-            <Card className="p-4">
-              {data.goleadores.length === 0 ? (
-                <EmptyState title="Sin goles aún" />
-              ) : (
-                <TopScorersTable goleadores={data.goleadores} />
-              )}
-            </Card>
+          {/* Los goleadores viven en su propia sección: /goleadores */}
+          <section className="mt-14 border-t border-navy/10 pt-8">
+            <Link
+              to="/goleadores"
+              className="flex items-center justify-between gap-3 rounded-lg border border-navy/10 bg-white px-4 py-3 transition-colors hover:border-gold focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+            >
+              <span>
+                <span className="heading block text-xl text-navy">Goleadores</span>
+                <span className="text-xs text-navy/60">
+                  Tabla completa por categoría y grupo
+                </span>
+              </span>
+              <svg
+                className="h-5 w-5 shrink-0 text-gold-dark"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                aria-hidden="true"
+              >
+                <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+              </svg>
+            </Link>
           </section>
         </div>
       )}

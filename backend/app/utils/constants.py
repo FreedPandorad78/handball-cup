@@ -24,3 +24,4 @@ DURACION_TIEMPO_DEFAULT = 30          # minutos por tiempo
 MAX_GOLES_POR_EQUIPO = 50             # límite de goles por equipo/partido
 MAX_TIEMPOS_MUERTOS = 3               # tiempos muertos por equipo/partido
 MAX_AMONESTACIONES_JUGADOR = 1        # amonestaciones (amarilla) por jugador/partido
+EXCLUSIONES_PARA_DESCALIFICAR = 3     # a la 3ª exclusión de 2min => descalificación

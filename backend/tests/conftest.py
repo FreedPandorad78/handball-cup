@@ -11,24 +11,38 @@ os.environ["JWT_SECRET_KEY"] = "test-jwt-secret-key-con-longitud-adecuada-123"
 os.environ["SECRET_KEY"] = "test-secret"
 
 
+# DB de pruebas fija para toda la sesión (el engine de Flask-SQLAlchemy se
+# vincula en el primer create_app; el aislamiento se logra reseteando el esquema
+# en cada test con drop_all/create_all).
+#
+# Por defecto usa SQLite (rápido, sin dependencias). Para correr la misma suite
+# contra PostgreSQL —obligatorio antes de desplegar— exportá TEST_DATABASE_URL:
+#   TEST_DATABASE_URL=postgresql://user:pass@localhost:5432/handball_cup_test \
+#     python -m pytest tests/ -q
+_TEST_URL = os.environ.get("TEST_DATABASE_URL", "").strip()
+if _TEST_URL:
+    os.environ["DATABASE_URL"] = _TEST_URL
+else:
+    _DB_FD, _DB_PATH = tempfile.mkstemp(suffix=".db")
+    os.environ["DATABASE_URL"] = f"sqlite:///{_DB_PATH}"
+
+
 @pytest.fixture()
 def app():
-    db_fd, db_path = tempfile.mkstemp(suffix=".db")
-    os.environ["DATABASE_URL"] = f"sqlite:///{db_path}"
-
     from app import create_app
     from app.extensions import db
 
     application = create_app("development")
-    application.config["SQLALCHEMY_DATABASE_URI"] = f"sqlite:///{db_path}"
 
     with application.app_context():
+        db.drop_all()
         db.create_all()
 
     yield application
 
-    os.close(db_fd)
-    os.remove(db_path)
+    with application.app_context():
+        db.session.remove()
+        db.drop_all()
 
 
 @pytest.fixture()

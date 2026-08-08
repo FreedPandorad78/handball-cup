@@ -94,10 +94,13 @@ def run_migrations_online():
     if conf_args.get("process_revision_directives") is None:
         conf_args["process_revision_directives"] = process_revision_directives
 
-    # SQLite no soporta ALTER TABLE completo; batch recrea la tabla de forma segura.
-    conf_args.setdefault("render_as_batch", True)
-
     connectable = get_engine()
+
+    # SQLite no soporta ALTER TABLE completo; batch recrea la tabla de forma
+    # segura. En PostgreSQL el batch es innecesario y oscurece el SQL generado,
+    # así que solo se activa cuando el dialecto lo necesita.
+    if connectable.dialect.name == "sqlite":
+        conf_args.setdefault("render_as_batch", True)
 
     with connectable.connect() as connection:
         context.configure(

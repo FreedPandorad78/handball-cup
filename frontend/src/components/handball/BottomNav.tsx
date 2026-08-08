@@ -49,6 +49,16 @@ const ITEMS: NavItem[] = [
     ),
   },
   {
+    to: "/goleadores",
+    label: "Goles",
+    icon: (
+      <svg className={iconClass} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+        <circle cx="12" cy="12" r="9" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="M12 7.5l2.6 1.9-1 3.1h-3.2l-1-3.1L12 7.5zM12 3v4.5M4.2 9.6l3.9 2.9M19.8 9.6l-3.9 2.9M7.5 19.2l1.9-6.1M16.5 19.2l-1.9-6.1" />
+      </svg>
+    ),
+  },
+  {
     to: "/galeria",
     label: "Galería",
     icon: (

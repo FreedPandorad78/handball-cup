@@ -3,6 +3,7 @@ from flask_jwt_extended import jwt_required
 
 from app.services import arbitro_service
 from app.utils.errors import ValidationError
+from app.utils.auth import ROL_ADMIN, ROL_PLANILLERO, role_required
 from app.utils.responses import success
 
 arbitros_bp = Blueprint("arbitros", __name__)
@@ -14,7 +15,7 @@ def listar_arbitros():
 
 
 @arbitros_bp.post("/partidos/<int:partido_id>/arbitros")
-@jwt_required()
+@role_required(ROL_ADMIN, ROL_PLANILLERO)
 def asignar_arbitros(partido_id):
     data = request.get_json(silent=True) or {}
     arbitro_ids = data.get("arbitro_ids")

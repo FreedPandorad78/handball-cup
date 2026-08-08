@@ -18,6 +18,24 @@ export const equiposApi = {
     return unwrap(res.data);
   },
 
+  /**
+   * Equipos que pueden disputar un partido de esa categoría/grupo/edición.
+   * `categoria` es obligatoria en el backend: sin ella no hay conjunto elegible.
+   */
+  async elegibles(
+    categoria: Categoria,
+    grupo?: string,
+    anioEdicion?: number,
+  ): Promise<Equipo[]> {
+    const params: Record<string, string | number> = { categoria };
+    if (grupo) params.grupo = grupo;
+    if (anioEdicion) params.anio_edicion = anioEdicion;
+    const res = await client.get<{ data: Equipo[] }>("/equipos/elegibles", {
+      params,
+    });
+    return unwrap(res.data);
+  },
+
   async get(id: number): Promise<Equipo> {
     const res = await client.get<{ data: Equipo }>(`/equipos/${id}`);
     return unwrap(res.data);

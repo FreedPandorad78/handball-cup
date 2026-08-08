@@ -12,6 +12,7 @@ export interface EventoInput {
 export interface EventoCreado {
   evento: Evento;
   partido: Partido;
+  descalificado?: boolean;
 }
 
 export const eventosApi = {

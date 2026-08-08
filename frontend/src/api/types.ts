@@ -13,7 +13,11 @@ export type { Categoria };
 
 export type EstadoPartido = "PROGRAMADO" | "EN_CURSO" | "FINALIZADO";
 
-export type TipoEvento = "GOL" | "TARJETA_AMARILLA" | "TARJETA_ROJA";
+export type TipoEvento =
+  | "GOL"
+  | "TARJETA_AMARILLA"
+  | "EXCLUSION_2MIN"
+  | "TARJETA_ROJA";
 
 export const ESTADOS: EstadoPartido[] = [
   "PROGRAMADO",
@@ -29,8 +33,9 @@ export const ESTADO_LABEL: Record<EstadoPartido, string> = {
 
 export const TIPO_EVENTO_LABEL: Record<TipoEvento, string> = {
   GOL: "Gol",
-  TARJETA_AMARILLA: "Tarjeta amarilla",
-  TARJETA_ROJA: "Tarjeta roja",
+  TARJETA_AMARILLA: "Amonestación",
+  EXCLUSION_2MIN: "Exclusión 2 min",
+  TARJETA_ROJA: "Descalificación",
 };
 
 export interface Equipo {
@@ -81,6 +86,7 @@ export interface Partido {
   fase: string | null;
   duracion_tiempo: number;
   tiempo_actual: Tiempo | null;
+  etapa: "PRIMER_TIEMPO" | "DESCANSO" | "SEGUNDO_TIEMPO" | "FINALIZADO";
   planillero_nombre: string | null;
   observaciones: string | null;
   arbitros: Arbitro[];

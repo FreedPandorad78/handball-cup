@@ -1,3 +1,4 @@
+import os
 from datetime import datetime, timezone
 
 from app.extensions import db
@@ -37,19 +38,73 @@ def get_partido(partido_id, public=False):
     return get_partido_or_404(partido_id).to_dict(public=public)
 
 
+def _valor(v):
+    """Normaliza enums/strings a texto comparable (sin espacios, en mayúsculas)."""
+    v = getattr(v, "value", v)
+    return v.strip().upper() if isinstance(v, str) else v
+
+
+def validar_inscripcion_equipos(local, visitante, categoria, grupo=None):
+    """Confirma que ambos equipos estén inscritos en la categoría/grupo/edición
+    del partido. Cada motivo devuelve un error específico, para que el mensaje
+    diga exactamente qué está mal y en cuál de los dos equipos.
+
+    Se valida siempre en el backend, filtre o no el frontend.
+    """
+    errores = {}
+    categoria = _valor(categoria)
+    grupo = _valor(grupo)
+
+    # --- Categoría ---
+    for equipo, campo, etiqueta in (
+        (local, "equipo_local_id", "local"),
+        (visitante, "equipo_visitante_id", "visitante"),
+    ):
+        if _valor(equipo.categoria) != categoria:
+            errores[campo] = (
+                f"El equipo {etiqueta} «{equipo.nombre}» está inscrito en "
+                f"{_valor(equipo.categoria)}, no en {categoria}"
+            )
+
+    # --- Grupo (solo si el partido define uno) ---
+    if grupo and not errores:
+        for equipo, campo, etiqueta in (
+            (local, "equipo_local_id", "local"),
+            (visitante, "equipo_visitante_id", "visitante"),
+        ):
+            if _valor(equipo.grupo) != grupo:
+                errores[campo] = (
+                    f"El equipo {etiqueta} «{equipo.nombre}» pertenece al "
+                    f"Grupo {_valor(equipo.grupo)}, no al Grupo {grupo}"
+                )
+
+    # --- Edición: ambos equipos deben ser de la misma (si ambos la declaran) ---
+    if not errores:
+        a_local, a_visit = local.anio_edicion, visitante.anio_edicion
+        if a_local is not None and a_visit is not None and a_local != a_visit:
+            errores["equipo_visitante_id"] = (
+                f"Los equipos son de ediciones distintas: «{local.nombre}» de "
+                f"{a_local} y «{visitante.nombre}» de {a_visit}"
+            )
+
+    if errores:
+        raise ValidationError(details=errores)
+
+
 def create_partido(data):
+    if data["equipo_local_id"] == data["equipo_visitante_id"]:
+        raise ValidationError(
+            details={
+                "equipo_visitante_id": "El equipo local y visitante deben ser distintos"
+            }
+        )
+
     local = get_equipo_or_404(data["equipo_local_id"])
     visitante = get_equipo_or_404(data["equipo_visitante_id"])
 
-    # Regla de negocio: el partido es entre equipos de la misma categoría.
-    cat = getattr(local.categoria, "value", local.categoria)
-    cat_v = getattr(visitante.categoria, "value", visitante.categoria)
-    if cat != data["categoria"] or cat_v != data["categoria"]:
-        raise ValidationError(
-            details={
-                "categoria": "Ambos equipos deben pertenecer a la categoría del partido"
-            }
-        )
+    validar_inscripcion_equipos(
+        local, visitante, data["categoria"], data.get("grupo")
+    )
 
     partido = Partido(
         equipo_local_id=data["equipo_local_id"],
@@ -86,6 +141,16 @@ def update_partido(partido_id, data):
         get_equipo_or_404(nuevo_local)
     if "equipo_visitante_id" in data:
         get_equipo_or_404(nuevo_visitante)
+
+    # El marcador NO se escribe a mano: se deriva de los eventos registrados.
+    # Permitirlo dejaba el partido con un marcador que no coincidía con su acta
+    # (posiciones leen goles_local; goleadores y detalle leen los eventos).
+    if "goles_local" in data or "goles_visitante" in data:
+        raise ConflictError(
+            "El marcador no se edita directamente: se calcula desde los goles "
+            "registrados en la planilla. Para corregirlo, reabrí el acta "
+            "(POST /partidos/<id>/reabrir) y ajustá los eventos."
+        )
 
     if "estado" in data:
         # Finalizar requiere planillero y árbitros: se hace por /finalizar.
@@ -124,10 +189,36 @@ def delete_partido(partido_id):
 ACCION_INVALIDA = "No se puede completar esta acción en el estado actual del partido."
 
 
+def _validar_ventana_inicio(partido):
+    """Bloquea iniciar un partido muy lejos de su hora programada.
+
+    DESACTIVADA por defecto: en un torneo real las jornadas se atrasan más de
+    una hora con frecuencia, y un bloqueo rígido impediría planillar un partido
+    que sí se está jugando. Se activa poniendo VENTANA_INICIO_MINUTOS > 0.
+    """
+    minutos = int(os.environ.get("VENTANA_INICIO_MINUTOS", 0))
+    if minutos <= 0:
+        return
+
+    programado = datetime.combine(partido.fecha, partido.hora)
+    ahora = datetime.now()
+    diferencia = abs((ahora - programado).total_seconds()) / 60
+    if diferencia > minutos:
+        raise ConflictError(
+            f"El partido está programado para el {partido.fecha} a las "
+            f"{partido.hora.strftime('%H:%M')}. Solo puede iniciarse dentro de "
+            f"±{minutos} minutos de esa hora."
+        )
+
+
 def iniciar_partido(partido_id):
     partido = get_partido_or_404(partido_id)
     if partido.estado != EstadoPartidoEnum.PROGRAMADO:
-        raise ConflictError(ACCION_INVALIDA)
+        raise ConflictError(
+            "Solo se puede iniciar un partido en estado PROGRAMADO. "
+            f"Este partido está {partido.estado.value}."
+        )
+    _validar_ventana_inicio(partido)
     partido.estado = EstadoPartidoEnum.EN_CURSO
     if not partido.inicio_t1:
         partido.inicio_t1 = _now()
@@ -135,13 +226,16 @@ def iniciar_partido(partido_id):
     return partido.to_dict()
 
 
-# Endpoints legados de tiempos (se conservan por compatibilidad; la UI ya no
-# los usa). No bloquean el flujo principal PROGRAMADO -> EN_CURSO -> FINALIZADO.
 def fin_primer_tiempo(partido_id):
     partido = get_partido_or_404(partido_id)
     if partido.estado != EstadoPartidoEnum.EN_CURSO:
-        raise ConflictError(ACCION_INVALIDA)
+        raise ConflictError("Solo se puede cerrar el 1er tiempo si el partido está en curso.")
+    if partido.etapa() != "PRIMER_TIEMPO":
+        raise ConflictError("El primer tiempo ya fue finalizado.")
     partido.fin_t1 = _now()
+    # Congela el marcador exacto del primer tiempo.
+    partido.goles_local_t1 = partido.goles_local
+    partido.goles_visita_t1 = partido.goles_visitante
     db.session.commit()
     return partido.to_dict()
 
@@ -149,8 +243,53 @@ def fin_primer_tiempo(partido_id):
 def iniciar_segundo_tiempo(partido_id):
     partido = get_partido_or_404(partido_id)
     if partido.estado != EstadoPartidoEnum.EN_CURSO:
-        raise ConflictError(ACCION_INVALIDA)
+        raise ConflictError("El partido no está en curso.")
+    if not partido.fin_t1:
+        raise ConflictError("Primero debes finalizar el primer tiempo.")
+    if partido.inicio_t2:
+        raise ConflictError("El segundo tiempo ya fue iniciado.")
     partido.inicio_t2 = _now()
+    db.session.commit()
+    return partido.to_dict()
+
+
+def reabrir_partido(partido_id, motivo):
+    """Devuelve un partido FINALIZADO a EN_CURSO para corregir el acta.
+
+    Solo ADMIN (el guard está en la ruta). Es la vía legítima para arreglar un
+    cierre equivocado: sin esto, un gol mal asignado quedaba en el acta para
+    siempre, porque los eventos solo se editan con el partido EN_CURSO.
+
+    Deja constancia en las observaciones del acta: una corrección de resultado
+    tiene que ser rastreable, no silenciosa.
+    """
+    partido = get_partido_or_404(partido_id)
+
+    if partido.estado != EstadoPartidoEnum.FINALIZADO:
+        raise ConflictError(
+            "Solo se puede reabrir un partido FINALIZADO. "
+            f"Este partido está {partido.estado.value}."
+        )
+    if not motivo or not motivo.strip():
+        raise ValidationError(
+            details={"motivo": "Indicá por qué se reabre el acta (queda registrado)"}
+        )
+
+    partido.estado = EstadoPartidoEnum.EN_CURSO
+    partido.fin_t2 = None
+    # Si se había cerrado el 1er tiempo pero nunca se abrió el 2do, el partido
+    # quedaría en DESCANSO y no dejaría registrar. Se ubica en el 2do tiempo.
+    if partido.fin_t1 and not partido.inicio_t2:
+        partido.inicio_t2 = _now()
+
+    marca = (
+        f"[Acta reabierta el {_now().strftime('%Y-%m-%d %H:%M')} UTC "
+        f"por un administrador. Motivo: {motivo.strip()}]"
+    )
+    partido.observaciones = (
+        f"{partido.observaciones}\n{marca}" if partido.observaciones else marca
+    )
+
     db.session.commit()
     return partido.to_dict()
 
@@ -252,6 +391,8 @@ def _stats_jugadores(eventos, plantel):
             r["goles"] += 1
         elif tipo == "TARJETA_AMARILLA":
             r["amonestaciones"] += 1
+        elif tipo == "EXCLUSION_2MIN":
+            r["exclusiones_2min"] += 1
         elif tipo == "TARJETA_ROJA":
             r["descalificaciones"] += 1
             r["descalificado"] = True
@@ -266,8 +407,7 @@ def _totales_equipo(eventos_equipo):
 
     return {
         "amonestaciones": _c("TARJETA_AMARILLA"),
-        # El torneo actual no captura exclusiones de 2 minutos.
-        "exclusiones_2min": 0,
+        "exclusiones_2min": _c("EXCLUSION_2MIN"),
         "descalificaciones": _c("TARJETA_ROJA"),
         "goles": _c("GOL"),
     }
@@ -355,8 +495,16 @@ def get_detalle(partido_id, public=False):
             and ((e.tiempo == "SEGUNDO_TIEMPO") == segundo)
         )
 
-    t1_local, t1_visit = _goles_tiempo(ev_local, False), _goles_tiempo(ev_visit, False)
-    t2_local, t2_visit = _goles_tiempo(ev_local, True), _goles_tiempo(ev_visit, True)
+    # 1T: marcador congelado en fin_primer_tiempo; si es nulo (histórico), se
+    # calcula desde los eventos. 2T = final - 1T.
+    if partido.goles_local_t1 is not None:
+        t1_local = partido.goles_local_t1
+        t1_visit = partido.goles_visita_t1 or 0
+    else:
+        t1_local = _goles_tiempo(ev_local, False)
+        t1_visit = _goles_tiempo(ev_visit, False)
+    t2_local = partido.goles_local - t1_local
+    t2_visit = partido.goles_visitante - t1_visit
 
     nombres = {j.id: j.nombre for j in [*plantel_local, *plantel_visitante]}
     color_local = equipos["local"]["color"]

@@ -11,7 +11,10 @@ estadisticas_bp = Blueprint("estadisticas", __name__)
 def goleadores():
     categoria = parse_categoria(request.args.get("categoria"))
     limit = parse_limit(request.args.get("limit"))
-    return success(estadisticas_service.goleadores(categoria=categoria, limit=limit))
+    grupo = request.args.get("grupo") or None
+    return success(
+        estadisticas_service.goleadores(categoria=categoria, limit=limit, grupo=grupo)
+    )
 
 
 @estadisticas_bp.get("/estadisticas/posiciones")

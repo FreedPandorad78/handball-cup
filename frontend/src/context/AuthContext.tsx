@@ -6,15 +6,18 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { authApi } from "../api/authApi";
+import { authApi, type Rol } from "../api/authApi";
 import { TOKEN_KEY } from "../api/client";
 
 export interface AuthContextValue {
   token: string | null;
   username: string | null;
+  role: Rol | null;
   isAuthenticated: boolean;
+  isAdmin: boolean;
   initializing: boolean;
-  login: (username: string, password: string) => Promise<void>;
+  /** Devuelve el rol autenticado (para redirigir según corresponda). */
+  login: (username: string, password: string) => Promise<Rol>;
   logout: () => void;
 }
 
@@ -25,6 +28,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     localStorage.getItem(TOKEN_KEY),
   );
   const [username, setUsername] = useState<string | null>(null);
+  const [role, setRole] = useState<Rol | null>(null);
   const [initializing, setInitializing] = useState(true);
 
   // Al cargar, valida el token guardado contra /protected/me.
@@ -37,11 +41,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       try {
         const me = await authApi.me();
-        if (active) setUsername(me.identity);
+        if (active) {
+          setUsername(me.identity);
+          setRole(me.role);
+        }
       } catch {
         if (active) {
           localStorage.removeItem(TOKEN_KEY);
           setToken(null);
+          setRole(null);
         }
       } finally {
         if (active) setInitializing(false);
@@ -55,29 +63,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = useCallback(async (user: string, password: string) => {
-    const { access_token } = await authApi.login(user, password);
-    localStorage.setItem(TOKEN_KEY, access_token);
-    setToken(access_token);
+    const res = await authApi.login(user, password);
+    localStorage.setItem(TOKEN_KEY, res.access_token);
+    setToken(res.access_token);
     const me = await authApi.me();
     setUsername(me.identity);
+    setRole(me.role);
+    return me.role;
   }, []);
 
   const logout = useCallback(() => {
     localStorage.removeItem(TOKEN_KEY);
     setToken(null);
     setUsername(null);
+    setRole(null);
   }, []);
 
   const value = useMemo<AuthContextValue>(
     () => ({
       token,
       username,
+      role,
       isAuthenticated: Boolean(token),
+      isAdmin: role === "ADMIN",
       initializing,
       login,
       logout,
     }),
-    [token, username, initializing, login, logout],
+    [token, username, role, initializing, login, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

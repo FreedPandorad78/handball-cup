@@ -2,7 +2,13 @@ import os
 from flask import Flask
 from flask_cors import CORS
 
-from app.config import config_by_name
+from app.config import (
+    config_by_name,
+    cargar_env_files,
+    entorno_actual,
+    opciones_engine,
+    resolver_database_uri,
+)
 from app.extensions import db, migrate, jwt
 from app.routes import (
     auth_bp,
@@ -17,6 +23,7 @@ from app.routes import (
     galeria_bp,
     arbitros_bp,
     agenda_bp,
+    planilleros_bp,
 )
 from app.utils.errors import register_error_handlers, register_jwt_handlers
 
@@ -24,8 +31,18 @@ from app.utils.errors import register_error_handlers, register_jwt_handlers
 def create_app(env: str = None) -> Flask:
     app = Flask(__name__)
 
-    env = env or os.environ.get("FLASK_ENV", "development")
-    app.config.from_object(config_by_name[env])
+    env = env or entorno_actual()
+    cargar_env_files(env)
+
+    config_cls = config_by_name[env]
+    app.config.from_object(config_cls)
+    config_cls.validar(env)
+
+    # La conexión se resuelve acá (no al importar config) para que un entorno
+    # mal configurado no rompa a los demás y el error salga con contexto.
+    uri = resolver_database_uri(env)
+    app.config["SQLALCHEMY_DATABASE_URI"] = uri
+    app.config["SQLALCHEMY_ENGINE_OPTIONS"] = opciones_engine(uri)
 
     cors_origins_raw = os.environ.get("CORS_ORIGINS", "*")
     cors_origins = (
@@ -49,6 +66,7 @@ def create_app(env: str = None) -> Flask:
         GaleriaFoto,
         Arbitro,
         ActividadAgenda,
+        Planillero,
     )
 
     api_prefix = "/api/v1"
@@ -64,6 +82,7 @@ def create_app(env: str = None) -> Flask:
     app.register_blueprint(galeria_bp, url_prefix=api_prefix)
     app.register_blueprint(arbitros_bp, url_prefix=api_prefix)
     app.register_blueprint(agenda_bp, url_prefix=api_prefix)
+    app.register_blueprint(planilleros_bp, url_prefix=api_prefix)
 
     register_error_handlers(app)
     register_jwt_handlers(jwt)
@@ -76,7 +95,7 @@ def create_app(env: str = None) -> Flask:
 def _register_cli(app):
     """Comandos de línea (semillas)."""
     import click
-    from app.services import arbitro_service, seed_service
+    from app.services import arbitro_service, seed_demo_service, seed_service
 
     @app.cli.command("seed-arbitros")
     def seed_arbitros_cmd():
@@ -89,3 +108,152 @@ def _register_cli(app):
         """Carga los equipos confirmados de la edición 2023 (idempotente)."""
         creados, existentes = seed_service.seed_2023()
         click.echo(f"Equipos 2023 -> creados: {creados}, ya existían: {existentes}")
+
+    @app.cli.command("seed-all")
+    def seed_all_cmd():
+        """Ejecuta todas las semillas (idempotente): equipos 2023 + árbitros + planillero."""
+        r = seed_service.seed_all()
+        eq, arb = r["equipos_2023"], r["arbitros"]
+        click.echo(
+            f"Equipos 2023 -> creados: {eq['creados']}, ya existían: {eq['ya_existian']}"
+        )
+        click.echo(f"Árbitros    -> creados: {arb['creados']}")
+        click.echo(f"Planillero  -> {r['planillero']}")
+        cat = r["catalogos"]
+        click.echo(f"Categorías  -> {', '.join(cat['categorias'])}")
+        click.echo(f"Grupos      -> {', '.join(cat['grupos']) or '(sin equipos)'}")
+        for nombre, total in cat["equipos_por_categoria"].items():
+            click.echo(f"    {nombre}: {total} equipos")
+
+    @app.cli.command("seed-demo-base")
+    def seed_demo_base_cmd():
+        """Crea los equipos demo faltantes (categorías/grupos). Idempotente."""
+        norm = seed_demo_service.normalizar_grupos()
+        creados, existentes, detalle = seed_demo_service.seed_demo_base()
+        if norm["equipos"] or norm["partidos"]:
+            click.echo(
+                f"Consolidado en Grupo A -> equipos: {norm['equipos']}, "
+                f"partidos: {norm['partidos']}"
+            )
+        click.echo(f"Equipos demo -> creados: {creados}, ya existían: {existentes}")
+        for d in detalle:
+            click.echo(f"    + {d}")
+
+    @app.cli.command("seed-demo-planteles")
+    def seed_demo_planteles_cmd():
+        """Completa los planteles a 12-15 jugadores por equipo. Idempotente."""
+        creados, completados, ya_ok, avisos = seed_demo_service.seed_demo_planteles()
+        click.echo(
+            f"Jugadores creados: {creados} "
+            f"(equipos completados: {completados}, ya estaban OK: {ya_ok})"
+        )
+        for a in avisos:
+            click.echo(f"    ! {a}")
+
+    @app.cli.command("seed-demo")
+    def seed_demo_cmd():
+        """Semilla demo completa: equipos faltantes + planteles. Idempotente."""
+        r = seed_demo_service.seed_demo()
+        eq, pl, norm = r["equipos"], r["planteles"], r["grupos_normalizados"]
+        if norm["equipos"] or norm["partidos"]:
+            click.echo(
+                f"Consolidado en Grupo A -> equipos: {norm['equipos']}, "
+                f"partidos: {norm['partidos']}"
+            )
+        click.echo(f"Equipos demo -> creados: {eq['creados']}, ya existían: {eq['ya_existian']}")
+        for d in eq["detalle"]:
+            click.echo(f"    + {d}")
+        click.echo(
+            f"Planteles   -> jugadores creados: {pl['jugadores_creados']} "
+            f"(equipos completados: {pl['equipos_completados']}, "
+            f"ya estaban OK: {pl['equipos_ya_completos']})"
+        )
+        for a in pl["avisos"]:
+            click.echo(f"    ! {a}")
+
+    @app.cli.command("seed-actividades")
+    @click.option(
+        "--desde",
+        default=None,
+        help="Viernes de apertura (YYYY-MM-DD). Por defecto 2026-08-07.",
+    )
+    def seed_actividades_cmd(desde):
+        """Carga la agenda de actividades del torneo (no partidos). Idempotente."""
+        try:
+            creadas, existentes, detalle = seed_demo_service.seed_actividades(desde)
+        except ValueError as e:
+            raise click.ClickException(str(e))
+        click.echo(f"Actividades -> creadas: {creadas}, ya existían: {existentes}")
+        for d in detalle:
+            click.echo(f"    + {d}")
+
+    @app.cli.command("seed-fixture")
+    @click.option("--rondas", default=3, help="Partidos por equipo (default 3).")
+    @click.option("--desde", default=None, help="Primer día de juego (YYYY-MM-DD).")
+    @click.option("--hasta", default=None, help="Día de finales (YYYY-MM-DD).")
+    @click.option(
+        "--libre",
+        default=None,
+        help="Día sin partidos, p. ej. el recreativo (YYYY-MM-DD).",
+    )
+    def seed_fixture_cmd(rondas, desde, hasta, libre):
+        """Genera el fixture demo con actas y marcadores realistas. Idempotente."""
+        from datetime import datetime as _dt
+
+        from app.services import seed_fixture_service
+
+        def _f(v):
+            return _dt.strptime(v, "%Y-%m-%d").date() if v else None
+
+        try:
+            r = seed_fixture_service.generar_fixture(
+                rondas=rondas,
+                fecha_inicio=_f(desde),
+                fecha_fin=_f(hasta),
+                fecha_finales=_f(hasta),
+                dias_sin_partidos=[_f(libre)] if libre else None,
+            )
+        except ValueError as e:
+            raise click.ClickException(str(e))
+        click.echo(
+            f"Partidos -> creados: {r['creados']}, omitidos: {r['omitidos']}"
+        )
+        click.echo(
+            f"Jornadas: {r['dias']} días ({r['desde']} a {r['hasta']}); "
+            f"finales el {r['finales']}"
+        )
+
+    @app.cli.command("validar-datos")
+    def validar_datos_cmd():
+        """Valida consistencia: categorías, grupos, planteles y dorsales."""
+        checks, resumen = seed_demo_service.validar_datos()
+        click.echo("VALIDACIONES")
+        for nombre, ok, detalle in checks:
+            click.echo(f"  [{'OK ' if ok else 'FAIL'}] {nombre} -> {detalle}")
+        click.echo("\nRESUMEN POR CATEGORÍA / GRUPO")
+        for f in resumen["por_categoria_grupo"]:
+            click.echo(
+                f"  {f['categoria']:20} Grupo {f['grupo']:2} "
+                f"equipos={f['equipos']:3}  jugadores={f['jugadores']:4}"
+            )
+        click.echo(
+            f"\nTOTAL equipos={resumen['equipos_total']} "
+            f"(demo: {resumen['equipos_demo']})  "
+            f"jugadores={resumen['jugadores_total']} "
+            f"(demo: {resumen['jugadores_demo']})"
+        )
+        if not all(ok for _, ok, _ in checks):
+            raise SystemExit(1)
+
+    @app.cli.command("crear-planillero")
+    @click.argument("username")
+    @click.argument("password")
+    @click.option("--nombre", default=None, help="Nombre visible del planillero")
+    def crear_planillero_cmd(username, password, nombre):
+        """Crea un planillero: flask crear-planillero <usuario> <clave>."""
+        from app.services import planillero_service
+
+        planillero_service.create_planillero(
+            {"username": username, "password": password, "nombre": nombre or username}
+        )
+        click.echo(f"Planillero '{username}' creado.")

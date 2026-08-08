@@ -30,20 +30,32 @@ pip install -r requirements.txt
 
 ## Configuración
 
-Copia `.env.example` a `.env` y completa los valores:
+La configuración se resuelve por entorno. `FLASK_ENV` decide qué archivo se
+carga: `.env.development`, `.env.staging` o `.env.production`. Después se carga
+`.env` como base compartida (opcional). Las variables reales del sistema
+—las del panel de Render— **siempre ganan** sobre los archivos.
 
 ```bash
-cp .env.example .env
+cp .env.development.example .env.development   # y completá los valores
 ```
 
-```env
-FLASK_ENV=development
-SECRET_KEY=tu-clave-secreta
-JWT_SECRET_KEY=tu-jwt-secret
-DATABASE_URL=postgresql://usuario:password@localhost:5432/handball_cup
-ADMIN_USERNAME=organizador
-ADMIN_PASSWORD=tu-password-admin
-```
+### Variables obligatorias
+
+| Variable | development | staging / production |
+| -------- | ----------- | -------------------- |
+| `DATABASE_URL` | **sí** | **sí** |
+| `SECRET_KEY` | opcional (default dev) | **sí** |
+| `JWT_SECRET_KEY` | opcional (default dev) | **sí** |
+| `ADMIN_USERNAME` | opcional | **sí** |
+| `ADMIN_PASSWORD` | opcional | **sí** |
+| `CORS_ORIGINS` | opcional (`*`) | **sí** (dominio real) |
+
+Si falta alguna obligatoria, la app **no arranca** y muestra qué falta y dónde
+definirla. No hay cadena de conexión por defecto: un fallback silencioso es lo
+que hace que la app corra contra la base equivocada sin que nadie se entere.
+
+`DATABASE_URL` acepta el prefijo `postgres://` (el que entrega Render) y lo
+normaliza a `postgresql://`.
 
 Crea la base de datos en PostgreSQL:
 
@@ -57,33 +69,80 @@ CREATE DATABASE handball_cup;
 
 ```bash
 # Con entorno virtual activo
-flask --app run:app run --debug
+flask --app run:app run --debug --port 5001
 ```
 
-El servidor inicia en `http://localhost:5000`.
+El servidor inicia en `http://localhost:5001`.
+
+> Puerto 5001 y no 5000: AirPlay Receiver de macOS ocupa el 5000 (incluido
+> IPv6), y el navegador resuelve `localhost` a `::1` → responde AirPlay con 403.
+
+Healthchecks:
+
+- `GET /api/v1/health` — liveness, no toca la base. Es el que debe apuntar el
+  health check de Render.
+- `GET /api/v1/health/db` — readiness, ejecuta `SELECT 1` y reporta el dialecto.
+  Devuelve 503 si la conexión falla.
 
 ---
 
 ## Migraciones
 
 ```bash
-# Solo la primera vez (ya está hecho si el repo incluye /migrations)
-flask --app run:app db init
-
-# Generar migración desde los modelos
-flask --app run:app db migrate -m "init schema"
-
-# Aplicar migraciones a la base de datos
-flask --app run:app db upgrade
+flask --app run:app db upgrade                    # aplicar
+flask --app run:app db migrate -m "descripcion"   # generar tras cambiar modelos
+flask --app run:app db current                    # revisión actual
+flask --app run:app db history                    # listado de revisiones
 ```
+
+Rollback:
+
+```bash
+flask --app run:app db downgrade <hash_revision>
+```
+
+> `-1` **no funciona** como argumento: Click lo interpreta como una opción y
+> falla con `No such option: -1`. Usá el hash que devuelve `db history`.
+
+En PostgreSQL el modo *batch* de Alembic se desactiva solo (solo hace falta en
+SQLite, que no soporta `ALTER TABLE` completo).
 
 ---
 
 ## Semillas (seed)
 
+Todas son idempotentes: correrlas dos veces no duplica nada.
+
 ```bash
-# Crea los 8 árbitros oficiales del torneo (idempotente)
-flask --app run:app seed-arbitros
+flask --app run:app seed-all         # equipos 2023 + árbitros + planillero
+flask --app run:app seed-2023        # solo equipos de la edición 2023
+flask --app run:app seed-arbitros    # solo los 8 árbitros oficiales
+flask --app run:app crear-planillero <usuario> <clave> [--nombre "Nombre"]
+```
+
+`seed-all` crea el planillero solo si `SEED_PLANILLERO_USERNAME` y
+`SEED_PLANILLERO_PASSWORD` están definidas (no se hardcodea ninguna credencial).
+**No las definas en producción**: ahí los planilleros se crean desde el panel.
+
+Qué **no** se siembra, porque no son tablas:
+
+- **Categorías** — viven en `CategoriaEnum` (código). Son 4: Cadete Masculino,
+  Cadete Femenino, Infantil Masculino, Infantil Femenino.
+- **Grupos** — son una columna de `Equipo`/`Partido` con `server_default 'A'`.
+- **Usuario admin** — sale de `ADMIN_USERNAME`/`ADMIN_PASSWORD`, no de la base.
+
+`seed-all` los reporta al final para que puedas verificarlos de un vistazo.
+
+---
+
+## Tests
+
+```bash
+python -m pytest tests/ -q                      # SQLite (rápido)
+
+# Contra PostgreSQL — obligatorio antes de desplegar
+TEST_DATABASE_URL="postgresql://postgres:PASS@localhost:5432/handball_cup_test" \
+  python -m pytest tests/ -q
 ```
 
 ---

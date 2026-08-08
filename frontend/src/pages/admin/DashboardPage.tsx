@@ -53,7 +53,12 @@ export function DashboardPage() {
               <h3 className="heading mb-3 text-xl text-navy">Partidos en vivo</h3>
               <div className="grid gap-4 sm:grid-cols-2">
                 {data.enVivo.map((p) => (
-                  <MatchCard key={p.id} partido={p} highlight />
+                  <MatchCard
+                    key={p.id}
+                    partido={p}
+                    highlight
+                    desde="/admin/dashboard"
+                  />
                 ))}
               </div>
             </section>

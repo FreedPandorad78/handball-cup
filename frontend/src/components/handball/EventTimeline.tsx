@@ -6,6 +6,7 @@ import { Button } from "../ui/Button";
 const ICONO: Record<Evento["tipo"], string> = {
   GOL: "⚽",
   TARJETA_AMARILLA: "🟨",
+  EXCLUSION_2MIN: "⏱️",
   TARJETA_ROJA: "🟥",
 };
 

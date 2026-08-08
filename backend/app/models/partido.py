@@ -48,7 +48,12 @@ class Partido(db.Model):
     fin_t1 = db.Column(db.DateTime(timezone=True), nullable=True)
     inicio_t2 = db.Column(db.DateTime(timezone=True), nullable=True)
     fin_t2 = db.Column(db.DateTime(timezone=True), nullable=True)
+    # Marcador congelado al finalizar el primer tiempo.
+    goles_local_t1 = db.Column(db.Integer, nullable=True)
+    goles_visita_t1 = db.Column(db.Integer, nullable=True)
     observaciones = db.Column(db.String(1000), nullable=True)
+    # Ver Equipo.origen: NULL = real, "seed_demo" = generado para la demo.
+    origen = db.Column(db.String(20), nullable=True, index=True)
     planillero_nombre = db.Column(db.String(150), nullable=True)
 
     created_at = db.Column(
@@ -87,11 +92,22 @@ class Partido(db.Model):
     def esta_finalizado(self):
         return self.estado == EstadoPartidoEnum.FINALIZADO
 
+    def etapa(self):
+        """Etapa del partido: PRIMER_TIEMPO | DESCANSO | SEGUNDO_TIEMPO | FINALIZADO."""
+        if self.estado == EstadoPartidoEnum.FINALIZADO:
+            return "FINALIZADO"
+        if self.inicio_t2:
+            return "SEGUNDO_TIEMPO"
+        if self.fin_t1:
+            return "DESCANSO"
+        return "PRIMER_TIEMPO"
+
     def tiempo_actual(self):
-        """Deduce el tiempo en juego a partir del cronómetro."""
-        if self.inicio_t2 and not self.fin_t2:
+        """Tiempo en juego para etiquetar eventos (None en descanso/finalizado)."""
+        etapa = self.etapa()
+        if etapa == "SEGUNDO_TIEMPO":
             return TiempoEnum.SEGUNDO_TIEMPO.value
-        if self.inicio_t1 and not self.fin_t1:
+        if etapa == "PRIMER_TIEMPO":
             return TiempoEnum.PRIMER_TIEMPO.value
         return None
 
@@ -118,6 +134,7 @@ class Partido(db.Model):
             "fase": self.fase,
             "duracion_tiempo": self.duracion_tiempo,
             "tiempo_actual": self.tiempo_actual(),
+            "etapa": self.etapa(),
             # Datos del acta visibles en el detalle (nulos hasta finalizar).
             "planillero_nombre": self.planillero_nombre,
             "observaciones": self.observaciones,

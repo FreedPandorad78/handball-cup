@@ -5,6 +5,7 @@ from app.schemas import evento_schema
 from app.services import evento_service, partido_service
 from app.models.partido import EstadoPartidoEnum
 from app.utils.errors import ValidationError
+from app.utils.auth import ROL_ADMIN, ROL_PLANILLERO, role_required
 from app.utils.responses import success
 
 eventos_bp = Blueprint("eventos", __name__)
@@ -33,20 +34,20 @@ def listar_eventos():
 
 
 @eventos_bp.post("/eventos")
-@jwt_required()
+@role_required(ROL_ADMIN, ROL_PLANILLERO)
 def crear_evento():
     data = evento_schema.validate_create(request.get_json(silent=True))
     return success(evento_service.create_evento(data), status_code=201)
 
 
 @eventos_bp.delete("/eventos/<int:evento_id>")
-@jwt_required()
+@role_required(ROL_ADMIN, ROL_PLANILLERO)
 def eliminar_evento(evento_id):
     return success(evento_service.delete_evento(evento_id))
 
 
 @eventos_bp.post("/eventos/deshacer")
-@jwt_required()
+@role_required(ROL_ADMIN, ROL_PLANILLERO)
 def deshacer_evento():
     data = request.get_json(silent=True) or {}
     partido_id = data.get("partido_id")

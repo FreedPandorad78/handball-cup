@@ -5,15 +5,13 @@ import { CONTACTO } from "../../lib/social";
 
 const YT_CHANNEL = import.meta.env.VITE_YOUTUBE_URL ?? "https://www.youtube.com";
 
-// Reemplazar por IDs reales de videos del torneo.
+// Videos del torneo. El `id` es el parámetro v= de la URL de YouTube:
+//   https://www.youtube.com/watch?v=rhUEX9iYZOQ  ->  rhUEX9iYZOQ
 const VIDEOS: { id: string; titulo: string }[] = [
-  { id: "dQw4w9WgXcQ", titulo: "Resumen edición anterior" },
-  { id: "5qap5aO4i9A", titulo: "Mejores jugadas" },
+  { id: "u3lc4-hHX4A", titulo: "Resumen edición anterior" },
+  { id: "RjIOr_wV95I", titulo: "Mejores jugadas" },
 ];
 
-const whatsappHref = CONTACTO.whatsapp
-  ? `https://wa.me/${CONTACTO.whatsapp.replace(/[^0-9]/g, "")}`
-  : "";
 
 export function TransmisionesPage() {
   return (
@@ -73,16 +71,6 @@ export function TransmisionesPage() {
               className="flex items-center gap-2 text-navy hover:text-gold-dark"
             >
               <span aria-hidden="true">✉️</span> {CONTACTO.email}
-            </a>
-          )}
-          {whatsappHref && (
-            <a
-              href={whatsappHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-2 text-navy hover:text-gold-dark"
-            >
-              <span aria-hidden="true">📱</span> {CONTACTO.whatsapp}
             </a>
           )}
         </Card>

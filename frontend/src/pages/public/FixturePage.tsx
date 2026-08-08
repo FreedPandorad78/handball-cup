@@ -141,6 +141,7 @@ export function FixturePage() {
                                 partido={p}
                                 highlight={p.estado === "EN_CURSO"}
                                 clickable
+                                desde="/fixture"
                               />
                             ))}
                           </div>

@@ -8,8 +8,15 @@ __pycache__/
 venv/
 .venv/
 
-# Variables de entorno
+# Variables de entorno — se ignoran los archivos reales, se versionan las
+# plantillas *.example para que quede documentado qué variables hacen falta.
 .env
+.env.*
+!.env.example
+!.env.*.example
+
+# Backups de base de datos
+backups/
 
 # Bases de datos locales
 *.db

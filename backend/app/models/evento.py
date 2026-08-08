@@ -5,8 +5,9 @@ from app.extensions import db
 
 class TipoEventoEnum(str, enum.Enum):
     GOL = "GOL"
-    TARJETA_AMARILLA = "TARJETA_AMARILLA"
-    TARJETA_ROJA = "TARJETA_ROJA"
+    TARJETA_AMARILLA = "TARJETA_AMARILLA"  # amonestación
+    EXCLUSION_2MIN = "EXCLUSION_2MIN"  # exclusión de 2 minutos
+    TARJETA_ROJA = "TARJETA_ROJA"  # descalificación
 
 
 class Evento(db.Model):

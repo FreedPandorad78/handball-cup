@@ -12,6 +12,8 @@ const NAV = [
   { to: "/admin/planilla", label: "Planilla" },
   { to: "/admin/galeria", label: "Galería" },
   { to: "/admin/agenda", label: "Agenda" },
+  { to: "/admin/planilleros", label: "Planilleros" },
+  { to: "/staff/guia-planillero", label: "Guía" },
 ];
 
 export function AdminLayout() {
@@ -20,7 +22,7 @@ export function AdminLayout() {
 
   const handleLogout = () => {
     logout();
-    navigate("/admin/login", { replace: true });
+    navigate("/staff/login", { replace: true });
   };
 
   return (
