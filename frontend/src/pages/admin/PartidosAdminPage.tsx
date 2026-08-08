@@ -118,6 +118,30 @@ export function PartidosAdminPage() {
     }
   };
 
+  const reabrir = async (p: Partido) => {
+    const motivo = prompt(
+      "¿Por qué se reabre esta acta? (queda registrado en las observaciones)\n\n" +
+        "El partido vuelve a EN CURSO, deja de verse al público y podrás " +
+        "corregir los eventos desde la planilla. Luego hay que finalizarlo de nuevo.",
+    );
+    if (motivo === null) return;
+    if (!motivo.trim()) {
+      setAlert({ tone: "error", message: "Indicá el motivo para reabrir el acta." });
+      return;
+    }
+    try {
+      await partidosApi.reabrir(p.id, motivo.trim());
+      setAlert({
+        tone: "success",
+        message:
+          "Acta reabierta. Corregí los eventos en la planilla y volvé a finalizar el partido.",
+      });
+      partidosReq.reload();
+    } catch (err) {
+      setAlert({ tone: "error", message: getErrorMessage(err) });
+    }
+  };
+
   const eliminar = async (p: Partido) => {
     if (!confirm("¿Eliminar este partido?")) return;
     try {
@@ -214,13 +238,23 @@ export function PartidosAdminPage() {
                   </span>
                 )}
                 {p.estado === "FINALIZADO" && (
-                  <Link
-                    to={`/partidos/${p.id}`}
-                    state={{ desde: "/admin/partidos" }}
-                    className="rounded-lg px-3 py-1.5 text-sm font-semibold text-gold-dark hover:bg-navy/5"
-                  >
-                    Ver detalle
-                  </Link>
+                  <>
+                    <Link
+                      to={`/partidos/${p.id}`}
+                      state={{ desde: "/admin/partidos" }}
+                      className="rounded-lg px-3 py-1.5 text-sm font-semibold text-gold-dark hover:bg-navy/5"
+                    >
+                      Ver detalle
+                    </Link>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => reabrir(p)}
+                      title="Vuelve el partido a EN CURSO para corregir el acta"
+                    >
+                      Reabrir acta
+                    </Button>
+                  </>
                 )}
                 <Button variant="danger" size="sm" onClick={() => eliminar(p)}>
                   Eliminar

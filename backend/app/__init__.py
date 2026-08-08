@@ -171,6 +171,58 @@ def _register_cli(app):
         for a in pl["avisos"]:
             click.echo(f"    ! {a}")
 
+    @app.cli.command("seed-actividades")
+    @click.option(
+        "--desde",
+        default=None,
+        help="Viernes de apertura (YYYY-MM-DD). Por defecto 2026-08-07.",
+    )
+    def seed_actividades_cmd(desde):
+        """Carga la agenda de actividades del torneo (no partidos). Idempotente."""
+        try:
+            creadas, existentes, detalle = seed_demo_service.seed_actividades(desde)
+        except ValueError as e:
+            raise click.ClickException(str(e))
+        click.echo(f"Actividades -> creadas: {creadas}, ya existían: {existentes}")
+        for d in detalle:
+            click.echo(f"    + {d}")
+
+    @app.cli.command("seed-fixture")
+    @click.option("--rondas", default=3, help="Partidos por equipo (default 3).")
+    @click.option("--desde", default=None, help="Primer día de juego (YYYY-MM-DD).")
+    @click.option("--hasta", default=None, help="Día de finales (YYYY-MM-DD).")
+    @click.option(
+        "--libre",
+        default=None,
+        help="Día sin partidos, p. ej. el recreativo (YYYY-MM-DD).",
+    )
+    def seed_fixture_cmd(rondas, desde, hasta, libre):
+        """Genera el fixture demo con actas y marcadores realistas. Idempotente."""
+        from datetime import datetime as _dt
+
+        from app.services import seed_fixture_service
+
+        def _f(v):
+            return _dt.strptime(v, "%Y-%m-%d").date() if v else None
+
+        try:
+            r = seed_fixture_service.generar_fixture(
+                rondas=rondas,
+                fecha_inicio=_f(desde),
+                fecha_fin=_f(hasta),
+                fecha_finales=_f(hasta),
+                dias_sin_partidos=[_f(libre)] if libre else None,
+            )
+        except ValueError as e:
+            raise click.ClickException(str(e))
+        click.echo(
+            f"Partidos -> creados: {r['creados']}, omitidos: {r['omitidos']}"
+        )
+        click.echo(
+            f"Jornadas: {r['dias']} días ({r['desde']} a {r['hasta']}); "
+            f"finales el {r['finales']}"
+        )
+
     @app.cli.command("validar-datos")
     def validar_datos_cmd():
         """Valida consistencia: categorías, grupos, planteles y dorsales."""

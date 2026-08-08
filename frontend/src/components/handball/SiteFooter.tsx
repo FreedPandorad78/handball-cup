@@ -1,12 +1,18 @@
-import { CONTACTO, SOCIALS } from "../../lib/social";
+import {
+  CONTACTO,
+  DESARROLLADOR,
+  SOCIALS,
+  TESTER,
+  mailtoSoporte,
+} from "../../lib/social";
 import { SOCIAL_ICON } from "./socialIcons";
 
 const LOGO = "https://plotcom.com/mhc2023/appmhc/logoTrans.png";
 
 export function SiteFooter() {
-  const whatsappHref = CONTACTO.whatsapp
-    ? `https://wa.me/${CONTACTO.whatsapp.replace(/[^0-9]/g, "")}`
-    : "";
+  // El nombre solo se enlaza si hay un perfil real (GitHub/LinkedIn). El correo
+  // va aparte y en texto plano, no escondido tras un enlace.
+  const perfilDev = DESARROLLADOR.github || DESARROLLADOR.linkedin;
 
   return (
     <footer className="mt-10 border-t-2 border-gold bg-navy text-cream">
@@ -43,24 +49,6 @@ export function SiteFooter() {
               <li className="flex items-center gap-2 text-cream/40">
                 <span aria-hidden="true">✉️</span>
                 Correo próximamente
-              </li>
-            )}
-            {whatsappHref ? (
-              <li className="flex items-center gap-2">
-                <span aria-hidden="true">📱</span>
-                <a
-                  href={whatsappHref}
-                  target="_blank"
-                  rel="noreferrer noopener"
-                  className="hover:text-gold focus:outline-none focus-visible:underline"
-                >
-                  {CONTACTO.whatsapp}
-                </a>
-              </li>
-            ) : (
-              <li className="flex items-center gap-2 text-cream/40">
-                <span aria-hidden="true">📱</span>
-                WhatsApp próximamente
               </li>
             )}
           </ul>
@@ -100,15 +88,42 @@ export function SiteFooter() {
         </p>
         <p className="mt-1.5">
           Desarrollado por{" "}
-          <span className="font-semibold text-cream/70">David Orozco Reales</span>
+          {perfilDev ? (
+            <a
+              href={perfilDev}
+              target="_blank"
+              rel="noreferrer noopener"
+              className="font-semibold text-cream/70 underline decoration-cream/20 underline-offset-2 hover:text-gold"
+            >
+              {DESARROLLADOR.nombre}
+            </a>
+          ) : (
+            <span className="font-semibold text-cream/70">
+              {DESARROLLADOR.nombre}
+            </span>
+          )}
           <span className="mx-1.5 text-cream/30" aria-hidden="true">
             ·
           </span>
           Testeado por{" "}
-          <span className="font-semibold text-cream/70">
-            Jose David Galvan Valencia
-          </span>
+          <span className="font-semibold text-cream/70">{TESTER.nombre}</span>
         </p>
+
+        {/* Canal técnico, separado del de la organización. Se muestra la
+            dirección literal: un mailto no abre nada si el equipo no tiene
+            cliente de correo, y entonces el enlace parece roto. Así siempre se
+            puede leer y copiar. */}
+        {DESARROLLADOR.email && (
+          <p className="mt-1.5">
+            ¿Algo no funciona en el sitio? Escribí a{" "}
+            <a
+              href={mailtoSoporte()}
+              className="select-all font-semibold text-gold/90 underline decoration-gold/30 underline-offset-2 hover:text-gold"
+            >
+              {DESARROLLADOR.email}
+            </a>
+          </p>
+        )}
       </div>
     </footer>
   );

@@ -36,8 +36,50 @@ export const SOCIALS: Social[] = RAW.filter((s) => s.url).map((s) => ({
   handle: handleFromUrl(s.url as string),
 }));
 
+/** Contacto de la ORGANIZACIÓN del torneo: inscripciones, prensa, resultados. */
 export const CONTACTO = {
   email: env.VITE_EMAIL ?? "",
   whatsapp: env.VITE_WHATSAPP ?? "",
   ubicacion: env.VITE_UBICACION ?? "Medellín, Colombia",
 };
+
+/**
+ * Contacto del DESARROLLADOR de la plataforma. Es un canal distinto al de la
+ * organización: acá llegan fallas técnicas del sitio (no carga, un botón no
+ * responde, un error en pantalla), no dudas del torneo.
+ */
+export const DESARROLLADOR = {
+  nombre: env.VITE_DEV_NOMBRE ?? "David Orozco Reales",
+  email: env.VITE_DEV_EMAIL ?? "",
+  github: env.VITE_DEV_GITHUB ?? "",
+  linkedin: env.VITE_DEV_LINKEDIN ?? "",
+  whatsapp: env.VITE_DEV_WHATSAPP ?? "",
+};
+
+export const TESTER = {
+  nombre: env.VITE_TESTER_NOMBRE ?? "Jose David Galvan Valencia",
+};
+
+/**
+ * Enlace mailto para reportar una falla técnica, con el contexto ya cargado:
+ * qué página, qué navegador y cuándo. Un reporte sin eso obliga a ir y volver
+ * preguntando lo básico.
+ */
+export function mailtoSoporte(detalle?: string): string {
+  if (!DESARROLLADOR.email) return "";
+  const asunto = "[Medellín Handball Cup] Reporte de problema técnico";
+  const cuerpo = [
+    "Describí qué pasó (y qué esperabas que pasara):",
+    "",
+    detalle ?? "",
+    "",
+    "--- Datos técnicos (no borrar, ayudan a ubicar la falla) ---",
+    `Página: ${typeof window !== "undefined" ? window.location.href : ""}`,
+    `Navegador: ${typeof navigator !== "undefined" ? navigator.userAgent : ""}`,
+    `Fecha: ${new Date().toISOString()}`,
+  ].join("\n");
+  return `mailto:${DESARROLLADOR.email}?subject=${encodeURIComponent(
+    asunto,
+  )}&body=${encodeURIComponent(cuerpo)}`;
+}
+

@@ -66,6 +66,15 @@ export const partidosApi = {
     return unwrap(res.data);
   },
 
+  /** Reabre un acta finalizada para corregirla. Solo ADMIN. */
+  async reabrir(id: number, motivo: string): Promise<Partido> {
+    const res = await client.post<{ data: Partido }>(
+      `/partidos/${id}/reabrir`,
+      { motivo },
+    );
+    return unwrap(res.data);
+  },
+
   async finPrimerTiempo(id: number): Promise<Partido> {
     const res = await client.post<{ data: Partido }>(
       `/partidos/${id}/fin-primer-tiempo`,

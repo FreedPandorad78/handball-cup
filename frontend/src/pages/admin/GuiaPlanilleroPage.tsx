@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Card } from "../../components/ui/Card";
+import { CONTACTO, DESARROLLADOR, mailtoSoporte } from "../../lib/social";
 
 function Paso({
   numero,
@@ -303,6 +304,82 @@ export function GuiaPlanilleroPage() {
             perdés conexión, lo que ya viste confirmado está guardado; lo que
             intentes registrar sin señal fallará y tendrás que repetirlo.
           </Faq>
+        </div>
+      </Seccion>
+
+      <Seccion eyebrow="Ayuda" titulo="¿A quién le escribo?">
+        <p className="text-sm text-navy/70">
+          Son dos canales distintos. Elegir bien te ahorra tiempo.
+        </p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <div className="rounded-xl border border-navy/10 p-4">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-gold-dark">
+              Datos del torneo
+            </p>
+            <h3 className="mt-1 font-bold text-navy">Organizador</h3>
+            <p className="mt-2 text-sm text-navy/70">
+              Falta un partido o un jugador, un dorsal está mal, hay que reabrir
+              un acta, necesitás permisos.
+            </p>
+            {CONTACTO.email ? (
+              <div className="mt-3 space-y-2">
+                {CONTACTO.email && (
+                  <p className="text-sm text-navy/70">
+                    Correo:{" "}
+                    <a
+                      href={`mailto:${CONTACTO.email}`}
+                      className="select-all font-semibold text-navy underline decoration-navy/20 underline-offset-2"
+                    >
+                      {CONTACTO.email}
+                    </a>
+                  </p>
+                )}
+              </div>
+            ) : (
+              <p className="mt-3 text-xs text-navy/50">
+                Contacto por configurar.
+              </p>
+            )}
+          </div>
+
+          <div className="rounded-xl border border-navy/10 p-4">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-gold-dark">
+              Fallas del sitio
+            </p>
+            <h3 className="mt-1 font-bold text-navy">
+              {DESARROLLADOR.nombre} · Desarrollador
+            </h3>
+            <p className="mt-2 text-sm text-navy/70">
+              La página no carga, un botón no responde, aparece un error en
+              pantalla, algo se ve roto.
+            </p>
+            {DESARROLLADOR.email ? (
+              <div className="mt-3 space-y-2">
+                {DESARROLLADOR.email && (
+                  <>
+                    <p className="text-sm text-navy/70">
+                      Correo:{" "}
+                      <a
+                        href={mailtoSoporte(
+                          "Estaba en la planilla y ocurrió lo siguiente:",
+                        )}
+                        className="select-all font-semibold text-navy underline decoration-navy/20 underline-offset-2"
+                      >
+                        {DESARROLLADOR.email}
+                      </a>
+                    </p>
+                    <p className="text-xs text-navy/50">
+                      Contá en qué pantalla estabas y qué hiciste justo antes.
+                    </p>
+                  </>
+                )}
+              </div>
+            ) : (
+              <p className="mt-3 text-xs text-navy/50">
+                Contacto por configurar.
+              </p>
+            )}
+          </div>
         </div>
       </Seccion>
 

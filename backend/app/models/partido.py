@@ -52,6 +52,8 @@ class Partido(db.Model):
     goles_local_t1 = db.Column(db.Integer, nullable=True)
     goles_visita_t1 = db.Column(db.Integer, nullable=True)
     observaciones = db.Column(db.String(1000), nullable=True)
+    # Ver Equipo.origen: NULL = real, "seed_demo" = generado para la demo.
+    origen = db.Column(db.String(20), nullable=True, index=True)
     planillero_nombre = db.Column(db.String(150), nullable=True)
 
     created_at = db.Column(

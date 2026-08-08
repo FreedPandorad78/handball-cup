@@ -109,6 +109,14 @@ def finalizar(partido_id):
     )
 
 
+@partidos_bp.post("/partidos/<int:partido_id>/reabrir")
+@role_required(ROL_ADMIN)
+def reabrir(partido_id):
+    """Reabre un acta finalizada para corregirla. Solo ADMIN."""
+    data = request.get_json(silent=True) or {}
+    return success(partido_service.reabrir_partido(partido_id, data.get("motivo")))
+
+
 @partidos_bp.get("/partidos/<int:partido_id>/acta")
 @role_required(ROL_ADMIN, ROL_PLANILLERO)
 def acta(partido_id):

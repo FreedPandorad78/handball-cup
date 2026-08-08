@@ -142,6 +142,16 @@ def update_partido(partido_id, data):
     if "equipo_visitante_id" in data:
         get_equipo_or_404(nuevo_visitante)
 
+    # El marcador NO se escribe a mano: se deriva de los eventos registrados.
+    # Permitirlo dejaba el partido con un marcador que no coincidía con su acta
+    # (posiciones leen goles_local; goleadores y detalle leen los eventos).
+    if "goles_local" in data or "goles_visitante" in data:
+        raise ConflictError(
+            "El marcador no se edita directamente: se calcula desde los goles "
+            "registrados en la planilla. Para corregirlo, reabrí el acta "
+            "(POST /partidos/<id>/reabrir) y ajustá los eventos."
+        )
+
     if "estado" in data:
         # Finalizar requiere planillero y árbitros: se hace por /finalizar.
         if data["estado"] == EstadoPartidoEnum.FINALIZADO.value:
@@ -239,6 +249,47 @@ def iniciar_segundo_tiempo(partido_id):
     if partido.inicio_t2:
         raise ConflictError("El segundo tiempo ya fue iniciado.")
     partido.inicio_t2 = _now()
+    db.session.commit()
+    return partido.to_dict()
+
+
+def reabrir_partido(partido_id, motivo):
+    """Devuelve un partido FINALIZADO a EN_CURSO para corregir el acta.
+
+    Solo ADMIN (el guard está en la ruta). Es la vía legítima para arreglar un
+    cierre equivocado: sin esto, un gol mal asignado quedaba en el acta para
+    siempre, porque los eventos solo se editan con el partido EN_CURSO.
+
+    Deja constancia en las observaciones del acta: una corrección de resultado
+    tiene que ser rastreable, no silenciosa.
+    """
+    partido = get_partido_or_404(partido_id)
+
+    if partido.estado != EstadoPartidoEnum.FINALIZADO:
+        raise ConflictError(
+            "Solo se puede reabrir un partido FINALIZADO. "
+            f"Este partido está {partido.estado.value}."
+        )
+    if not motivo or not motivo.strip():
+        raise ValidationError(
+            details={"motivo": "Indicá por qué se reabre el acta (queda registrado)"}
+        )
+
+    partido.estado = EstadoPartidoEnum.EN_CURSO
+    partido.fin_t2 = None
+    # Si se había cerrado el 1er tiempo pero nunca se abrió el 2do, el partido
+    # quedaría en DESCANSO y no dejaría registrar. Se ubica en el 2do tiempo.
+    if partido.fin_t1 and not partido.inicio_t2:
+        partido.inicio_t2 = _now()
+
+    marca = (
+        f"[Acta reabierta el {_now().strftime('%Y-%m-%d %H:%M')} UTC "
+        f"por un administrador. Motivo: {motivo.strip()}]"
+    )
+    partido.observaciones = (
+        f"{partido.observaciones}\n{marca}" if partido.observaciones else marca
+    )
+
     db.session.commit()
     return partido.to_dict()
 

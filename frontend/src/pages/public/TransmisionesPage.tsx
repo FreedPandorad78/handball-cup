@@ -12,9 +12,6 @@ const VIDEOS: { id: string; titulo: string }[] = [
   { id: "RjIOr_wV95I", titulo: "Mejores jugadas" },
 ];
 
-const whatsappHref = CONTACTO.whatsapp
-  ? `https://wa.me/${CONTACTO.whatsapp.replace(/[^0-9]/g, "")}`
-  : "";
 
 export function TransmisionesPage() {
   return (
@@ -74,16 +71,6 @@ export function TransmisionesPage() {
               className="flex items-center gap-2 text-navy hover:text-gold-dark"
             >
               <span aria-hidden="true">✉️</span> {CONTACTO.email}
-            </a>
-          )}
-          {whatsappHref && (
-            <a
-              href={whatsappHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-2 text-navy hover:text-gold-dark"
-            >
-              <span aria-hidden="true">📱</span> {CONTACTO.whatsapp}
             </a>
           )}
         </Card>

@@ -259,6 +259,146 @@ def seed_demo_planteles(minimo=MIN_JUGADORES, maximo=MAX_JUGADORES):
     return creados, completados, ya_ok, avisos
 
 
+# ---------------------------------------------------------------------------
+# Agenda de actividades (no partidos).
+#
+# Estructura tomada del cronograma real de la edición 2023 (viernes a miércoles).
+# Solo se cargan las actividades que NO son partidos: los bloques de "partidos
+# de clasificación" ya salen en la agenda desde el fixture y duplicarlos sería
+# ruido.
+#
+# Cada actividad se ancla a un MOMENTO del torneo, no a un día fijo:
+#   previa     -> víspera del primer partido (congresillo)
+#   apertura   -> día del primer partido (ceremonia y partido inaugural)
+#   recreativo -> jornada intermedia sin partidos
+#   cierre     -> día del ÚLTIMO partido (finales, premiación, despedida)
+# ---------------------------------------------------------------------------
+VIERNES_APERTURA_DEFAULT = "2026-08-07"
+
+ACTIVIDADES_BASE = [
+    ("previa", "19:30", None, "Congresillo Técnico", "REUNION_TECNICA",
+     "Reunión de delegaciones: reglamento, planillas y sorteo de grupos.",
+     "Sede administrativa"),
+    ("apertura", "18:45", "19:25", "Ceremonia de inauguración", "CEREMONIA",
+     "Desfile de delegaciones y acto protocolario de apertura.",
+     "Coliseo principal"),
+    ("apertura", "19:30", None, "Partido inaugural — Cadete Femenino", "OTRO",
+     "Encuentro de apertura del torneo.", "Coliseo principal"),
+    ("recreativo", "08:30", "17:00", "Día Recreativo — Parque COMFAMA Copacabana",
+     "RECREATIVO",
+     "Jornada de integración de las delegaciones. No hay partidos programados.",
+     "Parque COMFAMA, Copacabana"),
+    ("cierre", "11:30", None, "Inicio de la disputa por 3er y 4to puesto", "OTRO",
+     "Partidos por el tercer lugar de las categorías.", "Coliseo principal"),
+    ("cierre", "13:30", None, "Partido de exhibición de entrenadores", "RECREATIVO",
+     "Encuentro amistoso entre los cuerpos técnicos.", "Coliseo principal"),
+    ("cierre", "14:30", None, "Inicio de las finales", "OTRO",
+     "Finales de todas las categorías del torneo.", "Coliseo principal"),
+    ("cierre", "16:30", "17:00", "Premiación", "PREMIACION",
+     "Entrega de medallas, trofeos y reconocimientos individuales.",
+     "Coliseo principal"),
+    ("cierre", "17:00", None, "Despedida final", "CEREMONIA",
+     "Acto de clausura y despedida de las delegaciones.", "Coliseo principal"),
+]
+
+
+def _fechas_del_cronograma(viernes_apertura=None):
+    """Decide en qué día va cada actividad.
+
+    Por defecto se derivan DEL FIXTURE, no de una fecha fija: el cierre
+    (finales, premiación, despedida) cae el día del ÚLTIMO partido y la apertura
+    el día del primero. Así es imposible que la premiación quede antes de que se
+    jueguen partidos, que es lo que pasaba anclando el cronograma a un viernes
+    arbitrario.
+
+    Con `viernes_apertura` se fuerza la estructura clásica viernes→miércoles.
+
+    Devuelve {clave_de_dia: fecha}.
+    """
+    from datetime import datetime, timedelta
+
+    from app.models import Partido
+
+    if viernes_apertura:
+        base = datetime.strptime(viernes_apertura, "%Y-%m-%d").date()
+        if base.weekday() != 4:
+            raise ValueError(
+                f"{viernes_apertura} no es viernes; el cronograma arranca el "
+                "viernes (congresillo técnico)."
+            )
+        return {
+            "previa": base,
+            "apertura": base + timedelta(days=1),
+            "recreativo": base + timedelta(days=3),
+            "cierre": base + timedelta(days=5),
+        }
+
+    fechas = [f for (f,) in db.session.query(Partido.fecha).distinct().all()]
+    if not fechas:
+        # Sin fixture no hay de dónde derivar: se usa la semana por defecto.
+        return _fechas_del_cronograma(VIERNES_APERTURA_DEFAULT)
+
+    primero, ultimo = min(fechas), max(fechas)
+
+    # Día recreativo: una jornada intermedia SIN partidos. Si no existe, se omite.
+    recreativo = None
+    if (ultimo - primero).days >= 3:
+        con_partidos = set(fechas)
+        candidato = primero + timedelta(days=(ultimo - primero).days // 2)
+        for delta in range(0, (ultimo - primero).days):
+            for signo in (1, -1):
+                probar = candidato + timedelta(days=delta * signo)
+                if primero < probar < ultimo and probar not in con_partidos:
+                    recreativo = probar
+                    break
+            if recreativo:
+                break
+
+    return {
+        "previa": primero - timedelta(days=1),  # congresillo, la víspera
+        "apertura": primero,
+        "recreativo": recreativo,
+        "cierre": ultimo,  # finales, premiación y despedida: último día de juego
+    }
+
+
+def seed_actividades(viernes_apertura=None):
+    """Carga la agenda de actividades. Idempotente por (título + fecha)."""
+    from datetime import datetime
+
+    from app.models import ActividadAgenda
+
+    dias = _fechas_del_cronograma(viernes_apertura)
+
+    creadas, existentes = 0, 0
+    detalle = []
+
+    for clave, h_ini, h_fin, titulo, tipo, descripcion, ubicacion in ACTIVIDADES_BASE:
+        fecha = dias.get(clave)
+        if fecha is None:
+            continue  # p. ej. no hay jornada libre para el día recreativo
+        if ActividadAgenda.query.filter_by(titulo=titulo, fecha=fecha).first():
+            existentes += 1
+            continue
+        db.session.add(
+            ActividadAgenda(
+                titulo=titulo,
+                descripcion=descripcion,
+                fecha=fecha,
+                hora_inicio=datetime.strptime(h_ini, "%H:%M").time(),
+                hora_fin=datetime.strptime(h_fin, "%H:%M").time() if h_fin else None,
+                tipo=tipo,
+                ubicacion=ubicacion,
+                visible=True,
+            )
+        )
+        creadas += 1
+        detalle.append(f"{fecha} {h_ini}  {titulo}")
+
+    db.session.commit()
+    return creadas, existentes, detalle
+
+
 def seed_demo():
     """Ejecuta la semilla demo completa."""
     # Primero se consolida el Grupo A: así los equipos que hubieran quedado en
