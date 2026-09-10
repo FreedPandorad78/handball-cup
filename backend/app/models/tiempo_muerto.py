@@ -10,6 +10,8 @@ class TiempoMuerto(db.Model):
     equipo_id = db.Column(db.Integer, db.ForeignKey("equipos.id"), nullable=False)
     numero = db.Column(db.Integer, nullable=False)  # 1..3 por equipo
     minuto = db.Column(db.Integer, nullable=False)
+    # Ver Evento.client_event_id: idempotencia para los reintentos en cancha.
+    client_event_id = db.Column(db.String(64), nullable=True)
     created_at = db.Column(
         db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
     )
@@ -22,6 +24,9 @@ class TiempoMuerto(db.Model):
             "numero >= 1 AND numero <= 3", name="ck_tm_numero_rango"
         ),
         db.CheckConstraint("minuto >= 0", name="ck_tm_minuto_no_negativo"),
+        db.UniqueConstraint(
+            "partido_id", "client_event_id", name="uq_tm_client_event_id"
+        ),
     )
 
     def to_dict(self):
@@ -31,5 +36,6 @@ class TiempoMuerto(db.Model):
             "equipo_id": self.equipo_id,
             "numero": self.numero,
             "minuto": self.minuto,
+            "client_event_id": self.client_event_id,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }

@@ -98,7 +98,14 @@ def _requerir(nombre: str, env: str) -> str:
 
 class Config:
     SQLALCHEMY_TRACK_MODIFICATIONS = False
-    JWT_ACCESS_TOKEN_EXPIRES = 3600  # 1 hora
+
+    # Una hora no alcanza para planillar: 2x30 min + descanso + cierre del acta
+    # se pasa de largo, y al planillero lo expulsaba a mitad de partido perdiendo
+    # lo que tuviera sin enviar. 12 h cubre una jornada completa de torneo.
+    # Se ajusta con JWT_EXPIRES_SECONDS si se quiere una sesión más corta.
+    JWT_ACCESS_TOKEN_EXPIRES = int(
+        os.environ.get("JWT_EXPIRES_SECONDS", 12 * 3600)
+    )
 
     SECRET_KEY = os.environ.get("SECRET_KEY", "dev-secret-key")
     JWT_SECRET_KEY = os.environ.get("JWT_SECRET_KEY", "dev-jwt-secret-key")

@@ -31,12 +31,15 @@ export interface PartidoFiltros {
   grupo?: string;
   estado?: EstadoPartido;
   fecha?: string;
+  /** Solo los partidos donde el planillero autenticado está en la mesa. */
+  mios?: boolean;
 }
 
 export const partidosApi = {
   async list(filtros: PartidoFiltros = {}): Promise<Partido[]> {
+    const { mios, ...resto } = filtros;
     const res = await client.get<{ data: Partido[] }>("/partidos", {
-      params: filtros,
+      params: mios ? { ...resto, mios: 1 } : resto,
     });
     return unwrap(res.data);
   },
@@ -89,9 +92,13 @@ export const partidosApi = {
     return unwrap(res.data);
   },
 
+  /**
+   * Cierra el acta. `planilleroNombre` solo hace falta en partidos sin mesa
+   * asignada: cuando la hay, el backend firma con los dos planilleros.
+   */
   async finalizar(
     id: number,
-    planilleroNombre: string,
+    planilleroNombre?: string,
     observaciones?: string,
   ): Promise<Partido> {
     const res = await client.post<{ data: Partido }>(
@@ -119,6 +126,7 @@ export const tiemposMuertosApi = {
     partido_id: number;
     equipo_id: number;
     minuto: number;
+    client_event_id?: string;
   }): Promise<TiempoMuerto> {
     const res = await client.post<{ data: TiempoMuerto }>(
       "/tiempos-muertos",

@@ -1,10 +1,11 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { partidosApi, type PartidoInput } from "../../api/partidosApi";
 import { equiposApi } from "../../api/equiposApi";
+import { planillerosApi } from "../../api/planillerosApi";
 import { getErrorMessage } from "../../api/client";
-import type { Categoria, Partido } from "../../api/types";
-import { CATEGORIAS, CATEGORIA_LABEL } from "../../api/types";
+import type { Categoria, Partido, RolMesa } from "../../api/types";
+import { CATEGORIAS, CATEGORIA_LABEL, ROL_MESA_LABEL } from "../../api/types";
 import { useAsync } from "../../hooks/useAsync";
 import { formatFecha } from "../../lib/format";
 import { SectionTitle } from "../../components/ui/SectionTitle";
@@ -51,6 +52,7 @@ export function PartidosAdminPage() {
   const [form, setForm] = useState<FormState>(VACIO);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [mesaDe, setMesaDe] = useState<Partido | null>(null);
 
   // El grupo se usa como clave de los equipos elegibles: normalizado siempre.
   const grupoNormalizado = form.grupo.trim().toUpperCase();
@@ -223,10 +225,32 @@ export function PartidosAdminPage() {
                     {p.estado === "FINALIZADO" &&
                       ` · ${p.goles_local}-${p.goles_visitante}`}
                   </p>
+                  <p className="mt-0.5 truncate text-xs text-navy/50">
+                    Mesa:{" "}
+                    {p.planilleros.length === 2 ? (
+                      p.planilleros
+                        .map((m) => `${m.nombre} (${ROL_MESA_LABEL[m.rol]})`)
+                        .join(" · ")
+                    ) : (
+                      <span className="font-semibold text-amber-700">
+                        sin asignar
+                      </span>
+                    )}
+                  </p>
                 </div>
                 <EstadoBadge estado={p.estado} />
               </div>
               <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+                {p.estado !== "FINALIZADO" && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setMesaDe(p)}
+                    title="Asigna el anotador y el cronometrista del partido"
+                  >
+                    Mesa
+                  </Button>
+                )}
                 {p.estado === "PROGRAMADO" && (
                   <Button size="sm" variant="success" onClick={() => iniciar(p)}>
                     Iniciar
@@ -376,6 +400,128 @@ export function PartidosAdminPage() {
           </div>
         </form>
       </Modal>
+
+      <MesaModal
+        partido={mesaDe}
+        onCerrar={() => setMesaDe(null)}
+        onGuardado={(msg) => {
+          setMesaDe(null);
+          setAlert({ tone: "success", message: msg });
+          partidosReq.reload();
+        }}
+      />
     </div>
+  );
+}
+
+/**
+ * Asigna la mesa de control de un partido: un anotador y un cronometrista.
+ *
+ * Son los dos planilleros que trabajan el partido y los que firman el acta al
+ * cerrarla. Además de la firma, la asignación es lo que limita a cada
+ * planillero a los partidos que le tocan: sin mesa, el partido queda abierto a
+ * cualquiera de ellos.
+ */
+function MesaModal({
+  partido,
+  onCerrar,
+  onGuardado,
+}: {
+  partido: Partido | null;
+  onCerrar: () => void;
+  onGuardado: (mensaje: string) => void;
+}) {
+  const planillerosReq = useAsync(() => planillerosApi.list(), []);
+  const [anotador, setAnotador] = useState("");
+  const [cronometrista, setCronometrista] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [guardando, setGuardando] = useState(false);
+
+  // Al abrir el modal se precarga la mesa que ya tenga el partido.
+  useEffect(() => {
+    if (!partido) return;
+    const buscar = (rol: RolMesa) =>
+      partido.planilleros.find((m) => m.rol === rol);
+    setAnotador(String(buscar("ANOTADOR")?.planillero_id ?? ""));
+    setCronometrista(String(buscar("CRONOMETRISTA")?.planillero_id ?? ""));
+    setError(null);
+  }, [partido]);
+
+  if (!partido) return null;
+
+  const activos = (planillerosReq.data ?? []).filter((p) => p.activo);
+  const opciones = (excluir: string) =>
+    activos
+      .filter((p) => String(p.id) !== excluir)
+      .map((p) => ({ value: String(p.id), label: p.nombre }));
+
+  const guardar = async () => {
+    if (!anotador || !cronometrista) {
+      setError("Elegí quién anota y quién cronometra.");
+      return;
+    }
+    setGuardando(true);
+    setError(null);
+    try {
+      await planillerosApi.asignarMesa(partido.id, [
+        { planillero_id: Number(anotador), rol: "ANOTADOR" },
+        { planillero_id: Number(cronometrista), rol: "CRONOMETRISTA" },
+      ]);
+      onGuardado("Mesa asignada.");
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  return (
+    <Modal open title="Mesa del partido" onClose={onCerrar}>
+      <div className="space-y-4">
+        {error && (
+          <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            {error}
+          </div>
+        )}
+
+        {planillerosReq.loading ? (
+          <LoadingState />
+        ) : activos.length < 2 ? (
+          <EmptyState
+            title="Faltan planilleros"
+            message="Necesitás al menos dos planilleros activos. Creálos en Planilleros."
+          />
+        ) : (
+          <>
+            <Select
+              label="Anotador (goles y sanciones)"
+              value={anotador}
+              onChange={(e) => setAnotador(e.target.value)}
+              placeholder="Selecciona…"
+              options={opciones(cronometrista)}
+            />
+            <Select
+              label="Cronometrista (reloj y tiempos muertos)"
+              value={cronometrista}
+              onChange={(e) => setCronometrista(e.target.value)}
+              placeholder="Selecciona…"
+              options={opciones(anotador)}
+            />
+            <p className="text-xs text-navy/60">
+              Solo estos dos podrán planillar el partido, y el acta se firmará
+              con sus nombres.
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" onClick={onCerrar}>
+                Cancelar
+              </Button>
+              <Button onClick={guardar} loading={guardando}>
+                Guardar mesa
+              </Button>
+            </div>
+          </>
+        )}
+      </div>
+    </Modal>
   );
 }

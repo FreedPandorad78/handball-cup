@@ -25,7 +25,6 @@ source venv/bin/activate       # macOS/Linux
 # Instalar dependencias
 pip install -r requirements.txt
 ```
-
 ---
 
 ## Configuración
@@ -49,6 +48,11 @@ cp .env.development.example .env.development   # y completá los valores
 | `ADMIN_USERNAME` | opcional | **sí** |
 | `ADMIN_PASSWORD` | opcional | **sí** |
 | `CORS_ORIGINS` | opcional (`*`) | **sí** (dominio real) |
+| `JWT_EXPIRES_SECONDS` | opcional (12 h) | opcional (12 h) |
+
+`JWT_EXPIRES_SECONDS` define cuánto dura la sesión del staff. El default son
+12 horas, una jornada completa de torneo: con una hora al planillero lo
+expulsaba a mitad de partido, justo cuando no puede ponerse a re-loguearse.
 
 Si falta alguna obligatoria, la app **no arranca** y muestra qué falta y dónde
 definirla. No hay cadena de conexión por defecto: un fallback silencioso es lo
@@ -70,6 +74,10 @@ CREATE DATABASE handball_cup;
 ```bash
 # Con entorno virtual activo
 flask --app run:app run --debug --port 5001
+
+# Equivalente: run.py toma el puerto de la variable PORT (ya viene en
+# .env.development), así no hay que acordarse del --port.
+python run.py
 ```
 
 El servidor inicia en `http://localhost:5001`.
@@ -203,12 +211,14 @@ Códigos de error usados: `400` (payload inválido), `401` (sin token / token in
 | DELETE | `/api/v1/eventos/<id>`        | JWT           |
 | GET    | `/api/v1/estadisticas/goleadores`         | público |
 | GET    | `/api/v1/estadisticas/posiciones`         | público |
+| POST   | `/api/v1/partidos/<id>/planilleros`       | JWT ADMIN |
 
 **Filtros de consulta (query params):**
 
 - `GET /equipos?categoria=CADETE_MASCULINO`
 - `GET /jugadores?equipo_id=1&categoria=CADETE_MASCULINO`
 - `GET /partidos?categoria=CADETE_MASCULINO&estado=EN_CURSO&fecha=2026-08-10`
+- `GET /partidos?mios=1` — solo los partidos de la mesa del planillero autenticado
 - `GET /eventos?partido_id=1`
 - `GET /estadisticas/goleadores?categoria=CADETE_MASCULINO&limit=10`
 - `GET /estadisticas/posiciones?categoria=CADETE_MASCULINO`
@@ -216,6 +226,44 @@ Códigos de error usados: `400` (payload inválido), `401` (sin token / token in
 Categorías válidas: `CADETE_MASCULINO`, `CADETE_FEMENINO`, `INFANTIL_MASCULINO`.
 Estados válidos: `PROGRAMADO`, `EN_CURSO`, `FINALIZADO`.
 Tipos de evento: `GOL`, `TARJETA_AMARILLA`, `TARJETA_ROJA`.
+
+---
+
+## Mesa de control: los 2 planilleros de un partido
+
+Un partido de balonmano se lleva entre dos personas en la mesa, con tareas
+distintas: el **anotador** (goles y sanciones) y el **cronometrista** (reloj,
+tiempos muertos y exclusiones). El ADMIN los asigna con:
+
+```bash
+curl -X POST http://localhost:5001/api/v1/partidos/1/planilleros \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"planilleros": [
+        {"planillero_id": 3, "rol": "ANOTADOR"},
+        {"planillero_id": 5, "rol": "CRONOMETRISTA"}]}'
+```
+
+Consecuencias de tener mesa asignada:
+
+- **Acceso restringido.** Solo esos dos planilleros (y cualquier ADMIN) pueden
+  tocar el acta: registrar eventos, pedir tiempos muertos, manejar el reloj,
+  asignar árbitros y finalizar. El resto recibe `403`.
+- **Firma automática.** `POST /partidos/<id>/finalizar` ya no necesita
+  `planillero_nombre`: el acta se firma con los dos nombres de la mesa.
+- **Un partido sin mesa queda abierto** a cualquier planillero y sigue pidiendo
+  `planillero_nombre` al cerrar. Es deliberado, para no dejar sin planillar los
+  partidos creados antes de esta función.
+
+## Idempotencia: registrar desde la cancha sin perder eventos
+
+`POST /eventos` y `POST /tiempos-muertos` aceptan un `client_event_id` opcional
+(texto de hasta 64 caracteres, único por partido). Si llega dos veces la misma
+clave —el celular reintentó porque se cayó la señal, o el planillero tocó dos
+veces— el backend devuelve el registro que ya había guardado en vez de duplicar
+el gol. La respuesta de `/eventos` trae `duplicado: true` en ese caso.
+
+La planilla web usa esto para su cola de envíos: lo que no se puede enviar
+queda en `localStorage` y se reintenta solo hasta confirmarse.
 
 ---
 

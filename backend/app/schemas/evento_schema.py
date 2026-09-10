@@ -15,6 +15,15 @@ def _validate_id(value, field, errors, requerido=True):
     return value
 
 
+def _validate_client_event_id(value, errors):
+    if value is None or value == "":
+        return None
+    if not isinstance(value, str) or len(value) > 64:
+        errors["client_event_id"] = "Debe ser un texto de hasta 64 caracteres"
+        return None
+    return value
+
+
 def validate_create(data):
     data = require_json(data)
     errors = {}
@@ -39,6 +48,12 @@ def validate_create(data):
     jugador_requerido = tipo == TipoEventoEnum.GOL.value
     cleaned["jugador_id"] = _validate_id(
         data.get("jugador_id"), "jugador_id", errors, requerido=jugador_requerido
+    )
+
+    # Clave de idempotencia opcional: la genera el celular del planillero para
+    # que un reintento tras un corte de red no duplique el evento.
+    cleaned["client_event_id"] = _validate_client_event_id(
+        data.get("client_event_id"), errors
     )
 
     if errors:

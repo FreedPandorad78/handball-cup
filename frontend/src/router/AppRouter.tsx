@@ -67,6 +67,8 @@ export function AppRouter() {
             <Route path="galeria" element={<GaleriaAdminPage />} />
             <Route path="agenda" element={<ActividadesAdminPage />} />
             <Route path="planilleros" element={<PlanillerosAdminPage />} />
+            {/* La guía también vive acá para que el admin no salga de su panel. */}
+            <Route path="guia-planillero" element={<GuiaPlanilleroPage />} />
           </Route>
         </Route>
 

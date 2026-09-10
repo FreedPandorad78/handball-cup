@@ -2,9 +2,10 @@ import os
 from datetime import datetime, timezone
 
 from app.extensions import db
-from app.models import Evento, Partido, TiempoMuerto
+from app.models import Evento, Partido, PartidoPlanillero, TiempoMuerto
 from app.models.partido import EstadoPartidoEnum
 from app.services.equipo_service import get_equipo_or_404
+from app.utils.auth import exigir_acceso_al_partido
 from app.utils.constants import TRANSICIONES_ESTADO
 from app.utils.errors import ConflictError, NotFoundError, ValidationError
 
@@ -13,8 +14,26 @@ def _now():
     return datetime.now(timezone.utc)
 
 
-def list_partidos(categoria=None, estado=None, fecha=None, grupo=None, public=False):
+def list_partidos(
+    categoria=None,
+    estado=None,
+    fecha=None,
+    grupo=None,
+    public=False,
+    planillero_id=None,
+):
     query = Partido.query
+    if planillero_id is not None:
+        # Los partidos de la mesa de este planillero. Incluye los que todavía no
+        # tienen mesa asignada, por el mismo motivo que exigir_acceso_al_partido
+        # los deja pasar: si no, el planillero abre la app y no ve nada.
+        asignados = db.session.query(PartidoPlanillero.partido_id).filter_by(
+            planillero_id=planillero_id
+        )
+        con_mesa = db.session.query(PartidoPlanillero.partido_id).distinct()
+        query = query.filter(
+            db.or_(Partido.id.in_(asignados), ~Partido.id.in_(con_mesa))
+        )
     if categoria:
         query = query.filter(Partido.categoria == categoria)
     if grupo:
@@ -31,6 +50,13 @@ def get_partido_or_404(partido_id):
     partido = db.session.get(Partido, partido_id)
     if partido is None:
         raise NotFoundError(f"Partido {partido_id} no encontrado")
+    return partido
+
+
+def get_partido_autorizado(partido_id):
+    """Partido cuya acta puede tocar quien hace la petición (404 o 403 si no)."""
+    partido = get_partido_or_404(partido_id)
+    exigir_acceso_al_partido(partido)
     return partido
 
 
@@ -300,10 +326,21 @@ def finalizar_partido(partido_id, planillero_nombre, observaciones=None):
         raise ConflictError(
             "No se puede finalizar: el partido no está en curso."
         )
-    if not planillero_nombre or not planillero_nombre.strip():
-        raise ValidationError(
-            details={"planillero_nombre": "El nombre del planillero es obligatorio"}
-        )
+    # La firma sale de la mesa asignada; el texto libre queda solo para las
+    # actas sin mesa (partidos anteriores a la asignación de planilleros).
+    firma = partido.firma_mesa()
+    if not firma:
+        if not planillero_nombre or not planillero_nombre.strip():
+            raise ValidationError(
+                details={
+                    "planillero_nombre": (
+                        "Este partido no tiene mesa asignada: escribí quién "
+                        "diligenció el acta, o pedile al organizador que asigne "
+                        "los 2 planilleros."
+                    )
+                }
+            )
+        firma = planillero_nombre.strip()
     if len(partido.arbitros) != 2:
         raise ConflictError(
             "Debes asignar los 2 árbitros del partido antes de finalizar."
@@ -314,7 +351,7 @@ def finalizar_partido(partido_id, planillero_nombre, observaciones=None):
     if not partido.fin_t2:
         partido.fin_t2 = ahora
     partido.estado = EstadoPartidoEnum.FINALIZADO
-    partido.planillero_nombre = planillero_nombre.strip()
+    partido.planillero_nombre = firma
     if observaciones is not None:
         partido.observaciones = observaciones
     db.session.commit()

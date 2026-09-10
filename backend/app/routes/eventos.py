@@ -37,12 +37,15 @@ def listar_eventos():
 @role_required(ROL_ADMIN, ROL_PLANILLERO)
 def crear_evento():
     data = evento_schema.validate_create(request.get_json(silent=True))
+    partido_service.get_partido_autorizado(data["partido_id"])
     return success(evento_service.create_evento(data), status_code=201)
 
 
 @eventos_bp.delete("/eventos/<int:evento_id>")
 @role_required(ROL_ADMIN, ROL_PLANILLERO)
 def eliminar_evento(evento_id):
+    evento = evento_service.get_evento_or_404(evento_id)
+    partido_service.get_partido_autorizado(evento.partido_id)
     return success(evento_service.delete_evento(evento_id))
 
 
@@ -53,4 +56,5 @@ def deshacer_evento():
     partido_id = data.get("partido_id")
     if not isinstance(partido_id, int):
         raise ValidationError(details={"partido_id": "partido_id es obligatorio"})
+    partido_service.get_partido_autorizado(partido_id)
     return success(evento_service.deshacer_ultimo_evento(partido_id))

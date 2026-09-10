@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Card } from "../../components/ui/Card";
+import { usePanelRutas } from "../../hooks/usePanelRutas";
+import { useAuth } from "../../hooks/useAuth";
 import { CONTACTO, DESARROLLADOR, mailtoSoporte } from "../../lib/social";
 
 function Paso({
@@ -77,6 +79,9 @@ const Tecla = ({ children }: { children: ReactNode }) => (
 );
 
 export function GuiaPlanilleroPage() {
+  const rutas = usePanelRutas();
+  const { isAdmin: esAdmin } = useAuth();
+
   return (
     <div className="space-y-8 pb-4">
       <header>
@@ -87,7 +92,7 @@ export function GuiaPlanilleroPage() {
           Todo lo que necesitás para llevar el acta en cancha, en orden.
         </p>
         <Link
-          to="/staff/planilla"
+          to={rutas.planilla}
           className="mt-3 inline-flex min-h-[44px] items-center justify-center rounded-xl bg-gold px-5 text-sm font-semibold text-navy transition-colors hover:bg-gold-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-navy"
         >
           Ir a la planilla
@@ -96,14 +101,40 @@ export function GuiaPlanilleroPage() {
 
       <Seccion eyebrow="Paso 1" titulo="Antes del partido">
         <ol className="space-y-4">
-          <Paso numero={1} titulo="Verificá que es el partido correcto">
+          <Paso numero={1} titulo="La mesa son dos: anotador y cronometrista">
+            <p>
+              El organizador asigna a los <strong>dos planilleros</strong> de cada
+              partido: uno como <strong>anotador</strong> (goles y sanciones) y
+              otro como <strong>cronometrista</strong> (reloj, tiempos muertos y
+              exclusiones). El acta se firma con los dos nombres, así que no hace
+              falta escribir ninguno al cerrarla.
+            </p>
+            {esAdmin ? (
+              <p>
+                Como organizador asignás la mesa desde{" "}
+                <Link to="/admin/partidos" className="font-semibold text-gold-dark hover:underline">
+                  Partidos
+                </Link>{" "}
+                → botón <Tecla>Mesa</Tecla>, y en la planilla ves todos los
+                partidos, no solo los tuyos.
+              </p>
+            ) : (
+              <p>
+                En la planilla{" "}
+                <strong>solo vas a ver los partidos de tu mesa</strong>. Si el
+                partido que te toca no aparece, pedile al organizador que te
+                asigne.
+              </p>
+            )}
+          </Paso>
+          <Paso numero={2} titulo="Verificá que es el partido correcto">
             <p>
               En la lista elegí el partido por <strong>categoría, hora y cancha</strong>.
               Hay equipos con el mismo nombre en distintas categorías, así que no
               te guíes solo por el nombre.
             </p>
           </Paso>
-          <Paso numero={2} titulo="Revisá los planteles y dorsales">
+          <Paso numero={3} titulo="Revisá los planteles y dorsales">
             <p>
               Confirmá que los jugadores en pantalla coinciden con los que están
               en cancha. Si falta alguien o un dorsal no cuadra,{" "}
@@ -111,7 +142,7 @@ export function GuiaPlanilleroPage() {
               crear o corregir un admin.
             </p>
           </Paso>
-          <Paso numero={3} titulo="Iniciá el partido">
+          <Paso numero={4} titulo="Iniciá el partido">
             <p>
               El botón <Tecla>Iniciar</Tecla> pasa el partido de{" "}
               <Tecla>PROGRAMADO</Tecla> a <Tecla>EN CURSO</Tecla>. Hasta que no lo
@@ -157,6 +188,18 @@ export function GuiaPlanilleroPage() {
               deshacerlas también para llegar al error.
             </p>
           </Paso>
+          <Paso numero={6} titulo="Si se cae la señal, seguí registrando">
+            <p>
+              Lo que no se pueda enviar queda <strong>guardado en el celular</strong>{" "}
+              y se reintenta solo cuando vuelve la conexión. Vas a ver una franja
+              amarilla con cuántos registros faltan y los eventos pendientes
+              marcados como <strong>«sin enviar»</strong> en la línea de tiempo.
+            </p>
+            <p>
+              No cierres la app ni cambies de partido con registros pendientes, y{" "}
+              <strong>no vuelvas a anotar el mismo gol</strong>: ya está guardado.
+            </p>
+          </Paso>
         </ol>
       </Seccion>
 
@@ -189,17 +232,27 @@ export function GuiaPlanilleroPage() {
         <ol className="space-y-4">
           <Paso numero={1} titulo="Revisá la línea de tiempo">
             <p>
-              Antes de cerrar, repasá los eventos registrados. Una vez finalizado,
-              el partido <strong>no se puede reabrir</strong>.
+              Antes de cerrar, repasá los eventos registrados. Una vez
+              finalizado, <strong>vos ya no podés corregirlo</strong>: el acta
+              cerrada solo la reabre un organizador, y queda constancia del
+              motivo en las observaciones.
             </p>
           </Paso>
           <Paso numero={2} titulo="Completá los datos obligatorios">
             <p>
-              El sistema exige <strong>exactamente 2 árbitros</strong> y tu{" "}
-              <strong>nombre como planillero</strong>. Sin eso no deja finalizar.
+              El sistema exige <strong>exactamente 2 árbitros</strong>. La firma
+              del acta sale sola de la mesa asignada; solo se pide escribir un
+              nombre si el partido no tiene mesa.
             </p>
           </Paso>
-          <Paso numero={3} titulo="Finalizá el partido">
+          <Paso numero={3} titulo="No queden registros sin enviar">
+            <p>
+              Si la franja amarilla muestra pendientes, el cierre se bloquea:
+              publicar el acta con goles sin enviar daría un marcador
+              equivocado. Tocá <Tecla>Reintentar</Tecla> hasta que quede en cero.
+            </p>
+          </Paso>
+          <Paso numero={4} titulo="Finalizá el partido">
             <p>
               Al finalizar, el marcador y las estadísticas se publican al público.
               Antes de eso nadie ve el resultado.
@@ -296,13 +349,19 @@ export function GuiaPlanilleroPage() {
             Si algo está mal, avisá antes de iniciar.
           </Faq>
           <Faq pregunta="Cerré el partido por error, ¿se puede reabrir?">
-            No desde la planilla: las transiciones van en un solo sentido
-            (PROGRAMADO → EN CURSO → FINALIZADO). Contactá al organizador.
+            Desde la planilla no: las transiciones van en un solo sentido
+            (PROGRAMADO → EN CURSO → FINALIZADO). Contactá al organizador, que
+            sí puede reabrir el acta indicando el motivo; el partido vuelve a EN
+            CURSO, deja de verse al público y podés corregir los eventos. Después
+            hay que finalizarlo de nuevo.
           </Faq>
           <Faq pregunta="¿Se pierde lo registrado si se me va el internet?">
-            Cada evento se guarda en el servidor en el momento de registrarlo. Si
-            perdés conexión, lo que ya viste confirmado está guardado; lo que
-            intentes registrar sin señal fallará y tendrás que repetirlo.
+            No. Lo que no se pueda enviar queda guardado en el celular y se
+            reintenta solo cuando vuelve la señal. Vas a ver una franja amarilla
+            con cuántos registros faltan, y los eventos pendientes marcados como
+            «sin enviar» en la línea de tiempo. No vuelvas a anotar lo mismo: ya
+            está guardado. Y no cierres el acta hasta que la franja quede en cero
+            (el sistema tampoco te va a dejar).
           </Faq>
         </div>
       </Seccion>
@@ -385,7 +444,7 @@ export function GuiaPlanilleroPage() {
 
       <div className="pt-2 text-center">
         <Link
-          to="/staff/planilla"
+          to={rutas.planilla}
           className="inline-flex min-h-[48px] items-center justify-center rounded-xl bg-navy px-6 text-sm font-semibold text-cream transition-colors hover:bg-navy/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
         >
           Ir a la planilla

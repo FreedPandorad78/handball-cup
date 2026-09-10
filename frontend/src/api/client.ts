@@ -7,6 +7,10 @@ export const TOKEN_KEY = "mhc_token";
 export const client = axios.create({
   baseURL,
   headers: { "Content-Type": "application/json" },
+  // Sin timeout, una petición hecha con la señal cayéndose queda colgada para
+  // siempre y deja la planilla bloqueada esperándola. Con esto falla rápido y
+  // el registro pasa a la cola de reintentos.
+  timeout: 15000,
 });
 
 // Adjunta el JWT a cada request si existe.

@@ -37,9 +37,15 @@ export function EventTimeline({
   return (
     <ul className="space-y-2">
       {ordenados.map((ev) => (
+        // id negativo = registrado en la planilla pero todavía no confirmado
+        // por el servidor (quedó en la cola de envíos por falta de señal).
         <li
           key={ev.id}
-          className="flex items-center gap-3 rounded-lg border border-navy/5 bg-white px-3 py-2"
+          className={`flex items-center gap-3 rounded-lg border px-3 py-2 ${
+            ev.id < 0
+              ? "border-dashed border-amber-400 bg-amber-50"
+              : "border-navy/5 bg-white"
+          }`}
         >
           <span className="flex h-8 w-10 shrink-0 items-center justify-center rounded-md bg-navy font-display text-sm text-cream">
             {ev.minuto}'
@@ -54,6 +60,11 @@ export function EventTimeline({
             <p className="truncate text-xs text-navy/60">
               {nombreEquipo(ev.equipo_id)}
               {ev.jugador_id ? ` · ${TIPO_EVENTO_LABEL[ev.tipo]}` : ""}
+              {ev.id < 0 && (
+                <span className="font-semibold text-amber-700">
+                  {" · sin enviar"}
+                </span>
+              )}
             </p>
           </div>
           {onDelete && (

@@ -25,6 +25,10 @@ class Evento(db.Model):
     tiempo = db.Column(db.String(20), nullable=True)
     # Orden consecutivo del gol dentro del equipo en el partido (solo goles).
     orden_en_equipo = db.Column(db.Integer, nullable=True)
+    # Clave de idempotencia generada en el celular del planillero. Un reintento
+    # (mala señal en cancha, doble toque) reenvía la misma clave y el backend
+    # devuelve el evento ya guardado en vez de duplicar el gol.
+    client_event_id = db.Column(db.String(64), nullable=True)
     created_at = db.Column(
         db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
     )
@@ -35,6 +39,9 @@ class Evento(db.Model):
 
     __table_args__ = (
         db.CheckConstraint("minuto >= 0", name="ck_evento_minuto_no_negativo"),
+        db.UniqueConstraint(
+            "partido_id", "client_event_id", name="uq_evento_client_event_id"
+        ),
     )
 
     def to_dict(self):
@@ -47,5 +54,6 @@ class Evento(db.Model):
             "minuto": self.minuto,
             "tiempo": self.tiempo,
             "orden_en_equipo": self.orden_en_equipo,
+            "client_event_id": self.client_event_id,
             "created_at": self.created_at.isoformat() if self.created_at else None,
         }

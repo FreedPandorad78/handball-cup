@@ -9,6 +9,15 @@ from app.utils.errors import ConflictError, ValidationError
 def create_tiempo_muerto(data):
     partido = get_partido_or_404(data["partido_id"])
 
+    # Ver evento_service.create_evento: un reintento devuelve lo ya guardado.
+    client_event_id = data.get("client_event_id")
+    if client_event_id:
+        repetido = TiempoMuerto.query.filter_by(
+            partido_id=partido.id, client_event_id=client_event_id
+        ).first()
+        if repetido is not None:
+            return repetido.to_dict()
+
     if partido.estado != EstadoPartidoEnum.EN_CURSO:
         raise ConflictError(
             "Solo se pueden pedir tiempos muertos en partidos EN_CURSO"
@@ -40,6 +49,7 @@ def create_tiempo_muerto(data):
         equipo_id=equipo_id,
         numero=usados + 1,
         minuto=minuto,
+        client_event_id=client_event_id,
     )
     db.session.add(tm)
     db.session.commit()

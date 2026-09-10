@@ -29,6 +29,45 @@ def role_required(*roles):
     return decorator
 
 
+def planillero_actual_id():
+    """ID del planillero autenticado (None si el token es de ADMIN o no hay)."""
+    try:
+        claims = get_jwt()
+    except Exception:
+        return None
+    if claims.get("role") != ROL_PLANILLERO:
+        return None
+    return claims.get("planillero_id")
+
+
+def exigir_acceso_al_partido(partido):
+    """Un planillero solo puede tocar el acta de los partidos que tiene asignados.
+
+    Hasta ahora bastaba con tener el rol PLANILLERO para editar CUALQUIER acta
+    en curso: el de la cancha 2 podía registrar goles en el partido de la
+    cancha 1 sin darse cuenta.
+
+    Un partido SIN mesa asignada queda abierto a cualquier planillero. Es
+    deliberado: al activar esta regla ningún partido tiene asignación todavía,
+    y bloquearlos a todos dejaría el torneo sin poder planillar.
+    """
+    claims = get_jwt()
+    if claims.get("role") == ROL_ADMIN:
+        return
+
+    asignados = {a.planillero_id for a in partido.planilleros_asignados}
+    if not asignados:
+        return
+
+    if claims.get("planillero_id") not in asignados:
+        raise APIError(
+            "No estás asignado a la mesa de este partido. "
+            "Pedile al organizador que te asigne para poder planillarlo.",
+            status_code=403,
+            code="FORBIDDEN",
+        )
+
+
 def current_role():
     """Rol del token actual (o None si no hay/es inválido)."""
     try:

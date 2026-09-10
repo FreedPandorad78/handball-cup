@@ -2,11 +2,16 @@ import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { Button } from "../components/ui/Button";
 
+const ROL_LABEL: Record<string, string> = {
+  ADMIN: "Organizador",
+  PLANILLERO: "Planillero",
+};
+
 const LOGO = "https://plotcom.com/mhc2023/appmhc/logoTrans.png";
 
 /** Layout mínimo para el planillero: solo su panel de planilla. */
 export function StaffLayout() {
-  const { username, logout } = useAuth();
+  const { username, role, logout } = useAuth();
   const navigate = useNavigate();
 
   const handleLogout = () => {
@@ -23,8 +28,11 @@ export function StaffLayout() {
             <span className="heading text-lg leading-none">Planilla</span>
           </div>
           <div className="flex items-center gap-2 sm:gap-3">
+            {/* El rol se lee de la sesión: un organizador que llegue acá por un
+                enlace directo no debe verse etiquetado como planillero. */}
             <span className="hidden text-xs text-cream/70 sm:inline">
-              {username} · Planillero
+              {username}
+              {role ? ` · ${ROL_LABEL[role] ?? role}` : ""}
             </span>
             <NavLink
               to="/staff/guia-planillero"

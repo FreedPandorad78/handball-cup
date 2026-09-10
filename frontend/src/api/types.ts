@@ -67,6 +67,21 @@ export interface Arbitro {
   nombre: string;
 }
 
+/** Los dos puestos de la mesa de control de un partido. */
+export type RolMesa = "ANOTADOR" | "CRONOMETRISTA";
+
+export const ROL_MESA_LABEL: Record<RolMesa, string> = {
+  ANOTADOR: "Anotador",
+  CRONOMETRISTA: "Cronometrista",
+};
+
+export interface PlanilleroAsignado {
+  planillero_id: number;
+  nombre: string | null;
+  username: string | null;
+  rol: RolMesa;
+}
+
 export interface Partido {
   id: number;
   equipo_local_id: number;
@@ -88,6 +103,8 @@ export interface Partido {
   tiempo_actual: Tiempo | null;
   etapa: "PRIMER_TIEMPO" | "DESCANSO" | "SEGUNDO_TIEMPO" | "FINALIZADO";
   planillero_nombre: string | null;
+  /** Mesa asignada al partido (vacía en los partidos anteriores a la mesa). */
+  planilleros: PlanilleroAsignado[];
   observaciones: string | null;
   arbitros: Arbitro[];
   created_at: string | null;
@@ -183,6 +200,8 @@ export interface Evento {
   minuto: number;
   tiempo: Tiempo | null;
   orden_en_equipo: number | null;
+  /** Clave de idempotencia con la que lo envió la planilla (si la hubo). */
+  client_event_id?: string | null;
   created_at: string | null;
 }
 
@@ -192,6 +211,7 @@ export interface TiempoMuerto {
   equipo_id: number;
   numero: number;
   minuto: number;
+  client_event_id?: string | null;
   created_at: string | null;
 }
 

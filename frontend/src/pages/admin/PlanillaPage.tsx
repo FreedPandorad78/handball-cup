@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { partidosApi, tiemposMuertosApi } from "../../api/partidosApi";
 import { jugadoresApi } from "../../api/jugadoresApi";
-import { eventosApi } from "../../api/eventosApi";
+import { eventosApi, type EventoInput } from "../../api/eventosApi";
 import { arbitrosApi } from "../../api/arbitrosApi";
 import { getErrorMessage } from "../../api/client";
 import type {
@@ -12,7 +12,20 @@ import type {
   TiempoMuerto,
   TipoEvento,
 } from "../../api/types";
+import { ROL_MESA_LABEL } from "../../api/types";
 import { useAsync } from "../../hooks/useAsync";
+import { useConexion } from "../../hooks/useConexion";
+import { usePanelRutas } from "../../hooks/usePanelRutas";
+import { useWakeLock } from "../../hooks/useWakeLock";
+import {
+  encolar,
+  esFalloTemporal,
+  leerCola,
+  nuevoId,
+  procesarCola,
+  quitarDeCola,
+  type Envio,
+} from "../../lib/colaEnvios";
 import { SectionTitle } from "../../components/ui/SectionTitle";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
@@ -47,8 +60,11 @@ interface EstadoJugador {
 /* ============ Selección de partido ============ */
 
 export function PlanillaPage() {
+  // `mios` deja solo los partidos donde este planillero está en la mesa (para
+  // ADMIN no filtra nada). Antes se listaban TODOS los partidos en curso y el
+  // planillero de una cancha podía abrir el acta de otra sin notarlo.
   const { data, loading, error, reload } = useAsync(
-    () => partidosApi.list({ estado: "EN_CURSO" }),
+    () => partidosApi.list({ estado: "EN_CURSO", mios: true }),
     [],
   );
   const [seleccionado, setSeleccionado] = useState<Partido | null>(null);
@@ -75,7 +91,7 @@ export function PlanillaPage() {
       {!data || data.length === 0 ? (
         <EmptyState
           title="No hay partidos en curso"
-          message="Cuando un partido esté EN_CURSO aparecerá aquí para planillar."
+          message="Acá aparecen los partidos EN_CURSO de tu mesa. Si estás esperando uno, pedile al organizador que te asigne."
         />
       ) : (
         <div className="space-y-2">
@@ -142,17 +158,74 @@ function PlanillaActiva({
   const [busy, setBusy] = useState(false);
   const [sancionPara, setSancionPara] = useState<Jugador | null>(null);
   const [cierreAbierto, setCierreAbierto] = useState(false);
+  const [pendientes, setPendientes] = useState<Envio[]>(() => leerCola(partidoId));
+  const [reintentando, setReintentando] = useState(false);
+
+  const rutas = usePanelRutas();
+  const enLinea = useConexion();
+  // Planillar con la pantalla apagándose sola es imposible.
+  useWakeLock(true);
+
+  // Ids provisionales (negativos) para los eventos que todavía no confirmó el
+  // servidor: se muestran igual en la planilla y se reemplazan al confirmarse.
+  const idProvisional = useRef(-1);
 
   useEffect(() => {
     if (inicial.data) {
       const pt = inicial.data.acta.partido;
       setPartido(pt);
-      setEventos(inicial.data.acta.eventos);
+      // Lo que quedó en la cola vuelve a la lista como pendiente: si el celular
+      // se recargó (o se quedó sin batería) con goles sin enviar, el planillero
+      // tiene que verlos, no descubrir el hueco al cerrar el acta.
+      setEventos([
+        ...inicial.data.acta.eventos,
+        ...pendientesComoEventos(leerCola(pt.id), idProvisional),
+      ]);
       setTiemposMuertos(inicial.data.acta.tiempos_muertos);
       if (pt.arbitros[0]) setArbitro1(String(pt.arbitros[0].id));
       if (pt.arbitros[1]) setArbitro2(String(pt.arbitros[1].id));
     }
   }, [inicial.data]);
+
+  // Se espera a que el acta esté cargada: si la cola se vaciara antes, el
+  // efecto de arriba pisaría con la respuesta del servidor (pedida ANTES del
+  // envío) los eventos recién confirmados, y quedarían invisibles.
+  const actaLista = Boolean(inicial.data);
+
+  // Reintento de lo que quedó pendiente: al entrar, cuando vuelve la señal y
+  // cada 15 s. El servidor deduplica por client_event_id, así que insistir no
+  // puede duplicar un gol.
+  useEffect(() => {
+    if (!actaLista) return;
+    let vivo = true;
+
+    const vaciar = async () => {
+      if (!vivo) return;
+      if (leerCola(partidoId).every((e) => e.rechazado)) return;
+      const restantes = await procesarCola(partidoId, (r) => {
+        if (!vivo || !r.ok) return;
+        if (r.evento) {
+          setEventos((prev) => confirmarEvento(prev, r.envio.id, r.evento!));
+        }
+        if (r.tiempoMuerto) {
+          setTiemposMuertos((prev) => [
+            ...prev.filter((t) => t.client_event_id !== r.envio.id),
+            r.tiempoMuerto!,
+          ]);
+        }
+      });
+      if (vivo) setPendientes(restantes);
+    };
+
+    vaciar();
+    const timer = window.setInterval(vaciar, 15000);
+    window.addEventListener("online", vaciar);
+    return () => {
+      vivo = false;
+      window.clearInterval(timer);
+      window.removeEventListener("online", vaciar);
+    };
+  }, [partidoId, actaLista]);
 
   // Estado disciplinario por jugador (derivado de los eventos).
   const estadoPorJugador = useMemo(() => {
@@ -188,6 +261,22 @@ function PlanillaActiva({
 
   const maxMinuto = partido.duracion_tiempo * 2;
 
+  // Mesa asignada al partido (anotador + cronometrista). Cuando existe, el
+  // backend firma el acta con esos dos nombres y no hay que escribir ninguno.
+  const hayMesa = partido.planilleros.length > 0;
+
+  // El marcador se cuenta desde los eventos, igual que lo hace el backend
+  // (_recalcular_marcador). Así los goles que todavía están en la cola también
+  // suman en pantalla, en vez de mostrar un marcador atrasado hasta que haya red.
+  const marcador = {
+    local: eventos.filter(
+      (e) => e.tipo === "GOL" && e.equipo_id === partido.equipo_local_id,
+    ).length,
+    visitante: eventos.filter(
+      (e) => e.tipo === "GOL" && e.equipo_id === partido.equipo_visitante_id,
+    ).length,
+  };
+
   const minutoValido = () => {
     const n = Number(minuto);
     if (minuto === "" || !Number.isInteger(n) || n < 0) {
@@ -205,27 +294,77 @@ function PlanillaActiva({
     const n = minutoValido();
     if (n === null) return;
     if (busy) return;
+
+    const clave = nuevoId();
+    const payload = {
+      partido_id: partido.id,
+      equipo_id: jugador.equipo_id,
+      tipo,
+      minuto: n,
+      jugador_id: jugador.id,
+      client_event_id: clave,
+    };
+
+    // El evento se pinta de una, antes de saber si el servidor lo recibió: en
+    // cancha no se puede esperar a la red para seguir planillando. Si el envío
+    // falla queda marcado como pendiente, nunca se pierde.
+    const provisional: Evento = {
+      id: idProvisional.current--,
+      partido_id: partido.id,
+      jugador_id: jugador.id,
+      equipo_id: jugador.equipo_id,
+      tipo,
+      minuto: n,
+      tiempo: partido.tiempo_actual,
+      orden_en_equipo: null,
+      client_event_id: clave,
+      created_at: null,
+    };
+    setEventos((prev) => [...prev, provisional]);
     setBusy(true);
+
     try {
-      const res = await eventosApi.create({
-        partido_id: partido.id,
-        equipo_id: jugador.equipo_id,
-        tipo,
-        minuto: n,
-        jugador_id: jugador.id,
-      });
+      const res = await eventosApi.create(payload);
       setPartido(res.partido);
-      setEventos((prev) => [...prev, res.evento]);
+      setEventos((prev) => confirmarEvento(prev, clave, res.evento));
+      if (res.descalificado) {
+        // El backend agregó además la roja automática: la traemos para que la
+        // planilla bloquee al jugador sin esperar a una recarga.
+        recargarEventos();
+      }
       const extra = res.descalificado ? " · Descalificado (3ª excl.)" : "";
       flash(
         "ok",
         `${etiqueta(tipo)} · #${jugador.numero_camiseta} · min ${n}${extra}`,
       );
     } catch (err) {
-      flash("err", getErrorMessage(err));
+      if (esFalloTemporal(err)) {
+        setPendientes(encolar(partido.id, { id: clave, tipo: "EVENTO", payload }));
+        flash("ok", `${etiqueta(tipo)} · #${jugador.numero_camiseta} · sin señal, queda pendiente`);
+      } else {
+        // Lo rechazó una regla del acta (jugador descalificado, límite, etc.):
+        // reintentarlo daría lo mismo, así que se deshace el pintado.
+        setEventos((prev) => prev.filter((e) => e.client_event_id !== clave));
+        flash("err", getErrorMessage(err));
+      }
     } finally {
       setBusy(false);
       setSancionPara(null);
+    }
+  };
+
+  /** Vuelve a leer los eventos del acta desde el servidor. */
+  const recargarEventos = async () => {
+    try {
+      const acta = await partidosApi.acta(partido.id);
+      // Se conservan los pendientes locales: el servidor todavía no los tiene.
+      setEventos((prev) => [
+        ...acta.eventos,
+        ...prev.filter((e) => e.id < 0),
+      ]);
+      setPartido(acta.partido);
+    } catch {
+      /* sin señal: la planilla sigue con lo que tiene */
     }
   };
 
@@ -285,23 +424,59 @@ function PlanillaActiva({
   const pedirTiempoMuerto = async (equipoId: number) => {
     const n = minutoValido();
     if (n === null || busy) return;
+
+    const clave = nuevoId();
+    const payload = {
+      partido_id: partido.id,
+      equipo_id: equipoId,
+      minuto: n,
+      client_event_id: clave,
+    };
     setBusy(true);
     try {
-      const tm = await tiemposMuertosApi.create({
-        partido_id: partido.id,
-        equipo_id: equipoId,
-        minuto: n,
-      });
+      const tm = await tiemposMuertosApi.create(payload);
       setTiemposMuertos((prev) => [...prev, tm]);
       flash("ok", `Tiempo muerto #${tm.numero}`);
     } catch (err) {
-      flash("err", getErrorMessage(err));
+      if (esFalloTemporal(err)) {
+        setPendientes(
+          encolar(partido.id, { id: clave, tipo: "TIEMPO_MUERTO", payload }),
+        );
+        // Se cuenta ya como usado para que no se pidan cuatro sin darse cuenta.
+        setTiemposMuertos((prev) => [
+          ...prev,
+          {
+            id: idProvisional.current--,
+            partido_id: partido.id,
+            equipo_id: equipoId,
+            numero: prev.filter((t) => t.equipo_id === equipoId).length + 1,
+            minuto: n,
+            client_event_id: clave,
+            created_at: null,
+          },
+        ]);
+        flash("ok", "Tiempo muerto sin señal: queda pendiente");
+      } else {
+        flash("err", getErrorMessage(err));
+      }
     } finally {
       setBusy(false);
     }
   };
 
+  /** Descarta un evento que todavía no llegó al servidor (id provisional). */
+  const descartarPendiente = (evento: Evento) => {
+    if (evento.client_event_id) {
+      setPendientes(quitarDeCola(partido.id, evento.client_event_id));
+    }
+    setEventos((prev) => prev.filter((e) => e.id !== evento.id));
+    flash("ok", "Registro pendiente descartado");
+  };
+
   const eliminarEvento = async (id: number) => {
+    const evento = eventos.find((e) => e.id === id);
+    if (evento && evento.id < 0) return descartarPendiente(evento);
+
     try {
       const res = await eventosApi.remove(id);
       setPartido(res.partido);
@@ -314,6 +489,13 @@ function PlanillaActiva({
 
   const deshacer = async () => {
     if (eventos.length === 0 || busy) return;
+
+    // Si lo último que se registró todavía no salió del celular, se descarta
+    // acá: pedirle al servidor que borre "el último evento" borraría el de
+    // alguien más (el otro planillero de la mesa, o un evento anterior).
+    const ultimo = eventos[eventos.length - 1];
+    if (ultimo.id < 0) return descartarPendiente(ultimo);
+
     setBusy(true);
     try {
       const res = await eventosApi.deshacer(partido.id);
@@ -325,6 +507,40 @@ function PlanillaActiva({
     } finally {
       setBusy(false);
     }
+  };
+
+  const reintentarPendientes = async () => {
+    if (reintentando) return;
+    setReintentando(true);
+    try {
+      const restantes = await procesarCola(partido.id, (r) => {
+        if (!r.ok) return;
+        if (r.evento) setEventos((prev) => confirmarEvento(prev, r.envio.id, r.evento!));
+        if (r.tiempoMuerto) {
+          setTiemposMuertos((prev) => [
+            ...prev.filter((t) => t.client_event_id !== r.envio.id),
+            r.tiempoMuerto!,
+          ]);
+        }
+      });
+      setPendientes(restantes);
+      flash(
+        restantes.length === 0 ? "ok" : "err",
+        restantes.length === 0
+          ? "Todo enviado"
+          : `Quedan ${restantes.length} sin enviar`,
+      );
+    } finally {
+      setReintentando(false);
+    }
+  };
+
+  const descartarEnvio = (envio: Envio) => {
+    setPendientes(quitarDeCola(partido.id, envio.id));
+    setEventos((prev) => prev.filter((e) => e.client_event_id !== envio.id));
+    setTiemposMuertos((prev) =>
+      prev.filter((t) => t.client_event_id !== envio.id),
+    );
   };
 
   const guardarArbitros = async () => {
@@ -348,7 +564,14 @@ function PlanillaActiva({
   };
 
   const finalizar = async () => {
-    if (!planilleroNombre.trim())
+    // Cerrar el acta con registros sin enviar publicaría un marcador que no es
+    // el del partido. Se bloquea hasta vaciar la cola (o descartarla a mano).
+    if (pendientes.length > 0)
+      return flash(
+        "err",
+        `Hay ${pendientes.length} registro(s) sin enviar: reintentá antes de cerrar`,
+      );
+    if (!hayMesa && !planilleroNombre.trim())
       return flash("err", "Escribe el nombre del planillero");
     if (partido.arbitros.length !== 2)
       return flash("err", "Asigna y guarda los 2 árbitros");
@@ -358,7 +581,7 @@ function PlanillaActiva({
     try {
       await partidosApi.finalizar(
         partido.id,
-        planilleroNombre.trim(),
+        hayMesa ? undefined : planilleroNombre.trim(),
         observaciones.trim() || undefined,
       );
       onVolver();
@@ -379,6 +602,14 @@ function PlanillaActiva({
       >
         ← Cambiar de partido
       </button>
+
+      <EstadoEnvios
+        pendientes={pendientes}
+        enLinea={enLinea}
+        reintentando={reintentando}
+        onReintentar={reintentarPendientes}
+        onDescartar={descartarEnvio}
+      />
 
       {/* Marcador */}
       {/* Marcador sobre fondo BLANCO con texto oscuro.
@@ -407,9 +638,9 @@ function PlanillaActiva({
               {partido.equipo_local?.nombre ?? "Local"}
             </span>
             <span className="whitespace-nowrap text-center text-5xl font-extrabold leading-none tracking-tight text-gray-900 tabular-nums sm:text-6xl">
-              {partido.goles_local ?? 0}
+              {marcador.local}
               <span className="mx-1.5 text-gray-500 sm:mx-2">:</span>
-              {partido.goles_visitante ?? 0}
+              {marcador.visitante}
             </span>
             <span className="truncate text-left text-sm font-bold leading-tight text-gray-800 sm:text-lg">
               {partido.equipo_visitante?.nombre ?? "Visitante"}
@@ -503,7 +734,7 @@ function PlanillaActiva({
           )}
           {" · "}
           <Link
-            to="/staff/guia-planillero"
+            to={rutas.guia}
             className="font-semibold text-gold-dark hover:underline"
           >
             Ver guía
@@ -590,12 +821,33 @@ function PlanillaActiva({
               Guardar árbitros
               {partido.arbitros.length === 2 ? " ✓" : ""}
             </Button>
-            <Input
-              label="Nombre del planillero *"
-              value={planilleroNombre}
-              onChange={(e) => setPlanilleroNombre(e.target.value)}
-              placeholder="Quién diligencia el acta"
-            />
+            {hayMesa ? (
+              <div className="rounded-xl border border-navy/10 bg-white p-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-navy/50">
+                  Mesa que firma el acta
+                </p>
+                <ul className="mt-1.5 space-y-1">
+                  {partido.planilleros.map((m) => (
+                    <li
+                      key={m.planillero_id}
+                      className="flex items-center justify-between gap-2 text-sm"
+                    >
+                      <span className="font-semibold text-navy">{m.nombre}</span>
+                      <span className="shrink-0 rounded-full bg-navy/10 px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-navy/70">
+                        {ROL_MESA_LABEL[m.rol]}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : (
+              <Input
+                label="Nombre del planillero *"
+                value={planilleroNombre}
+                onChange={(e) => setPlanilleroNombre(e.target.value)}
+                placeholder="Quién diligencia el acta"
+              />
+            )}
             <Input
               label="Observaciones (opcional)"
               value={observaciones}
@@ -625,6 +877,41 @@ function PlanillaActiva({
   );
 }
 
+/** Convierte los envíos de la cola en eventos provisionales para la planilla. */
+function pendientesComoEventos(
+  cola: Envio[],
+  idProvisional: { current: number },
+): Evento[] {
+  return cola
+    .filter((e) => e.tipo === "EVENTO")
+    .map((e) => {
+      const p = e.payload as EventoInput;
+      return {
+        id: idProvisional.current--,
+        partido_id: p.partido_id,
+        jugador_id: p.jugador_id ?? null,
+        equipo_id: p.equipo_id,
+        tipo: p.tipo,
+        minuto: p.minuto,
+        tiempo: null,
+        orden_en_equipo: null,
+        client_event_id: e.id,
+        created_at: null,
+      };
+    });
+}
+
+/** Reemplaza el evento provisional por el que confirmó el servidor. */
+function confirmarEvento(
+  eventos: Evento[],
+  clave: string,
+  real: Evento,
+): Evento[] {
+  const yaEstaba = eventos.some((e) => e.id === real.id);
+  const sinProvisional = eventos.filter((e) => e.client_event_id !== clave);
+  return yaEstaba ? sinProvisional : [...sinProvisional, real];
+}
+
 function etiqueta(tipo: TipoEvento): string {
   return {
     GOL: "Gol",
@@ -635,6 +922,77 @@ function etiqueta(tipo: TipoEvento): string {
 }
 
 /* ============ Componentes UI ============ */
+
+/**
+ * Estado de los envíos: sin conexión, pendientes por reintentar y rechazados.
+ * Solo aparece cuando hay algo que contar, para no robarle espacio a la
+ * planilla durante un partido normal.
+ */
+function EstadoEnvios({
+  pendientes,
+  enLinea,
+  reintentando,
+  onReintentar,
+  onDescartar,
+}: {
+  pendientes: Envio[];
+  enLinea: boolean;
+  reintentando: boolean;
+  onReintentar: () => void;
+  onDescartar: (envio: Envio) => void;
+}) {
+  if (enLinea && pendientes.length === 0) return null;
+
+  const rechazados = pendientes.filter((e) => e.rechazado);
+  const enEspera = pendientes.length - rechazados.length;
+
+  return (
+    <div
+      className="rounded-xl border border-amber-300 bg-amber-50 p-3"
+      role="status"
+      aria-live="polite"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-sm font-semibold text-amber-900">
+          {!enLinea && "📴 Sin conexión. "}
+          {pendientes.length === 0
+            ? "Todo lo registrado ya está guardado."
+            : `${pendientes.length} registro(s) sin enviar. Se guardan en el celular y se reintentan solos.`}
+        </p>
+        {enEspera > 0 && (
+          <button
+            onClick={onReintentar}
+            disabled={reintentando}
+            className="min-h-[36px] shrink-0 rounded-lg bg-amber-600 px-3 text-sm font-semibold text-white disabled:opacity-50"
+          >
+            {reintentando ? "Enviando…" : "Reintentar"}
+          </button>
+        )}
+      </div>
+
+      {rechazados.length > 0 && (
+        <ul className="mt-2 space-y-1 border-t border-amber-300 pt-2">
+          {rechazados.map((e) => (
+            <li
+              key={e.id}
+              className="flex items-center justify-between gap-2 text-xs text-amber-900"
+            >
+              <span className="min-w-0 flex-1">
+                Rechazado por el servidor: {e.error ?? "sin detalle"}
+              </span>
+              <button
+                onClick={() => onDescartar(e)}
+                className="shrink-0 font-semibold underline"
+              >
+                Descartar
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 function ActionModeToggle({
   modo,

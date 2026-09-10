@@ -80,6 +80,14 @@ class Partido(db.Model):
     arbitros = db.relationship(
         "Arbitro", secondary="partido_arbitros", lazy="joined"
     )
+    # Los dos puestos de la mesa (anotador + cronometrista). delete-orphan para
+    # que borrar un partido no deje asignaciones huérfanas violando la FK.
+    planilleros_asignados = db.relationship(
+        "PartidoPlanillero",
+        back_populates="partido",
+        lazy="joined",
+        cascade="all, delete-orphan",
+    )
 
     __table_args__ = (
         db.CheckConstraint(
@@ -111,6 +119,24 @@ class Partido(db.Model):
             return TiempoEnum.PRIMER_TIEMPO.value
         return None
 
+    def firma_mesa(self):
+        """«Ana Gómez (anotadora) y Luis Paz (cronometrista)» para firmar el acta.
+
+        Vive en el modelo y no en planillero_service porque partido_service la
+        necesita al finalizar, y ese servicio no puede importar al otro (ya hay
+        una dependencia en sentido contrario).
+        """
+        etiqueta = {"ANOTADOR": "anotador", "CRONOMETRISTA": "cronometrista"}
+        filas = sorted(
+            self.planilleros_asignados,
+            key=lambda a: getattr(a.rol, "value", a.rol),
+        )
+        return " y ".join(
+            f"{a.planillero.nombre} ({etiqueta[getattr(a.rol, 'value', a.rol)]})"
+            for a in filas
+            if a.planillero
+        )
+
     def to_dict(self, public=False):
         # Regla del acta: el público solo ve el marcador cuando FINALIZADO.
         ocultar_marcador = public and not self.esta_finalizado
@@ -137,6 +163,7 @@ class Partido(db.Model):
             "etapa": self.etapa(),
             # Datos del acta visibles en el detalle (nulos hasta finalizar).
             "planillero_nombre": self.planillero_nombre,
+            "planilleros": [a.to_dict() for a in self.planilleros_asignados],
             "observaciones": self.observaciones,
             "arbitros": [a.to_dict() for a in self.arbitros],
             "created_at": self.created_at.isoformat() if self.created_at else None,

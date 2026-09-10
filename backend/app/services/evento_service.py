@@ -69,8 +69,30 @@ def _jugador_descalificado(partido_id, jugador_id):
     )
 
 
+def _evento_ya_registrado(partido_id, client_event_id):
+    """Evento previo con la misma clave de idempotencia, si existe."""
+    if not client_event_id:
+        return None
+    return Evento.query.filter_by(
+        partido_id=partido_id, client_event_id=client_event_id
+    ).first()
+
+
 def create_evento(data):
     partido = get_partido_or_404(data["partido_id"])
+
+    # Idempotencia: si el celular reintenta (mala señal, doble toque) devolvemos
+    # el evento que ya se guardó en vez de anotar el gol dos veces. Va ANTES de
+    # cualquier validación de estado: un reintento que llega con el partido ya
+    # finalizado sigue siendo el mismo evento, no un intento de editar el acta.
+    repetido = _evento_ya_registrado(partido.id, data.get("client_event_id"))
+    if repetido is not None:
+        return {
+            "evento": repetido.to_dict(),
+            "partido": partido.to_dict(),
+            "descalificado": False,
+            "duplicado": True,
+        }
 
     if partido.estado != EstadoPartidoEnum.EN_CURSO:
         raise ConflictError("Solo se pueden registrar eventos en partidos EN_CURSO")
@@ -150,6 +172,7 @@ def create_evento(data):
         minuto=minuto,
         tiempo=partido.tiempo_actual(),
         orden_en_equipo=orden,
+        client_event_id=data.get("client_event_id"),
     )
 
     try:
@@ -179,6 +202,7 @@ def create_evento(data):
         "evento": evento.to_dict(),
         "partido": partido.to_dict(),
         "descalificado": descalificar_auto,
+        "duplicado": False,
     }
 
 
