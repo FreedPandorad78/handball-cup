@@ -110,10 +110,16 @@ def create_evento(data):
 
     tipo = data["tipo"]
     minuto = data["minuto"]
-    limite_minuto = partido.duracion_tiempo * 2
+    limite_minuto = partido.minuto_maximo()
     if minuto > limite_minuto:
+        etapa = "el 1er tiempo" if partido.etapa() == "PRIMER_TIEMPO" else "el partido"
         raise ValidationError(
-            details={"minuto": f"El minuto no puede superar {limite_minuto}"}
+            details={
+                "minuto": (
+                    f"El minuto {minuto} no existe en {etapa}: "
+                    f"el máximo es {limite_minuto}"
+                )
+            }
         )
 
     jugador_id = data.get("jugador_id")
@@ -170,7 +176,7 @@ def create_evento(data):
         equipo_id=equipo_id,
         tipo=tipo,
         minuto=minuto,
-        tiempo=partido.tiempo_actual(),
+        tiempo=partido.tiempo_de_evento(minuto),
         orden_en_equipo=orden,
         client_event_id=data.get("client_event_id"),
     )
@@ -189,7 +195,7 @@ def create_evento(data):
                     equipo_id=equipo_id,
                     tipo=TipoEventoEnum.TARJETA_ROJA.value,
                     minuto=minuto,
-                    tiempo=partido.tiempo_actual(),
+                    tiempo=partido.tiempo_de_evento(minuto),
                 )
             )
             db.session.flush()

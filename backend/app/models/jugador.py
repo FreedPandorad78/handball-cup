@@ -40,7 +40,6 @@ class Jugador(db.Model):
             "numero_camiseta": self.numero_camiseta,
             "foto_url": self.foto_url,
             "equipo_id": self.equipo_id,
-            "origen": self.origen,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }

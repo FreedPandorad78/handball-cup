@@ -261,7 +261,10 @@ function PlanillaActiva({
     window.setTimeout(() => setToast(null), 2200);
   };
 
-  const maxMinuto = partido.duracion_tiempo * 2;
+  // Lo calcula el backend según la etapa: en el 1er tiempo el tope es una
+  // mitad, no el partido entero. Antes acá se usaba siempre duracion * 2, así
+  // que la planilla dejaba escribir el minuto 58 en el primer tiempo.
+  const maxMinuto = partido.minuto_maximo;
 
   // Mesa asignada al partido (anotador + cronometrista). Cuando existe, el
   // backend firma el acta con esos dos nombres y no hay que escribir ninguno.
@@ -286,7 +289,12 @@ function PlanillaActiva({
       return null;
     }
     if (n > maxMinuto) {
-      flash("err", `El minuto no puede superar ${maxMinuto}`);
+      flash(
+        "err",
+        partido.etapa === "PRIMER_TIEMPO"
+          ? `El 1er tiempo termina en el minuto ${maxMinuto}`
+          : `El minuto no puede superar ${maxMinuto}`,
+      );
       return null;
     }
     return n;

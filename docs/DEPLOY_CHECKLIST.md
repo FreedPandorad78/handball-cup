@@ -69,6 +69,10 @@ En el panel de Render (**no** en archivos dentro del servidor):
 | `CORS_ORIGINS` | Sí en la práctica | dominio de Vercel. **Nunca `*`** |
 | `DB_POOL_SIZE` | No | por defecto 5 |
 | `SEED_PLANILLERO_*` | No | **no usar en producción** |
+| `OCULTAR_DATOS_DEMO` | Ver §4.1 | `1` para dejar de servir los datos de la demo |
+| `JWT_EXPIRES_SECONDS` | No | 12 h por defecto (una jornada de torneo) |
+| `LOGIN_MAX_INTENTOS` | No | 10 fallos por (IP, usuario) antes del 429 |
+| `LOGIN_VENTANA_SEGUNDOS` | No | 300 |
 
 - [ ] Variables cargadas en staging
 - [ ] Variables cargadas en producción
@@ -110,6 +114,25 @@ planillero solo si `SEED_PLANILLERO_*` está definido (no lo definas en prod).
 - [ ] Producción sembrada
 - [ ] Categorías reportadas: las 4 (Cadete M/F, Infantil M/F)
 
+### 4.1 Datos de la demo — ANTES de abrir el sitio al público
+
+La base de la demo trae equipos, jugadores y partidos inventados marcados con
+`origen='seed_demo'`. Si quedan visibles, la tabla de posiciones y los
+goleadores mezclan resultados falsos con los reales.
+
+```bash
+flask --app run:app limpiar-demo              # simula: muestra qué borraría
+flask --app run:app limpiar-demo --confirmar  # borra de verdad
+```
+
+`limpiar-demo` aborta si algún partido **real** usa equipos de la demo, y te
+dice cuáles: corregí esos partidos antes de insistir.
+
+- [ ] **Backup hecho** antes de limpiar (ver `DB_BACKUP_RESTORE.md`)
+- [ ] Simulación revisada (`limpiar-demo` sin `--confirmar`)
+- [ ] O bien: `OCULTAR_DATOS_DEMO=1` si preferís ocultarlos sin borrarlos
+- [ ] Verificado que `/estadisticas/posiciones` ya no trae equipos inventados
+
 ---
 
 ## 5. Validar endpoints críticos
@@ -123,10 +146,13 @@ curl "$API/estadisticas/posiciones?categoria=CADETE_MASCULINO&grupo=A"
 curl $API/arbitros
 curl $API/agenda/actividades
 curl $API/galeria
+curl $API/estadisticas/resumen   # cifras de la portada
 ```
 
 - [ ] Todos responden 200
 - [ ] `/health/db` reporta `postgresql`
+- [ ] `/estadisticas/resumen` devuelve los contadores esperados (la portada
+      depende de este endpoint)
 
 ---
 
@@ -141,10 +167,16 @@ curl $API/protected/me -H "Authorization: Bearer $TOKEN"
 # → {"identity":"...","role":"ADMIN"}
 ```
 
+En producción los planilleros **no** se siembran: se crean desde el panel
+(`/admin/planilleros`). La contraseña exige 8 caracteres como mínimo.
+
 - [ ] Login ADMIN devuelve `role: ADMIN`
+- [ ] Planilleros reales creados desde el panel (uno por persona, no compartidos)
 - [ ] Login PLANILLERO devuelve `role: PLANILLERO`
 - [ ] Un PLANILLERO recibe **403** al intentar crear un equipo
 - [ ] Credenciales incorrectas devuelven 401
+- [ ] Tras 10 intentos fallidos seguidos, el login responde **429** con
+      `Retry-After` (freno de fuerza bruta; un login correcto lo limpia)
 
 ---
 
@@ -154,15 +186,29 @@ Flujo completo desde la UI (`/staff/login`):
 
 - [ ] Crear jugadores en dos equipos de la misma categoría y grupo
 - [ ] Crear partido (categoría, grupo, fecha, hora, cancha, fase)
+- [ ] **Asignar la mesa** (botón «Mesa»): un anotador y un cronometrista
+- [ ] Un planillero **fuera** de esa mesa recibe 403 al registrar un evento
+- [ ] En `/staff/planilla`, cada planillero ve solo los partidos de su mesa
 - [ ] **Iniciar** → estado `EN_CURSO`
 - [ ] Registrar gol, amonestación y exclusión 2 min desde la planilla
 - [ ] Público **no** ve marcador ni eventos mientras está `EN_CURSO`
 - [ ] **Finalizar 1er tiempo** → marcador de 1T queda congelado
 - [ ] Registrar evento durante el descanso → rechazado (409)
 - [ ] **Iniciar 2do tiempo** → se pueden registrar eventos otra vez
+- [ ] Minuto fuera de la mitad en curso (p. ej. 58 en el 1er tiempo) → rechazado
 - [ ] Asignar exactamente 2 árbitros
-- [ ] Finalizar con nombre de planillero → estado `FINALIZADO`
-- [ ] Finalizar sin árbitros o sin planillero → rechazado (409)
+- [ ] Finalizar → el acta se firma sola con los dos nombres de la mesa
+- [ ] Finalizar sin árbitros → rechazado (409)
+- [ ] Con registros pendientes de enviar, el cierre queda bloqueado
+
+### 7.1 Resistencia en cancha (probar desde el celular)
+
+- [ ] Con el avión activado, registrar goles: quedan marcados «sin enviar» y
+      aparece la franja amarilla con el contador
+- [ ] Al recuperar la señal se envían solos en menos de 15 s
+- [ ] Registrar el mismo gol dos veces por reintento **no** lo duplica
+- [ ] La pantalla no se apaga sola mientras se planilla (wake lock)
+- [ ] La app se puede «agregar a pantalla de inicio» con su ícono
 
 ---
 

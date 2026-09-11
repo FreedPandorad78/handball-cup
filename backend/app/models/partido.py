@@ -121,6 +121,32 @@ class Partido(db.Model):
             return TiempoEnum.PRIMER_TIEMPO.value
         return None
 
+    def minuto_maximo(self):
+        """Minuto más alto que se puede registrar en la etapa actual.
+
+        Durante el 1er tiempo el tope es la duración de una mitad: antes se
+        aceptaba el doble, así que un dedazo ponía el minuto 58 en un gol del
+        primer tiempo y el acta quedaba mal sin que nada avisara.
+        """
+        if self.etapa() == "PRIMER_TIEMPO":
+            return self.duracion_tiempo
+        return self.duracion_tiempo * 2
+
+    def tiempo_de_evento(self, minuto):
+        """Mitad a la que pertenece un evento según su minuto.
+
+        Casi siempre es la que se está jugando. La excepción es corregir un
+        acta reabierta: `reabrir_partido` deja el partido en el 2do tiempo,
+        pero puede hacer falta cargar un gol del 1ro. El minuto es lo único que
+        los distingue sin ambigüedad, así que un minuto estrictamente dentro de
+        la primera mitad se etiqueta como tal. Antes todo lo cargado en una
+        corrección quedaba rotulado «2do tiempo», aunque fuera del primero.
+        """
+        actual = self.tiempo_actual()
+        if actual == TiempoEnum.SEGUNDO_TIEMPO.value and minuto < self.duracion_tiempo:
+            return TiempoEnum.PRIMER_TIEMPO.value
+        return actual
+
     def firma_mesa(self):
         """«Ana Gómez (anotadora) y Luis Paz (cronometrista)» para firmar el acta.
 
@@ -163,6 +189,9 @@ class Partido(db.Model):
             "duracion_tiempo": self.duracion_tiempo,
             "tiempo_actual": self.tiempo_actual(),
             "etapa": self.etapa(),
+            # Tope de minuto de la etapa actual: la planilla acota su control
+            # con esto en vez de recalcular la regla por su cuenta.
+            "minuto_maximo": self.minuto_maximo(),
             # Datos del acta visibles en el detalle (nulos hasta finalizar).
             "planillero_nombre": self.planillero_nombre,
             "planilleros": [a.to_dict() for a in self.planilleros_asignados],

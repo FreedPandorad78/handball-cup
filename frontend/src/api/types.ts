@@ -102,6 +102,8 @@ export interface Partido {
   duracion_tiempo: number;
   tiempo_actual: Tiempo | null;
   etapa: "PRIMER_TIEMPO" | "DESCANSO" | "SEGUNDO_TIEMPO" | "FINALIZADO";
+  /** Minuto más alto registrable en la etapa actual (lo decide el backend). */
+  minuto_maximo: number;
   planillero_nombre: string | null;
   /** Mesa asignada al partido (vacía en los partidos anteriores a la mesa). */
   planilleros: PlanilleroAsignado[];

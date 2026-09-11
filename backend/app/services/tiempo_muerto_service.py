@@ -30,10 +30,16 @@ def create_tiempo_muerto(data):
         )
 
     minuto = data["minuto"]
-    limite_minuto = partido.duracion_tiempo * 2
+    limite_minuto = partido.minuto_maximo()
     if minuto > limite_minuto:
+        etapa = "el 1er tiempo" if partido.etapa() == "PRIMER_TIEMPO" else "el partido"
         raise ValidationError(
-            details={"minuto": f"El minuto no puede superar {limite_minuto}"}
+            details={
+                "minuto": (
+                    f"El minuto {minuto} no existe en {etapa}: "
+                    f"el máximo es {limite_minuto}"
+                )
+            }
         )
 
     usados = TiempoMuerto.query.filter_by(
