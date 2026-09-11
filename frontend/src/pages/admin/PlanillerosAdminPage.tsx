@@ -16,6 +16,7 @@ import { Badge } from "../../components/ui/Badge";
 import { LoadingState } from "../../components/ui/LoadingState";
 import { ErrorState } from "../../components/ui/ErrorState";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { useDialogo } from "../../components/ui/useDialogo";
 
 interface FormState {
   nombre: string;
@@ -27,6 +28,7 @@ interface FormState {
 const VACIO: FormState = { nombre: "", username: "", password: "", activo: true };
 
 export function PlanillerosAdminPage() {
+  const { confirmar, dialogo } = useDialogo();
   const { data, loading, error, reload } = useAsync(
     () => planillerosApi.list(),
     [],
@@ -98,7 +100,15 @@ export function PlanillerosAdminPage() {
   };
 
   const eliminar = async (p: Planillero) => {
-    if (!confirm(`¿Eliminar al planillero "${p.nombre}"?`)) return;
+    if (
+      !(await confirmar({
+        titulo: "Eliminar planillero",
+        mensaje: `Se eliminará a «${p.nombre}». Si está asignado a la mesa de algún partido, el sistema no lo va a permitir.`,
+        confirmar: "Eliminar",
+        tono: "danger",
+      }))
+    )
+      return;
     try {
       await planillerosApi.remove(p.id);
       setAlert({ tone: "success", message: "Planillero eliminado." });
@@ -182,12 +192,19 @@ export function PlanillerosAdminPage() {
             autoComplete="off"
             required
           />
+          {/* El backend exige 8 caracteres (utils/constants.MIN_PASSWORD_PLANILLERO);
+              avisarlo acá evita que el admin descubra el límite con un error. */}
           <Input
-            label={editando ? "Nueva contraseña (opcional)" : "Contraseña"}
+            label={
+              editando
+                ? "Nueva contraseña (opcional, mínimo 8 caracteres)"
+                : "Contraseña (mínimo 8 caracteres)"
+            }
             type="password"
             value={form.password}
             onChange={(e) => setForm({ ...form, password: e.target.value })}
             autoComplete="new-password"
+            minLength={8}
             required={!editando}
           />
           <label className="flex items-center gap-2 text-sm text-navy">
@@ -209,6 +226,8 @@ export function PlanillerosAdminPage() {
           </div>
         </form>
       </Modal>
+
+      {dialogo}
     </div>
   );
 }

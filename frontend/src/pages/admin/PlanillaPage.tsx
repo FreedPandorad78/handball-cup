@@ -35,6 +35,7 @@ import { LoadingState } from "../../components/ui/LoadingState";
 import { ErrorState } from "../../components/ui/ErrorState";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { EventTimeline } from "../../components/handball/EventTimeline";
+import { useDialogo } from "../../components/ui/useDialogo";
 
 type Modo = "GOL" | "SANCION";
 
@@ -162,6 +163,7 @@ function PlanillaActiva({
   const [reintentando, setReintentando] = useState(false);
 
   const rutas = usePanelRutas();
+  const { confirmar, dialogo } = useDialogo();
   const enLinea = useConexion();
   // Planillar con la pantalla apagándose sola es imposible.
   useWakeLock(true);
@@ -387,9 +389,13 @@ function PlanillaActiva({
   const finalizarPrimerTiempo = async () => {
     if (busy) return;
     if (
-      !confirm(
-        "¿Finalizar el 1er tiempo? Se congelará el marcador actual del primer tiempo.",
-      )
+      !(await confirmar({
+        titulo: "Finalizar el 1er tiempo",
+        mensaje:
+          "Se congela el marcador de esta mitad y el registro queda pausado hasta que inicies el 2do tiempo.",
+        confirmar: "Finalizar 1er tiempo",
+        tono: "secondary",
+      }))
     )
       return;
     setBusy(true);
@@ -575,7 +581,23 @@ function PlanillaActiva({
       return flash("err", "Escribe el nombre del planillero");
     if (partido.arbitros.length !== 2)
       return flash("err", "Asigna y guarda los 2 árbitros");
-    if (!confirm("¿Finalizar el partido? Se publicará el marcador."))
+    if (
+      !(await confirmar({
+        titulo: "Finalizar el partido",
+        mensaje: (
+          <>
+            Se publica el marcador{" "}
+            <strong>
+              {marcador.local} – {marcador.visitante}
+            </strong>{" "}
+            y las estadísticas quedan visibles al público. Después solo un
+            organizador puede reabrir el acta.
+          </>
+        ),
+        confirmar: "Finalizar y publicar",
+        tono: "secondary",
+      }))
+    )
       return;
     setBusy(true);
     try {
@@ -870,6 +892,8 @@ function PlanillaActiva({
           busy={busy}
         />
       )}
+
+      {dialogo}
 
       {/* Feedback flotante */}
       {toast && <LiveEventFeedback tone={toast.tone} mensaje={toast.msg} />}

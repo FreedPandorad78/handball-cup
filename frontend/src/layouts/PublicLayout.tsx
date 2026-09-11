@@ -2,8 +2,8 @@ import { Link, NavLink, Outlet } from "react-router-dom";
 import { BottomNav } from "../components/handball/BottomNav";
 import { SiteFooter } from "../components/handball/SiteFooter";
 import { useAuth } from "../hooks/useAuth";
+import { LOGO_MHC } from "../lib/marca";
 
-const LOGO = "https://plotcom.com/mhc2023/appmhc/logoTrans.png";
 
 const NAV = [
   { to: "/", label: "Inicio", end: true },
@@ -41,7 +41,7 @@ export function PublicLayout() {
             className="flex items-center rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-navy"
             aria-label="Medellín Handball Cup — Inicio"
           >
-            <img src={LOGO} alt="Medellín Handball Cup" className="h-10 w-auto" />
+            <img src={LOGO_MHC} alt="Medellín Handball Cup" className="h-10 w-auto" />
           </Link>
           <nav className="hidden items-center gap-1 md:flex">
             {NAV.map((item) => (

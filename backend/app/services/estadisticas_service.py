@@ -1,9 +1,11 @@
+from flask import current_app
 from sqlalchemy import func
 
 from app.extensions import db
 from app.models import Equipo, Evento, Jugador, Partido
 from app.models.evento import TipoEventoEnum
 from app.models.partido import EstadoPartidoEnum
+from app.utils.demo import solo_reales
 from app.utils.constants import (
     PUNTOS_DERROTA,
     PUNTOS_EMPATE,
@@ -30,6 +32,8 @@ def goleadores(categoria=None, limit=10, grupo=None):
         # Regla del acta: las estadísticas solo consideran partidos FINALIZADOS.
         .filter(Partido.estado == EstadoPartidoEnum.FINALIZADO)
     )
+    # Los goles de los partidos de la demo no cuentan para la tabla real.
+    query = solo_reales(query, Partido)
 
     if categoria:
         query = query.filter(Equipo.categoria == categoria)
@@ -86,7 +90,7 @@ def posiciones(categoria=None, grupo=None):
 
     Solo se contabilizan partidos FINALIZADO; los puntos siguen siendo 2/1/0.
     """
-    eq_query = Equipo.query
+    eq_query = solo_reales(Equipo.query, Equipo)
     if categoria:
         eq_query = eq_query.filter(Equipo.categoria == categoria)
     if grupo:
@@ -95,7 +99,9 @@ def posiciones(categoria=None, grupo=None):
     # Toda fila arranca en cero: es el COALESCE del LEFT JOIN.
     tabla = {e.id: _fila_vacia(e) for e in eq_query.all()}
 
-    query = Partido.query.filter(Partido.estado == EstadoPartidoEnum.FINALIZADO)
+    query = solo_reales(Partido.query, Partido).filter(
+        Partido.estado == EstadoPartidoEnum.FINALIZADO
+    )
     if categoria:
         query = query.filter(Partido.categoria == categoria)
     if grupo:
@@ -132,13 +138,66 @@ def posiciones(categoria=None, grupo=None):
 
     for fila in tabla.values():
         fila["dg"] = fila["gf"] - fila["gc"]
-        # Consistencia del acta: PJ debe igualar PG + PE + PP.
-        assert fila["pj"] == fila["pg"] + fila["pe"] + fila["pp"], (
-            f"Inconsistencia en posiciones: {fila['nombre_equipo']}"
-        )
+        # Consistencia del acta: PJ debe igualar PG + PE + PP. Antes era un
+        # assert: una sola fila inconsistente devolvía 500 y dejaba a todo el
+        # mundo sin tabla de posiciones (y con `python -O` la comprobación
+        # desaparecía en silencio). Se registra y se sigue sirviendo el resto.
+        if fila["pj"] != fila["pg"] + fila["pe"] + fila["pp"]:
+            current_app.logger.error(
+                "Posiciones inconsistentes en «%s» (equipo_id=%s): "
+                "pj=%s pero pg+pe+pp=%s",
+                fila["nombre_equipo"],
+                fila["equipo_id"],
+                fila["pj"],
+                fila["pg"] + fila["pe"] + fila["pp"],
+            )
 
     # Orden: PTS desc, DG desc, GF desc, nombre asc (estable).
     return sorted(
         tabla.values(),
         key=lambda f: (-f["pts"], -f["dg"], -f["gf"], f["nombre_equipo"]),
     )
+
+
+def resumen():
+    """Cifras de cabecera del torneo, agregadas en la base.
+
+    La portada mostraba cuatro números (equipos, partidos jugados, goles y el
+    rango de fechas) y para eso se bajaba el fixture completo: 89 KB de
+    partidos finalizados de los que solo usaba `.length` y las fechas. Esto
+    devuelve lo mismo en menos de 1 KB.
+    """
+    finalizados = solo_reales(Partido.query, Partido).filter(
+        Partido.estado == EstadoPartidoEnum.FINALIZADO
+    )
+
+    goles = finalizados.with_entities(
+        func.coalesce(
+            func.sum(Partido.goles_local + Partido.goles_visitante), 0
+        )
+    ).scalar()
+
+    rango = solo_reales(
+        db.session.query(func.min(Partido.fecha), func.max(Partido.fecha)), Partido
+    ).one()
+
+    categorias = [
+        c[0].value
+        for c in solo_reales(db.session.query(Equipo.categoria), Equipo)
+        .distinct()
+        .all()
+    ]
+
+    return {
+        "equipos": solo_reales(
+            db.session.query(func.count(Equipo.id)), Equipo
+        ).scalar(),
+        "jugadores": solo_reales(
+            db.session.query(func.count(Jugador.id)), Jugador
+        ).scalar(),
+        "partidos_jugados": finalizados.count(),
+        "goles": int(goles or 0),
+        "categorias": categorias,
+        "fecha_inicio": rango[0].isoformat() if rango[0] else None,
+        "fecha_fin": rango[1].isoformat() if rango[1] else None,
+    }

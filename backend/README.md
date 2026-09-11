@@ -49,6 +49,9 @@ cp .env.development.example .env.development   # y completá los valores
 | `ADMIN_PASSWORD` | opcional | **sí** |
 | `CORS_ORIGINS` | opcional (`*`) | **sí** (dominio real) |
 | `JWT_EXPIRES_SECONDS` | opcional (12 h) | opcional (12 h) |
+| `LOGIN_MAX_INTENTOS` | opcional (10) | opcional (10) |
+| `LOGIN_VENTANA_SEGUNDOS` | opcional (300) | opcional (300) |
+| `OCULTAR_DATOS_DEMO` | opcional (apagado) | opcional (apagado) |
 
 `JWT_EXPIRES_SECONDS` define cuánto dura la sesión del staff. El default son
 12 horas, una jornada completa de torneo: con una hora al planillero lo
@@ -211,6 +214,7 @@ Códigos de error usados: `400` (payload inválido), `401` (sin token / token in
 | DELETE | `/api/v1/eventos/<id>`        | JWT           |
 | GET    | `/api/v1/estadisticas/goleadores`         | público |
 | GET    | `/api/v1/estadisticas/posiciones`         | público |
+| GET    | `/api/v1/estadisticas/resumen`            | público |
 | POST   | `/api/v1/partidos/<id>/planilleros`       | JWT ADMIN |
 
 **Filtros de consulta (query params):**
@@ -228,6 +232,47 @@ Estados válidos: `PROGRAMADO`, `EN_CURSO`, `FINALIZADO`.
 Tipos de evento: `GOL`, `TARJETA_AMARILLA`, `TARJETA_ROJA`.
 
 ---
+
+## Datos reales vs. datos de la demo
+
+Equipos, jugadores y partidos llevan la columna `origen`: `NULL` = dato real,
+`"seed_demo"` = generado por las semillas para poder mostrar la plataforma
+antes de cerrar la inscripción.
+
+La columna existía desde el principio pero **nada filtraba por ella**, así que
+el sitio público mezclaba las dos cosas: posiciones y goleadores salían
+dominados por resultados inventados. Ahora hay dos herramientas:
+
+```bash
+# 1) Interruptor: deja de servir los datos demo sin borrarlos.
+#    APAGADO por defecto — encenderlo hoy dejaría el sitio casi vacío.
+OCULTAR_DATOS_DEMO=1
+
+# 2) Limpieza definitiva, cuando ya estén cargados los equipos reales.
+flask --app run:app limpiar-demo              # simula: solo muestra qué borraría
+flask --app run:app limpiar-demo --confirmar  # borra de verdad
+```
+
+`limpiar-demo` se niega a correr si algún partido **real** usa equipos de la
+demo (rompería la clave foránea) y te dice cuáles son, para corregirlos primero.
+Hacé un respaldo antes: ver `docs/DB_BACKUP_RESTORE.md`.
+
+## Protección del login
+
+`POST /auth/login` lleva un freno de fuerza bruta en memoria del proceso
+(`app/utils/rate_limit.py`): tras `LOGIN_MAX_INTENTOS` fallos en
+`LOGIN_VENTANA_SEGUNDOS` para el par (IP, usuario), responde `429` con
+`Retry-After`. Solo cuentan los intentos **fallidos** y un login correcto limpia
+el contador, así que equivocarse tecleando en la cancha no deja a nadie afuera.
+
+> Es un contador por proceso: se reinicia con el servicio y, con varios workers
+> de gunicorn, cada uno lleva su propia cuenta. Alcanza para el despliegue
+> actual (un worker); si el servicio escala, hay que moverlo a un almacén
+> compartido.
+
+Las contraseñas de planillero exigen al menos
+`MIN_PASSWORD_PLANILLERO` (8) caracteres, solo al crearlas o cambiarlas: las que
+ya existen siguen funcionando.
 
 ## Mesa de control: los 2 planilleros de un partido
 

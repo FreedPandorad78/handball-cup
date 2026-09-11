@@ -19,11 +19,13 @@ class Partido(db.Model):
     __tablename__ = "partidos"
 
     id = db.Column(db.Integer, primary_key=True)
-    equipo_local_id = db.Column(db.Integer, db.ForeignKey("equipos.id"), nullable=False)
-    equipo_visitante_id = db.Column(
-        db.Integer, db.ForeignKey("equipos.id"), nullable=False
+    equipo_local_id = db.Column(
+        db.Integer, db.ForeignKey("equipos.id"), nullable=False, index=True
     )
-    fecha = db.Column(db.Date, nullable=False)
+    equipo_visitante_id = db.Column(
+        db.Integer, db.ForeignKey("equipos.id"), nullable=False, index=True
+    )
+    fecha = db.Column(db.Date, nullable=False, index=True)
     hora = db.Column(db.Time, nullable=False)
     cancha = db.Column(db.String(100))
     estado = db.Column(

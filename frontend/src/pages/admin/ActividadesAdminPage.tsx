@@ -15,6 +15,7 @@ import { Alert, type AlertState } from "../../components/ui/Alert";
 import { LoadingState } from "../../components/ui/LoadingState";
 import { ErrorState } from "../../components/ui/ErrorState";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { useDialogo } from "../../components/ui/useDialogo";
 
 interface FormState {
   titulo: string;
@@ -37,6 +38,7 @@ const VACIO: FormState = {
 };
 
 export function ActividadesAdminPage() {
+  const { confirmar, dialogo } = useDialogo();
   const { data, loading, error, reload } = useAsync(
     () => agendaApi.listActividades(),
     [],
@@ -101,7 +103,15 @@ export function ActividadesAdminPage() {
   };
 
   const eliminar = async (a: ActividadAgenda) => {
-    if (!confirm(`¿Eliminar "${a.titulo}"?`)) return;
+    if (
+      !(await confirmar({
+        titulo: "Eliminar actividad",
+        mensaje: `Se eliminará «${a.titulo}» de la agenda.`,
+        confirmar: "Eliminar",
+        tono: "danger",
+      }))
+    )
+      return;
     try {
       await agendaApi.remove(a.id);
       setAlert({ tone: "success", message: "Actividad eliminada." });
@@ -230,6 +240,8 @@ export function ActividadesAdminPage() {
           </div>
         </form>
       </Modal>
+
+      {dialogo}
     </div>
   );
 }

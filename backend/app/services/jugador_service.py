@@ -1,6 +1,7 @@
 from app.extensions import db
 from app.models import Equipo, Jugador
 from app.services.equipo_service import get_equipo_or_404
+from app.utils.demo import solo_reales
 from app.utils.errors import ConflictError, NotFoundError
 
 
@@ -17,7 +18,7 @@ def _check_camiseta_unica(equipo_id, numero_camiseta, exclude_id=None):
 
 
 def list_jugadores(equipo_id=None, categoria=None):
-    query = Jugador.query
+    query = solo_reales(Jugador.query, Jugador)
     if equipo_id is not None:
         query = query.filter(Jugador.equipo_id == equipo_id)
     if categoria:

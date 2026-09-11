@@ -20,6 +20,7 @@ import { EstadoBadge } from "../../components/ui/Badge";
 import { LoadingState } from "../../components/ui/LoadingState";
 import { ErrorState } from "../../components/ui/ErrorState";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { useDialogo } from "../../components/ui/useDialogo";
 
 interface FormState {
   equipo_local_id: string;
@@ -53,6 +54,7 @@ export function PartidosAdminPage() {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [mesaDe, setMesaDe] = useState<Partido | null>(null);
+  const { confirmar, pedirTexto, dialogo } = useDialogo();
 
   // El grupo se usa como clave de los equipos elegibles: normalizado siempre.
   const grupoNormalizado = form.grupo.trim().toUpperCase();
@@ -121,18 +123,24 @@ export function PartidosAdminPage() {
   };
 
   const reabrir = async (p: Partido) => {
-    const motivo = prompt(
-      "¿Por qué se reabre esta acta? (queda registrado en las observaciones)\n\n" +
-        "El partido vuelve a EN CURSO, deja de verse al público y podrás " +
-        "corregir los eventos desde la planilla. Luego hay que finalizarlo de nuevo.",
-    );
-    if (motivo === null) return;
-    if (!motivo.trim()) {
-      setAlert({ tone: "error", message: "Indicá el motivo para reabrir el acta." });
-      return;
-    }
+    const motivo = await pedirTexto({
+      titulo: "Reabrir acta",
+      mensaje: (
+        <>
+          El partido vuelve a <strong>EN CURSO</strong>, deja de verse al
+          público y vas a poder corregir los eventos desde la planilla. Después
+          hay que finalizarlo de nuevo.
+        </>
+      ),
+      label: "Motivo (queda registrado en las observaciones)",
+      placeholder: "Ej: gol mal asignado en el minuto 24",
+      requerido: true,
+      confirmar: "Reabrir",
+      tono: "secondary",
+    });
+    if (!motivo) return;
     try {
-      await partidosApi.reabrir(p.id, motivo.trim());
+      await partidosApi.reabrir(p.id, motivo);
       setAlert({
         tone: "success",
         message:
@@ -145,7 +153,15 @@ export function PartidosAdminPage() {
   };
 
   const eliminar = async (p: Partido) => {
-    if (!confirm("¿Eliminar este partido?")) return;
+    if (
+      !(await confirmar({
+        titulo: "Eliminar partido",
+        mensaje: `Se eliminará ${nombre(p.equipo_local_id)} vs ${nombre(p.equipo_visitante_id)} y todo lo que tenga registrado.`,
+        confirmar: "Eliminar",
+        tono: "danger",
+      }))
+    )
+      return;
     try {
       await partidosApi.remove(p.id);
       setAlert({ tone: "success", message: "Partido eliminado." });
@@ -400,6 +416,8 @@ export function PartidosAdminPage() {
           </div>
         </form>
       </Modal>
+
+      {dialogo}
 
       <MesaModal
         partido={mesaDe}

@@ -12,6 +12,7 @@ import { LoadingState } from "../../components/ui/LoadingState";
 import { ErrorState } from "../../components/ui/ErrorState";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { StandingsTable } from "../../components/handball/StandingsTable";
+import { useAutoRefresco } from "../../hooks/useAutoRefresco";
 
 interface Data {
   posiciones: PosicionFila[];
@@ -32,7 +33,7 @@ export function EstadisticasPage() {
   const [categoria, setCategoria] = useState<Categoria | "">("");
   const [grupo, setGrupo] = useState<string>("");
 
-  const { data, loading, error, reload } = useAsync<Data>(
+  const { data, loading, error, reload, refrescar } = useAsync<Data>(
     async () => {
       const cat = categoria || undefined;
       const [posiciones, equipos] = await Promise.all([
@@ -43,6 +44,9 @@ export function EstadisticasPage() {
     },
     [categoria],
   );
+
+  // Solo cambia cuando finaliza un partido; no hace falta insistir tan seguido.
+  useAutoRefresco(refrescar, { intervalo: 60_000 });
 
   // Estructura Categoría -> Grupos. Se muestran TODAS las categorías del torneo
   // (incluidas las que aún no tienen equipos, p. ej. Infantil Femenino).

@@ -223,6 +223,56 @@ def _register_cli(app):
             f"finales el {r['finales']}"
         )
 
+    @app.cli.command("limpiar-demo")
+    @click.option(
+        "--confirmar",
+        is_flag=True,
+        help="Borra de verdad. Sin este flag solo muestra qué borraría.",
+    )
+    def limpiar_demo_cmd(confirmar):
+        """Borra los datos de la demo (origen no nulo). Simula si no se confirma."""
+        conteo = seed_demo_service.contar_demo()
+        total = sum(conteo.values())
+
+        if total == 0:
+            click.echo("No hay datos de demo: la base ya está limpia.")
+            return
+
+        click.echo("Marcado como demo:")
+        for nombre, n in conteo.items():
+            click.echo(f"    {nombre:11} {n}")
+
+        # Un equipo demo usado por un partido real rompería la clave foránea.
+        conflictos = seed_demo_service.equipos_demo_en_uso_real()
+        if conflictos:
+            click.echo("")
+            click.echo(
+                "ABORTADO: hay partidos REALES que usan equipos de la demo. "
+                "Corregí esos partidos (o marcá esos equipos como reales) antes "
+                "de limpiar:"
+            )
+            for c in conflictos:
+                click.echo(
+                    f"    partido {c['partido_id']} ({c['fecha']}): "
+                    f"{c['local']} vs {c['visitante']}"
+                )
+            raise SystemExit(1)
+
+        if not confirmar:
+            click.echo("")
+            click.echo(
+                "Simulación: no se borró nada. Volvé a correrlo con --confirmar "
+                "para borrarlo de verdad (hacé un respaldo antes: "
+                "ver docs/DB_BACKUP_RESTORE.md)."
+            )
+            return
+
+        borrado = seed_demo_service.limpiar_demo()
+        click.echo("")
+        click.echo("Borrado:")
+        for nombre, n in borrado.items():
+            click.echo(f"    {nombre:16} {n}")
+
     @app.cli.command("validar-datos")
     def validar_datos_cmd():
         """Valida consistencia: categorías, grupos, planteles y dorsales."""

@@ -25,3 +25,9 @@ MAX_GOLES_POR_EQUIPO = 50             # límite de goles por equipo/partido
 MAX_TIEMPOS_MUERTOS = 3               # tiempos muertos por equipo/partido
 MAX_AMONESTACIONES_JUGADOR = 1        # amonestaciones (amarilla) por jugador/partido
 EXCLUSIONES_PARA_DESCALIFICAR = 3     # a la 3ª exclusión de 2min => descalificación
+
+# Longitud mínima de la contraseña de un planillero. Con 4 caracteres y un
+# login sin freno, adivinarla era trivial; el freno vive en utils/rate_limit.py
+# y esto es la otra mitad. Solo aplica al crear o cambiar una contraseña: las
+# que ya existen siguen funcionando.
+MIN_PASSWORD_PLANILLERO = 8

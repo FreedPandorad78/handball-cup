@@ -1,13 +1,13 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { Button } from "../components/ui/Button";
+import { LOGO_MHC } from "../lib/marca";
 
 const ROL_LABEL: Record<string, string> = {
   ADMIN: "Organizador",
   PLANILLERO: "Planillero",
 };
 
-const LOGO = "https://plotcom.com/mhc2023/appmhc/logoTrans.png";
 
 /** Layout mínimo para el planillero: solo su panel de planilla. */
 export function StaffLayout() {
@@ -24,7 +24,7 @@ export function StaffLayout() {
       <header className="sticky top-0 z-30 bg-navy text-cream">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-3">
           <div className="flex items-center gap-2">
-            <img src={LOGO} alt="MHC" className="h-8 w-auto" />
+            <img src={LOGO_MHC} alt="MHC" className="h-8 w-auto" />
             <span className="heading text-lg leading-none">Planilla</span>
           </div>
           <div className="flex items-center gap-2 sm:gap-3">

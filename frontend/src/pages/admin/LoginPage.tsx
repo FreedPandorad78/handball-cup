@@ -4,8 +4,8 @@ import { useAuth } from "../../hooks/useAuth";
 import { getErrorMessage } from "../../api/client";
 import { Button } from "../../components/ui/Button";
 import { Input } from "../../components/ui/Input";
+import { LOGO_MHC } from "../../lib/marca";
 
-const LOGO = "https://plotcom.com/mhc2023/appmhc/logoTrans.png";
 
 interface LocationState {
   from?: { pathname: string };
@@ -48,7 +48,7 @@ export function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-navy px-4">
       <div className="w-full max-w-sm">
         <div className="mb-6 flex flex-col items-center text-center">
-          <img src={LOGO} alt="Medellín Handball Cup" className="h-16 w-auto" />
+          <img src={LOGO_MHC} alt="Medellín Handball Cup" className="h-16 w-auto" />
           <h1 className="heading mt-3 text-3xl text-cream">Ingreso staff</h1>
           <p className="text-sm text-cream/60">
             Administración y planilleros · Medellín Handball Cup

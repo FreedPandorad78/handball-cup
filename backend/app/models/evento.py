@@ -14,9 +14,15 @@ class Evento(db.Model):
     __tablename__ = "eventos"
 
     id = db.Column(db.Integer, primary_key=True)
-    partido_id = db.Column(db.Integer, db.ForeignKey("partidos.id"), nullable=False)
-    jugador_id = db.Column(db.Integer, db.ForeignKey("jugadores.id"), nullable=True)
-    equipo_id = db.Column(db.Integer, db.ForeignKey("equipos.id"), nullable=False)
+    partido_id = db.Column(
+        db.Integer, db.ForeignKey("partidos.id"), nullable=False, index=True
+    )
+    jugador_id = db.Column(
+        db.Integer, db.ForeignKey("jugadores.id"), nullable=True, index=True
+    )
+    equipo_id = db.Column(
+        db.Integer, db.ForeignKey("equipos.id"), nullable=False, index=True
+    )
     tipo = db.Column(
         db.Enum(TipoEventoEnum, native_enum=False, length=20), nullable=False
     )

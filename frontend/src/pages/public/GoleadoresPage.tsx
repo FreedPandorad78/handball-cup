@@ -11,6 +11,7 @@ import { LoadingState } from "../../components/ui/LoadingState";
 import { ErrorState } from "../../components/ui/ErrorState";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { TopScorersTable } from "../../components/handball/TopScorersTable";
+import { useAutoRefresco } from "../../hooks/useAutoRefresco";
 
 interface Data {
   goleadores: Goleador[];
@@ -23,7 +24,7 @@ export function GoleadoresPage() {
   const [categoria, setCategoria] = useState<Categoria | "">("");
   const [grupo, setGrupo] = useState<string>("");
 
-  const { data, loading, error, reload } = useAsync<Data>(
+  const { data, loading, error, reload, refrescar } = useAsync<Data>(
     async () => {
       const cat = categoria || undefined;
       const [goleadores, equipos] = await Promise.all([
@@ -34,6 +35,9 @@ export function GoleadoresPage() {
     },
     [categoria, grupo],
   );
+
+  // Solo cambia cuando finaliza un partido; no hace falta insistir tan seguido.
+  useAutoRefresco(refrescar, { intervalo: 60_000 });
 
   const gruposDisponibles = useMemo(() => {
     const s = new Set((data?.equipos ?? []).map((e) => e.grupo));

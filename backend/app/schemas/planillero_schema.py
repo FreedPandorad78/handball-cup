@@ -1,4 +1,5 @@
 from app.schemas import require_json
+from app.utils.constants import MIN_PASSWORD_PLANILLERO
 from app.utils.errors import ValidationError
 
 
@@ -23,12 +24,19 @@ def _validate(data, errors, partial):
 
     if not partial:
         password = data.get("password")
-        if not isinstance(password, str) or len(password) < 4:
-            errors["password"] = "La contraseña debe tener al menos 4 caracteres"
+        if not isinstance(password, str) or len(password) < MIN_PASSWORD_PLANILLERO:
+            errors["password"] = (
+                f"La contraseña debe tener al menos {MIN_PASSWORD_PLANILLERO} caracteres"
+            )
         else:
             cleaned["password"] = password
     elif "password" in data and data.get("password"):
-        cleaned["password"] = data["password"]
+        if len(data["password"]) < MIN_PASSWORD_PLANILLERO:
+            errors["password"] = (
+                f"La contraseña debe tener al menos {MIN_PASSWORD_PLANILLERO} caracteres"
+            )
+        else:
+            cleaned["password"] = data["password"]
 
     if "activo" in data:
         cleaned["activo"] = bool(data.get("activo"))

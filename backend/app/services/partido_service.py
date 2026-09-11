@@ -1,11 +1,14 @@
 import os
 from datetime import datetime, timezone
 
+from sqlalchemy.orm import joinedload, selectinload
+
 from app.extensions import db
 from app.models import Evento, Partido, PartidoPlanillero, TiempoMuerto
 from app.models.partido import EstadoPartidoEnum
 from app.services.equipo_service import get_equipo_or_404
 from app.utils.auth import exigir_acceso_al_partido
+from app.utils.demo import solo_reales
 from app.utils.constants import TRANSICIONES_ESTADO
 from app.utils.errors import ConflictError, NotFoundError, ValidationError
 
@@ -22,7 +25,7 @@ def list_partidos(
     public=False,
     planillero_id=None,
 ):
-    query = Partido.query
+    query = solo_reales(Partido.query, Partido)
     if planillero_id is not None:
         # Los partidos de la mesa de este planillero. Incluye los que todavía no
         # tienen mesa asignada, por el mismo motivo que exigir_acceso_al_partido
@@ -42,7 +45,23 @@ def list_partidos(
         query = query.filter(Partido.estado == estado)
     if fecha is not None:
         query = query.filter(Partido.fecha == fecha)
-    partidos = query.order_by(Partido.fecha.asc(), Partido.hora.asc()).all()
+    # to_dict() serializa ambos equipos, los árbitros y la mesa. Sin esto cada
+    # partido dispara sus propias consultas: listar el fixture completo pasaba
+    # de 52 queries. Los equipos van con joinedload (uno a uno) y las
+    # colecciones con selectinload, que las trae en una consulta aparte en vez
+    # de multiplicar filas en un producto cartesiano.
+    partidos = (
+        query.options(
+            joinedload(Partido.equipo_local),
+            joinedload(Partido.equipo_visitante),
+            selectinload(Partido.arbitros),
+            selectinload(Partido.planilleros_asignados).joinedload(
+                PartidoPlanillero.planillero
+            ),
+        )
+        .order_by(Partido.fecha.asc(), Partido.hora.asc())
+        .all()
+    )
     return [p.to_dict(public=public) for p in partidos]
 
 

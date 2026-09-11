@@ -6,8 +6,12 @@ class TiempoMuerto(db.Model):
     __tablename__ = "tiempos_muertos"
 
     id = db.Column(db.Integer, primary_key=True)
-    partido_id = db.Column(db.Integer, db.ForeignKey("partidos.id"), nullable=False)
-    equipo_id = db.Column(db.Integer, db.ForeignKey("equipos.id"), nullable=False)
+    partido_id = db.Column(
+        db.Integer, db.ForeignKey("partidos.id"), nullable=False, index=True
+    )
+    equipo_id = db.Column(
+        db.Integer, db.ForeignKey("equipos.id"), nullable=False, index=True
+    )
     numero = db.Column(db.Integer, nullable=False)  # 1..3 por equipo
     minuto = db.Column(db.Integer, nullable=False)
     # Ver Evento.client_event_id: idempotencia para los reintentos en cancha.

@@ -2,7 +2,6 @@ import { Link } from "react-router-dom";
 import { partidosApi } from "../../api/partidosApi";
 import { estadisticasApi } from "../../api/estadisticasApi";
 import { galeriaApi } from "../../api/galeriaApi";
-import { equiposApi } from "../../api/equiposApi";
 import type {
   GaleriaFoto,
   Goleador,
@@ -22,6 +21,7 @@ import { Reveal } from "../../components/ui/Reveal";
 import { MatchCard } from "../../components/handball/MatchCard";
 import { TeamCrest } from "../../components/handball/TeamCrest";
 import { iniciales, formatFecha } from "../../lib/format";
+import { useAutoRefresco } from "../../hooks/useAutoRefresco";
 
 interface HomeStats {
   equipos: number;
@@ -43,24 +43,22 @@ interface HomeData {
 }
 
 export function HomePage() {
-  const { data, loading, error, reload } = useAsync<HomeData>(async () => {
-    const [enVivo, programados, posiciones, goleadores, fotos, equipos, finalizados] =
+  const { data, loading, error, reload, refrescar } = useAsync<HomeData>(async () => {
+    // Los contadores y el rango de fechas salen de /estadisticas/resumen. Antes
+    // se bajaba el fixture completo y la lista de equipos solo para contarlos:
+    // ~103 KB para mostrar tres números y dos fechas.
+    const [enVivo, programados, posiciones, goleadores, fotos, resumen] =
       await Promise.all([
         partidosApi.list({ estado: "EN_CURSO" }),
         partidosApi.list({ estado: "PROGRAMADO" }),
         estadisticasApi.posiciones(),
         estadisticasApi.goleadores(undefined, 8),
         galeriaApi.list().catch(() => []),
-        equiposApi.list().catch(() => []),
-        partidosApi.list({ estado: "FINALIZADO" }).catch(() => []),
+        estadisticasApi.resumen(),
       ]);
 
-    const categorias = CATEGORIAS.filter((c) =>
-      equipos.some((e) => e.categoria === c),
-    );
-    const fechas = [...enVivo, ...programados, ...finalizados]
-      .map((p) => p.fecha)
-      .sort();
+    // Se filtra sobre CATEGORIAS para conservar el orden canónico.
+    const categorias = CATEGORIAS.filter((c) => resumen.categorias.includes(c));
 
     return {
       enVivo,
@@ -70,15 +68,17 @@ export function HomePage() {
       fotos: fotos.slice(0, 6),
       heroFoto: fotos[0]?.image_url ?? null,
       stats: {
-        equipos: equipos.length,
-        jugados: finalizados.length,
-        goles: posiciones.reduce((s, f) => s + f.gf, 0),
+        equipos: resumen.equipos,
+        jugados: resumen.partidos_jugados,
+        goles: resumen.goles,
       },
       categorias,
-      fechaInicio: fechas[0] ?? null,
-      fechaFin: fechas[fechas.length - 1] ?? null,
+      fechaInicio: resumen.fecha_inicio,
+      fechaFin: resumen.fecha_fin,
     };
   }, []);
+
+  useAutoRefresco(refrescar);
 
   if (loading) return <LoadingState />;
   if (error) return <ErrorState message={error} onRetry={reload} />;

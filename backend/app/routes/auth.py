@@ -1,10 +1,24 @@
+import hmac
+
 from flask import Blueprint, request, jsonify, current_app
 from flask_jwt_extended import create_access_token
 
 from app.models import Planillero
+from app.utils import rate_limit
 from app.utils.auth import ROL_ADMIN, ROL_PLANILLERO
 
 auth_bp = Blueprint("auth", __name__)
+
+
+def _clave_intento(username):
+    """Identifica el intento por IP + usuario.
+
+    Por IP sola, todos los planilleros detrás del wifi del coliseo comparten
+    cupo y se bloquean entre ellos. Por usuario solo, cualquiera puede dejar
+    afuera al organizador fallando a propósito con su usuario.
+    """
+    ip = request.headers.get("X-Forwarded-For", request.remote_addr or "?")
+    return f"{ip.split(',')[0].strip()}|{username.lower()}"
 
 
 @auth_bp.post("/auth/login")
@@ -19,10 +33,30 @@ def login():
     if not username or not password:
         return jsonify({"error": "username y password son requeridos"}), 400
 
+    clave = _clave_intento(username)
+    espera = rate_limit.segundos_de_bloqueo(clave)
+    if espera:
+        minutos = max(1, round(espera / 60))
+        return (
+            jsonify(
+                {
+                    "error": (
+                        "Demasiados intentos fallidos. Esperá "
+                        f"{minutos} minuto(s) y volvé a intentar."
+                    )
+                }
+            ),
+            429,
+            {"Retry-After": str(espera)},
+        )
+
     # 1) Admin principal (definido por variables de entorno).
     admin_username = current_app.config["ADMIN_USERNAME"]
     admin_password = current_app.config["ADMIN_PASSWORD"]
-    if username == admin_username and password == admin_password:
+    # compare_digest y no ==: evita filtrar la contraseña por el tiempo que
+    # tarda la comparación en cortarse en el primer carácter distinto.
+    if username == admin_username and hmac.compare_digest(password, admin_password):
+        rate_limit.limpiar(clave)
         token = create_access_token(
             identity=username, additional_claims={"role": ROL_ADMIN}
         )
@@ -33,6 +67,7 @@ def login():
     # 2) Planillero (usuario de base de datos, activo).
     planillero = Planillero.query.filter_by(username=username, activo=True).first()
     if planillero and planillero.check_password(password):
+        rate_limit.limpiar(clave)
         token = create_access_token(
             identity=username,
             additional_claims={"role": ROL_PLANILLERO, "planillero_id": planillero.id},
@@ -41,4 +76,5 @@ def login():
             {"access_token": token, "token_type": "bearer", "role": ROL_PLANILLERO}
         ), 200
 
+    rate_limit.registrar_fallo(clave)
     return jsonify({"error": "Credenciales inválidas"}), 401

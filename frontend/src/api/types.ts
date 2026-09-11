@@ -215,6 +215,17 @@ export interface TiempoMuerto {
   created_at: string | null;
 }
 
+/** Cifras agregadas del torneo (GET /estadisticas/resumen). */
+export interface ResumenTorneo {
+  equipos: number;
+  jugadores: number;
+  partidos_jugados: number;
+  goles: number;
+  categorias: Categoria[];
+  fecha_inicio: string | null;
+  fecha_fin: string | null;
+}
+
 export interface GaleriaFoto {
   id: number;
   anio: number;

@@ -2,6 +2,7 @@ from app.extensions import db
 from app.models import PartidoPlanillero, Planillero, RolMesaEnum
 from app.models.partido import EstadoPartidoEnum
 from app.services.partido_service import get_partido_or_404
+from app.utils.constants import MIN_PASSWORD_PLANILLERO
 from app.utils.errors import ConflictError, NotFoundError, ValidationError
 
 
@@ -45,9 +46,14 @@ def update_planillero(planillero_id, data):
             raise ConflictError("Ya existe un planillero con ese usuario")
         p.username = data["username"]
     if data.get("password"):
-        if len(data["password"]) < 4:
+        if len(data["password"]) < MIN_PASSWORD_PLANILLERO:
             raise ValidationError(
-                details={"password": "La contraseña debe tener al menos 4 caracteres"}
+                details={
+                    "password": (
+                        "La contraseña debe tener al menos "
+                        f"{MIN_PASSWORD_PLANILLERO} caracteres"
+                    )
+                }
             )
         p.set_password(data["password"])
     db.session.commit()

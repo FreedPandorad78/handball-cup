@@ -15,6 +15,7 @@ import { EstadoBadge } from "../../components/ui/Badge";
 import { LoadingState } from "../../components/ui/LoadingState";
 import { ErrorState } from "../../components/ui/ErrorState";
 import { TeamCrest } from "../../components/handball/TeamCrest";
+import { useAutoRefresco } from "../../hooks/useAutoRefresco";
 
 const ICONO_EVENTO: Record<string, string> = {
   GOL: "⚽",
@@ -46,10 +47,16 @@ export function PartidoDetallePage() {
   const volverA = desde && ORIGENES[desde] ? desde : "/fixture";
   const volverLabel = ORIGENES[volverA] ?? "Volver al fixture";
   const partidoId = Number(id);
-  const { data, loading, error, reload } = useAsync(
+  const { data, loading, error, reload, refrescar } = useAsync(
     () => partidosApi.detalle(partidoId),
     [partidoId],
   );
+
+  // Un acta cerrada ya no cambia: no tiene sentido seguir consultándola.
+  useAutoRefresco(refrescar, {
+    intervalo: 20_000,
+    activo: data?.estado !== "FINALIZADO",
+  });
 
   if (loading) return <LoadingState />;
   if (error) return <ErrorState message={error} onRetry={reload} />;

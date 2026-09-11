@@ -1,8 +1,8 @@
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { Button } from "../components/ui/Button";
+import { LOGO_MHC } from "../lib/marca";
 
-const LOGO = "https://plotcom.com/mhc2023/appmhc/logoTrans.png";
 
 const NAV = [
   { to: "/admin/dashboard", label: "Dashboard" },
@@ -30,7 +30,7 @@ export function AdminLayout() {
       <header className="sticky top-0 z-30 bg-navy text-cream">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
           <div className="flex items-center gap-2">
-            <img src={LOGO} alt="MHC" className="h-8 w-auto" />
+            <img src={LOGO_MHC} alt="MHC" className="h-8 w-auto" />
             <span className="heading text-lg leading-none">Panel Admin</span>
           </div>
           <div className="flex items-center gap-3">

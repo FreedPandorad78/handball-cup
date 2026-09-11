@@ -12,6 +12,7 @@ import { LoadingState } from "../../components/ui/LoadingState";
 import { ErrorState } from "../../components/ui/ErrorState";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { MatchCard } from "../../components/handball/MatchCard";
+import { useAutoRefresco } from "../../hooks/useAutoRefresco";
 
 export function FixturePage() {
   const [categoria, setCategoria] = useState<Categoria | "">("");
@@ -21,7 +22,7 @@ export function FixturePage() {
 
   // Se filtra por categoría/estado/fecha en el backend; el grupo se aplica en
   // cliente para poder derivar las opciones de grupo disponibles.
-  const { data, loading, error, reload } = useAsync(
+  const { data, loading, error, reload, refrescar } = useAsync(
     () =>
       partidosApi.list({
         categoria: categoria || undefined,
@@ -30,6 +31,8 @@ export function FixturePage() {
       }),
     [categoria, estado, fecha],
   );
+
+  useAutoRefresco(refrescar);
 
   const gruposDisponibles = useMemo(() => {
     const set = new Set((data ?? []).map((p) => p.grupo).filter(Boolean));

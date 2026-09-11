@@ -57,7 +57,7 @@ class PartidoPlanillero(db.Model):
         db.Integer, db.ForeignKey("partidos.id"), primary_key=True
     )
     planillero_id = db.Column(
-        db.Integer, db.ForeignKey("planilleros.id"), primary_key=True
+        db.Integer, db.ForeignKey("planilleros.id"), primary_key=True, index=True
     )
     rol = db.Column(
         db.Enum(RolMesaEnum, native_enum=False, length=20), nullable=False
