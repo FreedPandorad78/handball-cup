@@ -7,7 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { authApi, type Rol } from "../api/authApi";
-import { TOKEN_KEY } from "../api/client";
+import { EVENTO_SESION_CAIDA, TOKEN_KEY } from "../api/client";
 
 export interface AuthContextValue {
   token: string | null;
@@ -70,6 +70,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUsername(me.identity);
     setRole(me.role);
     return me.role;
+  }, []);
+
+  // El backend puede invalidar la sesión en cualquier momento (token vencido,
+  // planillero desactivado). Cuando pasa, se cierra sesión acá para que la
+  // ruta protegida redirija al login en vez de dejar un panel que no funciona.
+  useEffect(() => {
+    const alCaer = () => {
+      setToken(null);
+      setUsername(null);
+      setRole(null);
+    };
+    window.addEventListener(EVENTO_SESION_CAIDA, alCaer);
+    return () => window.removeEventListener(EVENTO_SESION_CAIDA, alCaer);
   }, []);
 
   const logout = useCallback(() => {

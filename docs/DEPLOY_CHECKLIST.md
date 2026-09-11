@@ -58,6 +58,11 @@ TEST_DATABASE_URL="postgresql://postgres:TU_PASSWORD@localhost:5432/handball_cup
 
 En el panel de Render (**no** en archivos dentro del servidor):
 
+> **Plan de Render:** el plan `free` duerme el servicio tras ~15 min sin
+> tráfico y despertarlo tarda cerca de un minuto. En pleno torneo eso es el
+> primer planillero de la mañana esperando frente a la cancha. Producción debe
+> estar en plan pago los días de competencia.
+
 | Variable | Obligatoria | Nota |
 | -------- | ----------- | ---- |
 | `FLASK_ENV` | Sí | `staging` o `production` |
@@ -67,7 +72,7 @@ En el panel de Render (**no** en archivos dentro del servidor):
 | `ADMIN_USERNAME` | Sí | |
 | `ADMIN_PASSWORD` | Sí | fuerte, distinto entre staging y prod |
 | `CORS_ORIGINS` | Sí en la práctica | dominio de Vercel. **Nunca `*`** |
-| `DB_POOL_SIZE` | No | por defecto 5 |
+| `DB_POOL_SIZE` | No | 10 en `render.yaml`: al menos tantas como hilos de gunicorn |
 | `SEED_PLANILLERO_*` | No | **no usar en producción** |
 | `OCULTAR_DATOS_DEMO` | Ver §4.1 | `1` para dejar de servir los datos de la demo |
 | `JWT_EXPIRES_SECONDS` | No | 12 h por defecto (una jornada de torneo) |
@@ -97,6 +102,7 @@ flask --app run:app db current   # confirmar que quedó en head
 
 - [ ] Staging en `head`
 - [ ] Producción en `head`
+- [ ] `curl $API/health/db` devuelve 200 con `"migraciones": "al día"`
 - [ ] **Backup previo** si el deploy trae migraciones (ver `DB_BACKUP_RESTORE.md`)
 
 ---
@@ -150,7 +156,13 @@ curl $API/estadisticas/resumen   # cifras de la portada
 ```
 
 - [ ] Todos responden 200
-- [ ] `/health/db` reporta `postgresql`
+- [ ] `/health/db` reporta `postgresql` **y `"migraciones": "al día"`**
+
+> `/health/db` ahora falla con **503** si la base no tiene esquema o si le
+> faltan migraciones, y dice qué revisión tiene y cuál espera. Antes devolvía
+> 200 con solo poder conectarse: en el plan free —donde `preDeployCommand` no
+> corre— el servicio quedaba «Live» en Render mientras todos los endpoints
+> devolvían 500. Es la primera verificación después de cada deploy.
 - [ ] `/estadisticas/resumen` devuelve los contadores esperados (la portada
       depende de este endpoint)
 
@@ -177,6 +189,8 @@ En producción los planilleros **no** se siembran: se crean desde el panel
 - [ ] Credenciales incorrectas devuelven 401
 - [ ] Tras 10 intentos fallidos seguidos, el login responde **429** con
       `Retry-After` (freno de fuerza bruta; un login correcto lo limpia)
+- [ ] Desactivar un planillero **con la sesión abierta** lo saca al login en su
+      siguiente acción (la revocación es inmediata, no espera a que expire)
 
 ---
 

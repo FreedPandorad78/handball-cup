@@ -90,3 +90,86 @@ def test_contrasena_corta_rechazada_al_actualizar(client, auth):
         f"/api/v1/planilleros/{pid}", headers=auth, json={"password": "123"}
     )
     assert r.status_code == 422
+
+
+# --- Revocación de sesión ------------------------------------------------
+
+def _crear_planillero(app, username="ana", password="clave-larga-1"):
+    from app.extensions import db
+    from app.models import Planillero
+
+    with app.app_context():
+        p = Planillero(nombre="Ana", username=username)
+        p.set_password(password)
+        db.session.add(p)
+        db.session.commit()
+        return p.id
+
+
+def _desactivar(app, planillero_id):
+    from app.extensions import db
+    from app.models import Planillero
+
+    with app.app_context():
+        db.session.get(Planillero, planillero_id).activo = False
+        db.session.commit()
+
+
+def test_desactivar_un_planillero_corta_su_sesion_en_curso(client, app, seed):
+    """El token ya emitido deja de servir, sin esperar a que expire."""
+    pid = _crear_planillero(app)
+    token = _login(client, "ana", "clave-larga-1").get_json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    evento = {
+        "partido_id": seed["p"],
+        "equipo_id": seed["e1"],
+        "jugador_id": seed["j1"],
+        "tipo": "GOL",
+        "minuto": 5,
+    }
+    assert client.post("/api/v1/eventos", headers=headers, json=evento).status_code == 201
+
+    _desactivar(app, pid)
+
+    rechazado = client.post("/api/v1/eventos", headers=headers, json=evento)
+    assert rechazado.status_code == 401
+    assert "desactivado" in rechazado.get_json()["error"]["message"]
+
+
+def test_la_revocacion_tambien_aplica_a_protected_me(client, app):
+    """Si no, el frontend lo daría por logueado y fallaría en cada acción."""
+    pid = _crear_planillero(app)
+    token = _login(client, "ana", "clave-larga-1").get_json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    assert client.get("/api/v1/protected/me", headers=headers).status_code == 200
+    _desactivar(app, pid)
+    assert client.get("/api/v1/protected/me", headers=headers).status_code == 401
+
+
+def test_borrar_un_planillero_tambien_invalida_su_token(client, app):
+    from app.extensions import db
+    from app.models import Planillero
+
+    pid = _crear_planillero(app)
+    token = _login(client, "ana", "clave-larga-1").get_json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    with app.app_context():
+        db.session.delete(db.session.get(Planillero, pid))
+        db.session.commit()
+
+    assert client.get("/api/v1/protected/me", headers=headers).status_code == 401
+
+
+def test_el_admin_no_se_ve_afectado(client):
+    """El ADMIN vive en variables de entorno: no se le consulta la base."""
+    token = _login(client, "admin", "secret-password-123456789012345").get_json()[
+        "access_token"
+    ]
+    r = client.get(
+        "/api/v1/protected/me", headers={"Authorization": f"Bearer {token}"}
+    )
+    assert r.status_code == 200
+    assert r.get_json()["role"] == "ADMIN"

@@ -274,6 +274,33 @@ Las contraseñas de planillero exigen al menos
 `MIN_PASSWORD_PLANILLERO` (8) caracteres, solo al crearlas o cambiarlas: las que
 ya existen siguen funcionando.
 
+### Revocar la sesión de un planillero
+
+`activo` se revisa en **cada petición**, no solo al hacer login
+(`register_jwt_handlers` en `app/utils/errors.py`). Desactivar o borrar a un
+planillero desde el panel le corta el acceso al instante: su token deja de
+servir aunque todavía no haya expirado, y el frontend lo manda al login.
+
+Importa porque la sesión dura 12 horas: sin esto, un celular perdido a media
+mañana seguía pudiendo modificar actas hasta la noche. Cuesta una lectura por
+clave primaria en cada petición autenticada de un planillero; los ADMIN no la
+pagan, porque su usuario vive en variables de entorno y no en la base.
+
+### Concurrencia: un worker con hilos
+
+```
+gunicorn run:app --bind 0.0.0.0:$PORT --workers 1 --threads 8 --timeout 60
+```
+
+**Un worker con hilos, no varios workers.** Sin `--threads`, gunicorn usa un
+worker síncrono que atiende una petición a la vez: con el auto-refresco del
+sitio público (cada visitante pide de nuevo cada 30 s) eso se satura rápido.
+
+Y no se suben los *workers* porque el freno de fuerza bruta cuenta en memoria
+del proceso: con N workers el límite real se multiplica por N. Un solo proceso
+mantiene el contador único, y los hilos dan la concurrencia. `DB_POOL_SIZE`
+debe cubrir a los hilos (10 en `render.yaml`).
+
 ## Mesa de control: los 2 planilleros de un partido
 
 Un partido de balonmano se lleva entre dos personas en la mesa, con tareas
