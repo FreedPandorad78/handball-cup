@@ -134,7 +134,10 @@ export function FixturePage() {
                     <div className="space-y-4">
                       {g.fechas.map((f) => (
                         <div key={f.fecha}>
-                          <p className="mb-2 border-b border-navy/10 pb-1 text-sm font-semibold capitalize text-navy/70">
+                          {/* Sin `capitalize`: formatFechaLarga ya entrega
+                              «Viernes 7 de agosto», y la clase lo convertía en
+                              «Viernes 7 De Agosto». */}
+                          <p className="mb-2 border-b border-navy/10 pb-1 text-sm font-semibold text-navy/70">
                             {formatFechaLarga(f.fecha)}
                           </p>
                           <div className="grid gap-4 sm:grid-cols-2">

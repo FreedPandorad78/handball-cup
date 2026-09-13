@@ -1,15 +1,17 @@
 import type { PosicionFila } from "../../api/types";
 import { EmptyState } from "../ui/EmptyState";
 
+// Orden convencional de una tabla de posiciones: jugados, ganados, empatados,
+// perdidos. Estaba PG-PP-PE, con los empates al final.
 const COLS = [
-  { key: "pj", label: "PJ" },
-  { key: "pg", label: "PG" },
-  { key: "pp", label: "PP" },
-  { key: "pe", label: "PE" },
-  { key: "gf", label: "GF" },
-  { key: "gc", label: "GC" },
-  { key: "dg", label: "DG" },
-  { key: "pts", label: "PTS" },
+  { key: "pj", label: "PJ", titulo: "Partidos jugados" },
+  { key: "pg", label: "PG", titulo: "Partidos ganados" },
+  { key: "pe", label: "PE", titulo: "Partidos empatados" },
+  { key: "pp", label: "PP", titulo: "Partidos perdidos" },
+  { key: "gf", label: "GF", titulo: "Goles a favor" },
+  { key: "gc", label: "GC", titulo: "Goles en contra" },
+  { key: "dg", label: "DG", titulo: "Diferencia de goles" },
+  { key: "pts", label: "PTS", titulo: "Puntos" },
 ] as const;
 
 export function StandingsTable({ filas }: { filas: PosicionFila[] }) {
@@ -33,6 +35,11 @@ export function StandingsTable({ filas }: { filas: PosicionFila[] }) {
               <th
                 key={c.key}
                 className="w-9 px-1 py-2 text-center font-semibold"
+                // Las siglas no se entienden solas; `abbr` las expone al lector
+                // de pantalla y `title` al pasar el cursor.
+                abbr={c.titulo}
+                title={c.titulo}
+                scope="col"
               >
                 {c.label}
               </th>

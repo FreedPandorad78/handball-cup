@@ -8,10 +8,18 @@ export function TeamCard({
   equipo,
   onSelect,
   selected = false,
+  mostrarContexto = true,
 }: {
   equipo: Equipo;
   onSelect?: (equipo: Equipo) => void;
   selected?: boolean;
+  /**
+   * Muestra los badges de categoría y grupo. Se apaga cuando la lista ya está
+   * agrupada por esos dos criterios: repetirlos en cada tarjeta ocupaba más
+   * espacio que el propio nombre del equipo, que es lo único que distingue una
+   * tarjeta de la siguiente.
+   */
+  mostrarContexto?: boolean;
 }) {
   const interactivo = Boolean(onSelect);
   return (
@@ -31,15 +39,22 @@ export function TeamCard({
       }}
     >
       <div className="flex items-center gap-3">
-        <TeamCrest nombre={equipo.nombre} logoUrl={equipo.logo_url} size="lg" />
+        <TeamCrest
+          nombre={equipo.nombre}
+          logoUrl={equipo.logo_url}
+          color={equipo.color}
+          size="lg"
+        />
         <div className="min-w-0">
           <h3 className="heading text-xl leading-tight text-navy">
             {equipo.nombre}
           </h3>
-          <div className="mt-1 flex flex-wrap gap-1.5">
-            <Badge tone="gold">{CATEGORIA_LABEL[equipo.categoria]}</Badge>
-            {equipo.grupo && <Badge tone="neutral">Grupo {equipo.grupo}</Badge>}
-          </div>
+          {mostrarContexto && (
+            <div className="mt-1 flex flex-wrap gap-1.5">
+              <Badge tone="gold">{CATEGORIA_LABEL[equipo.categoria]}</Badge>
+              {equipo.grupo && <Badge tone="neutral">Grupo {equipo.grupo}</Badge>}
+            </div>
+          )}
         </div>
       </div>
     </Card>

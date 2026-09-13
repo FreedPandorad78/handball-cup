@@ -124,7 +124,11 @@ export function EquiposAdminPage() {
               className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center"
             >
               <div className="flex min-w-0 flex-1 items-center gap-3">
-                <TeamCrest nombre={equipo.nombre} logoUrl={equipo.logo_url} />
+                <TeamCrest
+                  nombre={equipo.nombre}
+                  logoUrl={equipo.logo_url}
+                  color={equipo.color}
+                />
                 <div className="min-w-0">
                   <p className="truncate font-semibold text-navy">
                     {equipo.nombre}

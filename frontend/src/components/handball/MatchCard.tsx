@@ -54,6 +54,7 @@ export function MatchCard({
           <TeamCrest
             nombre={nombreEquipo(partido, "local")}
             logoUrl={partido.equipo_local?.logo_url}
+            color={partido.equipo_local?.color}
           />
           <span className="text-sm font-semibold leading-tight text-navy">
             {nombreEquipo(partido, "local")}
@@ -84,6 +85,7 @@ export function MatchCard({
           <TeamCrest
             nombre={nombreEquipo(partido, "visitante")}
             logoUrl={partido.equipo_visitante?.logo_url}
+            color={partido.equipo_visitante?.color}
           />
           <span className="text-sm font-semibold leading-tight text-navy">
             {nombreEquipo(partido, "visitante")}

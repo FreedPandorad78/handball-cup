@@ -293,6 +293,7 @@ function FeaturedStrip({
           <TeamCrest
             nombre={nombre("local")}
             logoUrl={partido.equipo_local?.logo_url}
+            color={partido.equipo_local?.color}
             size="lg"
           />
           <span className="line-clamp-2 text-xs font-semibold leading-tight text-cream sm:text-sm">
@@ -322,6 +323,7 @@ function FeaturedStrip({
           <TeamCrest
             nombre={nombre("visitante")}
             logoUrl={partido.equipo_visitante?.logo_url}
+            color={partido.equipo_visitante?.color}
             size="lg"
           />
           <span className="line-clamp-2 text-xs font-semibold leading-tight text-cream sm:text-sm">

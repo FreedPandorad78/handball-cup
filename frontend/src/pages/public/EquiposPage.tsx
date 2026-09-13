@@ -105,6 +105,9 @@ export function EquiposPage() {
                           key={equipo.id}
                           equipo={equipo}
                           onSelect={setSeleccionado}
+                          // La lista ya viene agrupada por categoría y grupo:
+                          // repetirlos en cada tarjeta era ruido.
+                          mostrarContexto={false}
                         />
                       ))}
                     </div>
@@ -136,7 +139,12 @@ function RosterDetail({ equipo }: { equipo: Equipo }) {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-3">
-        <TeamCrest nombre={equipo.nombre} logoUrl={equipo.logo_url} size="lg" />
+        <TeamCrest
+          nombre={equipo.nombre}
+          logoUrl={equipo.logo_url}
+          color={equipo.color}
+          size="lg"
+        />
         <div>
           <p className="text-sm text-navy/60">
             {CATEGORIA_LABEL[equipo.categoria]}
