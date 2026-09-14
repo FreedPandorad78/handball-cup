@@ -19,8 +19,12 @@ export function StaffLayout() {
     navigate("/staff/login", { replace: true });
   };
 
+  // Ver AdminLayout: acá la cabecera es de una sola fila, más baja.
   return (
-    <div className="flex min-h-screen flex-col bg-cream">
+    <div
+      className="flex min-h-screen flex-col bg-cream"
+      style={{ ["--alto-cabecera" as string]: "3.75rem" }}
+    >
       <header className="sticky top-0 z-30 bg-navy text-cream">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-3">
           <div className="flex items-center gap-2">

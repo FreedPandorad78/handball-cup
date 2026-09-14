@@ -18,8 +18,8 @@ export function StandingsTable({ filas }: { filas: PosicionFila[] }) {
   if (filas.length === 0) {
     return (
       <EmptyState
-        title="Sin partidos finalizados"
-        message="La tabla se calcula con los partidos finalizados."
+        title="La tabla todavía no arrancó"
+        message="Se calcula con los partidos ya finalizados."
       />
     );
   }

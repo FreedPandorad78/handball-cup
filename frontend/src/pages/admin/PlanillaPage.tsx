@@ -12,10 +12,11 @@ import type {
   TiempoMuerto,
   TipoEvento,
 } from "../../api/types";
-import { ROL_MESA_LABEL } from "../../api/types";
+import { CATEGORIA_LABEL, ROL_MESA_LABEL } from "../../api/types";
 import { useAsync } from "../../hooks/useAsync";
 import { useConexion } from "../../hooks/useConexion";
 import { usePanelRutas } from "../../hooks/usePanelRutas";
+import { textoSobre } from "../../lib/format";
 import { useWakeLock } from "../../hooks/useWakeLock";
 import {
   encolar,
@@ -112,12 +113,26 @@ export function PlanillaPage() {
               }}
               aria-label={`Planillar ${p.equipo_local?.nombre ?? "local"} vs ${p.equipo_visitante?.nombre ?? "visitante"}`}
             >
-              <span className="min-w-0 truncate font-semibold text-navy">
-                {p.equipo_local?.nombre ?? `#${p.equipo_local_id}`} vs{" "}
-                {p.equipo_visitante?.nombre ?? `#${p.equipo_visitante_id}`}
+              {/* La guía del planillero manda verificar el partido por
+                  categoría, hora y cancha —hay equipos con el mismo nombre en
+                  varias categorías— y la lista no mostraba ninguna de las tres. */}
+              <span className="min-w-0">
+                <span className="block truncate font-semibold text-navy">
+                  {p.equipo_local?.nombre ?? `#${p.equipo_local_id}`} vs{" "}
+                  {p.equipo_visitante?.nombre ?? `#${p.equipo_visitante_id}`}
+                </span>
+                <span className="mt-0.5 block truncate text-xs text-navy/60">
+                  {CATEGORIA_LABEL[p.categoria]} · {p.hora}
+                  {p.cancha ? ` · ${p.cancha}` : ""}
+                </span>
               </span>
-              <span className="heading shrink-0 text-2xl text-navy">
-                {p.goles_local ?? 0}:{p.goles_visitante ?? 0}
+              <span className="shrink-0 text-right">
+                <span className="heading block text-2xl text-navy">
+                  {p.goles_local ?? 0}:{p.goles_visitante ?? 0}
+                </span>
+                <span className="block text-[10px] font-semibold uppercase tracking-wide text-navy/50">
+                  {ETAPA_LABEL[p.etapa] ?? p.etapa}
+                </span>
               </span>
             </Card>
           ))}
@@ -723,7 +738,13 @@ function PlanillaActiva({
       </div>
 
       {/* Barra de control: modo + minuto global + deshacer (siempre visible) */}
-      <div className="sticky top-16 z-20 space-y-3 rounded-xl bg-cream/95 p-2 shadow-card backdrop-blur">
+      {/* Se pega justo debajo de la cabecera del panel en el que esté. Con el
+          `top-16` fijo de antes, en el panel admin —cuya cabecera son dos
+          filas— el selector Gol/Sanción quedaba cortado por detrás. */}
+      <div
+        className="sticky z-20 space-y-3 rounded-xl bg-cream/95 p-2 shadow-card backdrop-blur"
+        style={{ top: "var(--alto-cabecera, 4rem)" }}
+      >
         <ActionModeToggle modo={modo} onChange={setModo} />
         {/* Centrado real del bloque de minuto: en desktop hay un espaciador
             izquierdo del MISMO ancho que Deshacer, así la columna central
@@ -780,6 +801,7 @@ function PlanillaActiva({
       >
         <TeamPlayerColumn
           titulo={partido.equipo_local?.nombre ?? "Local"}
+          color={partido.equipo_local?.color}
           jugadores={rosterLocal}
           modo={modo}
           estado={estadoPorJugador}
@@ -790,6 +812,7 @@ function PlanillaActiva({
         />
         <TeamPlayerColumn
           titulo={partido.equipo_visitante?.nombre ?? "Visitante"}
+          color={partido.equipo_visitante?.color}
           jugadores={rosterVisitante}
           modo={modo}
           estado={estadoPorJugador}
@@ -802,9 +825,12 @@ function PlanillaActiva({
 
       {/* Timeline */}
       <div>
-        <h3 className="heading mb-2 text-lg text-navy">Timeline</h3>
+        <h3 className="heading mb-2 text-lg text-navy">Minuto a minuto</h3>
         <EventTimeline
           eventos={eventos}
+          // En la planilla lo que se revisa y se corrige es lo recién
+          // registrado: al minuto 50 quedaba al fondo de 60 filas.
+          orden="reciente-primero"
           jugadores={todosJugadores}
           equipos={[partido.equipo_local, partido.equipo_visitante].filter(
             (e): e is NonNullable<typeof e> => Boolean(e),
@@ -1155,6 +1181,7 @@ function MinuteInputCompact({
 
 function TeamPlayerColumn({
   titulo,
+  color,
   jugadores,
   modo,
   estado,
@@ -1164,6 +1191,8 @@ function TeamPlayerColumn({
   busy,
 }: {
   titulo: string;
+  /** Color del equipo: es lo que distingue una columna de la otra. */
+  color?: string | null;
   jugadores: Jugador[];
   modo: Modo;
   estado: Map<number, EstadoJugador>;
@@ -1172,12 +1201,33 @@ function TeamPlayerColumn({
   onTiempoMuerto: () => void;
   busy: boolean;
 }) {
+  const fondo = color || "#0f1923";
+
   return (
-    <div className="rounded-xl bg-white p-2 shadow-card">
-      <h4 className="mb-2 truncate px-1 text-center text-sm font-bold text-navy">
+    // Las dos columnas eran idénticas salvo por el nombre del encabezado: en
+    // un partido entre dos equipos del mismo club (MED_A vs MED_B) tocar la
+    // columna equivocada asigna el gol al rival, y el planillero está mirando
+    // la cancha. El color del equipo tiñe encabezado, borde y dorsales.
+    <div
+      className="overflow-hidden rounded-xl border-2 bg-white shadow-card"
+      style={{ borderColor: fondo }}
+    >
+      <h4
+        className="truncate px-2 py-2 text-center text-sm font-bold"
+        style={{ backgroundColor: fondo, color: textoSobre(fondo) }}
+      >
         {titulo}
       </h4>
-      <div className="space-y-1.5">
+      {/* El tiempo muerto va arriba: estaba al fondo, después de 15 jugadores,
+          y es lo que el cronometrista necesita alcanzar rápido. */}
+      <button
+        onClick={onTiempoMuerto}
+        disabled={busy || tmUsados >= 3}
+        className="min-h-[40px] w-full border-b border-navy/10 text-xs font-semibold text-navy/70 transition-colors hover:bg-navy/5 disabled:opacity-40"
+      >
+        ⏱️ Tiempo muerto ({tmUsados}/3)
+      </button>
+      <div className="space-y-1.5 p-2">
         {jugadores.length === 0 && (
           <p className="px-1 py-4 text-center text-xs text-navy/40">Sin plantel</p>
         )}
@@ -1185,6 +1235,7 @@ function TeamPlayerColumn({
           <PlayerActionRow
             key={j.id}
             jugador={j}
+            color={fondo}
             modo={modo}
             estado={estado.get(j.id)}
             onTap={() => onTap(j)}
@@ -1192,25 +1243,21 @@ function TeamPlayerColumn({
           />
         ))}
       </div>
-      <button
-        onClick={onTiempoMuerto}
-        disabled={busy || tmUsados >= 3}
-        className="mt-2 min-h-[40px] w-full rounded-lg border border-navy/15 text-xs font-semibold text-navy/70 transition-colors hover:bg-navy/5 disabled:opacity-40"
-      >
-        ⏱️ Tiempo muerto ({tmUsados}/3)
-      </button>
     </div>
   );
 }
 
 function PlayerActionRow({
   jugador,
+  color,
   modo,
   estado,
   onTap,
   busy,
 }: {
   jugador: Jugador;
+  /** Color del equipo, para el dorsal. */
+  color?: string;
   modo: Modo;
   estado?: EstadoJugador;
   onTap: () => void;
@@ -1231,9 +1278,12 @@ function PlayerActionRow({
       }`}
     >
       <span
-        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md font-display text-sm ${
-          descalificado ? "bg-red-500 text-white" : "bg-navy text-cream"
-        }`}
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md font-display text-sm"
+        style={
+          descalificado
+            ? { backgroundColor: "#ef4444", color: "#ffffff" }
+            : { backgroundColor: color ?? "#0f1923", color: textoSobre(color ?? "#0f1923") }
+        }
       >
         {jugador.numero_camiseta}
       </span>

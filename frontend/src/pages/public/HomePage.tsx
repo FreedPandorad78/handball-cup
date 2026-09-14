@@ -135,7 +135,10 @@ export function HomePage() {
             <h3 className="heading mb-3 text-xl text-navy">Goleadores</h3>
             <Card className="p-4">
               {data.goleadores.length === 0 ? (
-                <EmptyState title="Sin goles aún" />
+                <EmptyState
+                  title="Todavía no hay goles"
+                  message="Aparecen cuando termine el primer partido."
+                />
               ) : (
                 <MiniGoleadores goleadores={data.goleadores} />
               )}

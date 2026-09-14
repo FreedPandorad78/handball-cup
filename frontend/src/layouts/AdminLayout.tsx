@@ -25,8 +25,14 @@ export function AdminLayout() {
     navigate("/staff/login", { replace: true });
   };
 
+  // --alto-cabecera lo consume la planilla para pegar su barra justo debajo.
+  // Va en la raíz porque las variables CSS se heredan hacia abajo, no entre
+  // hermanos. El panel admin tiene DOS filas (marca + navegación).
   return (
-    <div className="flex min-h-screen flex-col bg-cream">
+    <div
+      className="flex min-h-screen flex-col bg-cream"
+      style={{ ["--alto-cabecera" as string]: "5.75rem" }}
+    >
       <header className="sticky top-0 z-30 bg-navy text-cream">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
           <div className="flex items-center gap-2">

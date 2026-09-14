@@ -16,12 +16,18 @@ export function EventTimeline({
   equipos = [],
   onDelete,
   deletingId,
+  orden = "cronologico",
 }: {
   eventos: Evento[];
   jugadores?: Jugador[];
   equipos?: Equipo[];
   onDelete?: (id: number) => void;
   deletingId?: number | null;
+  /**
+   * `cronologico` para leer el partido; `reciente-primero` para la planilla,
+   * donde lo que interesa es lo último que se registró.
+   */
+  orden?: "cronologico" | "reciente-primero";
 }) {
   if (eventos.length === 0) {
     return <EmptyState title="Sin eventos" message="Aún no hay jugadas registradas." />;
@@ -32,7 +38,17 @@ export function EventTimeline({
   const nombreEquipo = (id: number) =>
     equipos.find((e) => e.id === id)?.nombre ?? `Equipo #${id}`;
 
-  const ordenados = [...eventos].sort((a, b) => a.minuto - b.minuto);
+  // A igual minuto manda el id: los provisionales son negativos, así que se
+  // comparan por el orden en que se registraron dentro de la lista.
+  const posicion = new Map(eventos.map((e, i) => [e.id, i]));
+  const ordenados = [...eventos].sort((a, b) => {
+    const porMinuto = a.minuto - b.minuto;
+    const cmp =
+      porMinuto !== 0
+        ? porMinuto
+        : (posicion.get(a.id) ?? 0) - (posicion.get(b.id) ?? 0);
+    return orden === "reciente-primero" ? -cmp : cmp;
+  });
 
   return (
     <ul className="space-y-2">
