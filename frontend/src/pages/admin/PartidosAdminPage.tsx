@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { partidosApi, type PartidoInput } from "../../api/partidosApi";
 import { equiposApi } from "../../api/equiposApi";
 import { planillerosApi } from "../../api/planillerosApi";
+import { jugadoresApi } from "../../api/jugadoresApi";
 import { getErrorMessage } from "../../api/client";
 import type { Categoria, Partido, RolMesa } from "../../api/types";
 import { CATEGORIAS, CATEGORIA_LABEL, ROL_MESA_LABEL } from "../../api/types";
@@ -21,6 +22,7 @@ import { LoadingState } from "../../components/ui/LoadingState";
 import { ErrorState } from "../../components/ui/ErrorState";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { useDialogo } from "../../components/ui/useDialogo";
+import { RastroEliminados } from "../../components/handball/RastroEliminados";
 
 interface FormState {
   equipo_local_id: string;
@@ -54,6 +56,7 @@ export function PartidosAdminPage() {
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [mesaDe, setMesaDe] = useState<Partido | null>(null);
+  const [auditoriaDe, setAuditoriaDe] = useState<Partido | null>(null);
   const { confirmar, pedirTexto, dialogo } = useDialogo();
 
   // El grupo se usa como clave de los equipos elegibles: normalizado siempre.
@@ -277,6 +280,25 @@ export function PartidosAdminPage() {
                     Finaliza desde la planilla en vivo →
                   </span>
                 )}
+                {p.estado !== "PROGRAMADO" && (
+                  <>
+                    <Link
+                      to={`/admin/partidos/${p.id}/acta`}
+                      className="rounded-lg px-3 py-1.5 text-sm font-semibold text-navy/70 hover:bg-navy/5"
+                      title="Acta imprimible para firmar o guardar como PDF"
+                    >
+                      Acta
+                    </Link>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setAuditoriaDe(p)}
+                      title="Qué se eliminó del acta, quién lo anotó y quién lo quitó"
+                    >
+                      Auditoría
+                    </Button>
+                  </>
+                )}
                 {p.estado === "FINALIZADO" && (
                   <>
                     <Link
@@ -428,7 +450,72 @@ export function PartidosAdminPage() {
           partidosReq.reload();
         }}
       />
+
+      <AuditoriaModal
+        partido={auditoriaDe}
+        onCerrar={() => setAuditoriaDe(null)}
+      />
     </div>
+  );
+}
+
+/**
+ * Qué se eliminó del acta de un partido.
+ *
+ * El backend hace borrado lógico: los eventos quitados siguen guardados con
+ * quién los anotó y quién los borró. Esta es la única vista que los muestra;
+ * sin ella el rastro existiría solo en la base y no serviría para resolver
+ * una impugnación, que es justamente para lo que se guarda.
+ */
+function AuditoriaModal({
+  partido,
+  onCerrar,
+}: {
+  partido: Partido | null;
+  onCerrar: () => void;
+}) {
+  // Los nombres de jugador se resuelven en el cliente, igual que en
+  // EventTimeline: el acta trae jugador_id y no el nombre.
+  const datosReq = useAsync(async () => {
+    if (!partido) return null;
+    const acta = await partidosApi.acta(partido.id, { incluirEliminados: true });
+    const [local, visitante] = await Promise.all([
+      jugadoresApi.list({ equipo_id: partido.equipo_local_id }),
+      jugadoresApi.list({ equipo_id: partido.equipo_visitante_id }),
+    ]);
+    return { acta, jugadores: [...local, ...visitante] };
+  }, [partido?.id]);
+
+  if (!partido) return null;
+
+  const equipos = [partido.equipo_local, partido.equipo_visitante].filter(
+    (e): e is NonNullable<typeof e> => Boolean(e),
+  );
+
+  return (
+    <Modal open title="Auditoría del acta" onClose={onCerrar}>
+      <p className="mb-3 text-sm text-navy/70">
+        {partido.equipo_local?.nombre} vs {partido.equipo_visitante?.nombre}
+      </p>
+
+      {datosReq.loading && <LoadingState label="Cargando el rastro…" />}
+      {datosReq.error && (
+        <ErrorState message={datosReq.error} onRetry={datosReq.reload} />
+      )}
+      {datosReq.data && (
+        <RastroEliminados
+          eventos={datosReq.data.acta.eventos}
+          jugadores={datosReq.data.jugadores}
+          equipos={equipos}
+        />
+      )}
+
+      <div className="mt-4 flex justify-end">
+        <Button variant="outline" onClick={onCerrar}>
+          Cerrar
+        </Button>
+      </div>
+    </Modal>
   );
 }
 

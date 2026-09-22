@@ -114,3 +114,29 @@
     transform: none !important;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Impresión del acta
+   ---------------------------------------------------------------------------
+   Tailwind cubre casi todo con el modificador `print:`, pero @page no se puede
+   expresar en una clase. El resto (ocultar botones, forzar fondo blanco) vive
+   junto al marcado, que es donde se entiende por qué.
+   --------------------------------------------------------------------------- */
+@page {
+  size: A4 portrait;
+  margin: 14mm;
+}
+
+@media print {
+  /* El navegador no imprime fondos por defecto; el acta se quiere en blanco y
+     negro igual, así que se fuerza en vez de depender de esa preferencia. */
+  body {
+    background: #fff;
+  }
+
+  /* Una fila del acta partida entre dos hojas es ilegible al firmarla. */
+  .evitar-corte {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

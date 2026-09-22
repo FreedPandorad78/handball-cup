@@ -108,8 +108,20 @@ export const partidosApi = {
     return unwrap(res.data);
   },
 
-  async acta(id: number): Promise<Acta> {
-    const res = await client.get<{ data: Acta }>(`/partidos/${id}/acta`);
+  /**
+   * Acta del partido.
+   *
+   * `incluirEliminados` agrega los eventos borrados, con el rastro de quién
+   * los anotó y quién los quitó. El backend lo acepta solo para ADMIN: a un
+   * planillero se lo ignora y recibe el acta normal.
+   */
+  async acta(
+    id: number,
+    { incluirEliminados = false }: { incluirEliminados?: boolean } = {},
+  ): Promise<Acta> {
+    const res = await client.get<{ data: Acta }>(`/partidos/${id}/acta`, {
+      params: incluirEliminados ? { incluir_eliminados: 1 } : undefined,
+    });
     return unwrap(res.data);
   },
 

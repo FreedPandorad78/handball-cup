@@ -29,6 +29,8 @@ def goleadores(categoria=None, limit=10, grupo=None):
         .join(Equipo, Jugador.equipo_id == Equipo.id)
         .join(Partido, Evento.partido_id == Partido.id)
         .filter(Evento.tipo == TipoEventoEnum.GOL)
+        # Un gol eliminado del acta no le cuenta al goleador.
+        .filter(Evento.eliminado_en.is_(None))
         # Regla del acta: las estadísticas solo consideran partidos FINALIZADOS.
         .filter(Partido.estado == EstadoPartidoEnum.FINALIZADO)
     )

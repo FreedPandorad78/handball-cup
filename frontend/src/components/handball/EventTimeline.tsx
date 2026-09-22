@@ -3,7 +3,8 @@ import { TIPO_EVENTO_LABEL } from "../../api/types";
 import { EmptyState } from "../ui/EmptyState";
 import { Button } from "../ui/Button";
 
-const ICONO: Record<Evento["tipo"], string> = {
+/** Exportado para que otras vistas del acta usen los mismos símbolos. */
+export const ICONO: Record<Evento["tipo"], string> = {
   GOL: "⚽",
   TARJETA_AMARILLA: "🟨",
   EXCLUSION_2MIN: "⏱️",

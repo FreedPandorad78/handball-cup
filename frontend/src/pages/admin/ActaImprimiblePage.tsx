@@ -1,0 +1,401 @@
+import { useMemo } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { partidosApi } from "../../api/partidosApi";
+import { jugadoresApi } from "../../api/jugadoresApi";
+import type { Evento, Jugador, Partido, TiempoMuerto } from "../../api/types";
+import { CATEGORIA_LABEL, TIPO_EVENTO_LABEL } from "../../api/types";
+import { useAsync } from "../../hooks/useAsync";
+import { formatFechaLarga } from "../../lib/format";
+import { Button } from "../../components/ui/Button";
+import { LoadingState } from "../../components/ui/LoadingState";
+import { ErrorState } from "../../components/ui/ErrorState";
+
+/**
+ * Acta del partido en formato imprimible.
+ *
+ * Un torneo necesita el registro formal firmable: la plataforma lo tenía todo
+ * (marcador, planteles, sanciones, árbitros, mesa, observaciones) pero no había
+ * forma de sacarlo de la pantalla.
+ *
+ * Se resuelve con una vista pensada para imprimir y `window.print()`, en vez de
+ * generar el PDF en el servidor. El navegador ya sabe paginar y todos ofrecen
+ * "Guardar como PDF" —también en celular—, así que esto no agrega ninguna
+ * dependencia ni trabajo al backend, que en el plan gratuito de Render es el
+ * recurso escaso. Si algún día hace falta exportar TODAS las actas de una
+ * jornada sin abrir el navegador, ahí sí conviene generarlo en el backend.
+ *
+ * Vive fuera de AdminLayout a propósito: así la cabecera y la navegación del
+ * panel no aparecen en el papel.
+ */
+export function ActaImprimiblePage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const partidoId = Number(id);
+
+  const datosReq = useAsync(async () => {
+    const acta = await partidosApi.acta(partidoId);
+    const [local, visitante] = await Promise.all([
+      jugadoresApi.list({ equipo_id: acta.partido.equipo_local_id }),
+      jugadoresApi.list({ equipo_id: acta.partido.equipo_visitante_id }),
+    ]);
+    return { acta, plantelLocal: local, plantelVisitante: visitante };
+  }, [partidoId]);
+
+  if (Number.isNaN(partidoId)) {
+    return <ErrorState message="Partido inválido." volverA="/admin/partidos" />;
+  }
+  if (datosReq.loading) return <LoadingState label="Cargando el acta…" />;
+  if (datosReq.error || !datosReq.data) {
+    return (
+      <ErrorState
+        message={datosReq.error ?? "No se pudo cargar el acta."}
+        onRetry={datosReq.reload}
+        volverA="/admin/partidos"
+      />
+    );
+  }
+
+  const { acta, plantelLocal, plantelVisitante } = datosReq.data;
+  const { partido, eventos, tiempos_muertos } = acta;
+
+  return (
+    <div className="mx-auto max-w-4xl bg-white px-6 py-8 text-navy print:px-0 print:py-0">
+      {/* Barra de acciones: no va al papel. */}
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-2 print:hidden">
+        <Button variant="ghost" onClick={() => navigate("/admin/partidos")}>
+          ← Volver a partidos
+        </Button>
+        <Button variant="primary" onClick={() => window.print()}>
+          Imprimir / Guardar PDF
+        </Button>
+      </div>
+
+      <Encabezado partido={partido} />
+      <Marcador partido={partido} />
+
+      <div className="mt-6 grid gap-6 sm:grid-cols-2">
+        <Plantel
+          titulo={partido.equipo_local?.nombre ?? "Local"}
+          jugadores={plantelLocal}
+          eventos={eventos}
+        />
+        <Plantel
+          titulo={partido.equipo_visitante?.nombre ?? "Visitante"}
+          jugadores={plantelVisitante}
+          eventos={eventos}
+        />
+      </div>
+
+      <Cronologia
+        eventos={eventos}
+        jugadores={[...plantelLocal, ...plantelVisitante]}
+        partido={partido}
+      />
+      <TiemposMuertos tiempos={tiempos_muertos} partido={partido} />
+      <Cierre partido={partido} />
+    </div>
+  );
+}
+
+/* ============ Secciones ============ */
+
+function Seccion({
+  titulo,
+  children,
+}: {
+  titulo: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="evitar-corte mt-6">
+      <h2 className="mb-2 border-b border-navy/30 pb-1 font-display text-base tracking-wide">
+        {titulo}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+function Dato({ etiqueta, valor }: { etiqueta: string; valor: string }) {
+  return (
+    <div>
+      <dt className="text-[10px] uppercase tracking-wide text-navy/50">
+        {etiqueta}
+      </dt>
+      <dd className="text-sm font-semibold">{valor}</dd>
+    </div>
+  );
+}
+
+function Encabezado({ partido }: { partido: Partido }) {
+  return (
+    <header className="evitar-corte border-b-2 border-navy pb-3">
+      <div className="flex items-baseline justify-between gap-4">
+        <h1 className="font-display text-2xl tracking-wide">
+          Acta de partido
+        </h1>
+        <span className="text-xs text-navy/60">
+          Medellín Handball Cup · N.º {partido.id}
+        </span>
+      </div>
+      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
+        <Dato
+          etiqueta="Categoría"
+          valor={CATEGORIA_LABEL[partido.categoria] ?? partido.categoria}
+        />
+        <Dato
+          etiqueta="Grupo / Fase"
+          valor={[partido.grupo, partido.fase].filter(Boolean).join(" · ") || "—"}
+        />
+        <Dato etiqueta="Fecha" valor={formatFechaLarga(partido.fecha)} />
+        <Dato
+          etiqueta="Hora / Cancha"
+          valor={`${partido.hora}${partido.cancha ? ` · ${partido.cancha}` : ""}`}
+        />
+      </dl>
+    </header>
+  );
+}
+
+function Marcador({ partido }: { partido: Partido }) {
+  const hayDescanso =
+    partido.goles_local_t1 !== null && partido.goles_visitante_t1 !== null;
+  return (
+    <div className="evitar-corte mt-5 flex items-center justify-center gap-6 rounded-lg border border-navy/25 px-4 py-4">
+      <span className="flex-1 text-right font-display text-lg leading-tight">
+        {partido.equipo_local?.nombre ?? "—"}
+      </span>
+      <div className="text-center">
+        <div className="font-display text-4xl leading-none">
+          {partido.goles_local ?? "—"} : {partido.goles_visitante ?? "—"}
+        </div>
+        {hayDescanso && (
+          <div className="mt-1 text-[10px] uppercase tracking-wide text-navy/50">
+            Descanso {partido.goles_local_t1} : {partido.goles_visitante_t1}
+          </div>
+        )}
+      </div>
+      <span className="flex-1 font-display text-lg leading-tight">
+        {partido.equipo_visitante?.nombre ?? "—"}
+      </span>
+    </div>
+  );
+}
+
+/** Goles y sanciones de un jugador, contados sobre el acta. */
+function resumenDe(eventos: Evento[], jugadorId: number) {
+  const suyos = eventos.filter((e) => e.jugador_id === jugadorId);
+  return {
+    goles: suyos.filter((e) => e.tipo === "GOL").length,
+    amarillas: suyos.filter((e) => e.tipo === "TARJETA_AMARILLA").length,
+    exclusiones: suyos.filter((e) => e.tipo === "EXCLUSION_2MIN").length,
+    rojas: suyos.filter((e) => e.tipo === "TARJETA_ROJA").length,
+  };
+}
+
+function Plantel({
+  titulo,
+  jugadores,
+  eventos,
+}: {
+  titulo: string;
+  jugadores: Jugador[];
+  eventos: Evento[];
+}) {
+  const ordenados = [...jugadores].sort(
+    (a, b) => a.numero_camiseta - b.numero_camiseta,
+  );
+  return (
+    <section className="evitar-corte">
+      <h2 className="mb-2 border-b border-navy/30 pb-1 font-display text-base tracking-wide">
+        {titulo}
+      </h2>
+      <table className="w-full text-xs">
+        <thead>
+          <tr className="text-left text-[10px] uppercase tracking-wide text-navy/50">
+            <th className="w-8 pb-1">#</th>
+            <th className="pb-1">Jugador</th>
+            <th className="w-8 pb-1 text-center" title="Goles">
+              G
+            </th>
+            <th className="w-16 pb-1 text-center">Sanc.</th>
+          </tr>
+        </thead>
+        <tbody>
+          {ordenados.map((j) => {
+            const r = resumenDe(eventos, j.id);
+            const sanciones = [
+              r.amarillas ? `${r.amarillas}A` : "",
+              r.exclusiones ? `${r.exclusiones}×2'` : "",
+              r.rojas ? "R" : "",
+            ]
+              .filter(Boolean)
+              .join(" ");
+            return (
+              <tr key={j.id} className="border-t border-navy/10">
+                <td className="py-1 font-semibold">{j.numero_camiseta}</td>
+                <td className="py-1">{j.nombre}</td>
+                <td className="py-1 text-center font-semibold">
+                  {r.goles || ""}
+                </td>
+                <td className="py-1 text-center">{sanciones}</td>
+              </tr>
+            );
+          })}
+          {ordenados.length === 0 && (
+            <tr>
+              <td colSpan={4} className="py-2 text-navy/50">
+                Sin plantel registrado.
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </section>
+  );
+}
+
+function Cronologia({
+  eventos,
+  jugadores,
+  partido,
+}: {
+  eventos: Evento[];
+  jugadores: Jugador[];
+  partido: Partido;
+}) {
+  const nombre = useMemo(
+    () => new Map(jugadores.map((j) => [j.id, j])),
+    [jugadores],
+  );
+  const ordenados = [...eventos].sort(
+    (a, b) => a.minuto - b.minuto || a.id - b.id,
+  );
+
+  return (
+    <Seccion titulo="Cronología">
+      {ordenados.length === 0 ? (
+        <p className="text-xs text-navy/50">Sin jugadas registradas.</p>
+      ) : (
+        <table className="w-full text-xs">
+          <thead>
+            <tr className="text-left text-[10px] uppercase tracking-wide text-navy/50">
+              <th className="w-10 pb-1">Min</th>
+              <th className="w-16 pb-1">Tiempo</th>
+              <th className="pb-1">Equipo</th>
+              <th className="pb-1">Jugador</th>
+              <th className="pb-1">Incidencia</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ordenados.map((e) => {
+              const j = e.jugador_id ? nombre.get(e.jugador_id) : null;
+              const esLocal = e.equipo_id === partido.equipo_local_id;
+              return (
+                <tr key={e.id} className="border-t border-navy/10">
+                  <td className="py-1 font-semibold">{e.minuto}'</td>
+                  <td className="py-1 text-navy/60">
+                    {e.tiempo === "PRIMER_TIEMPO" ? "1.º" : "2.º"}
+                  </td>
+                  <td className="py-1">
+                    {esLocal
+                      ? partido.equipo_local?.nombre
+                      : partido.equipo_visitante?.nombre}
+                  </td>
+                  <td className="py-1">
+                    {j ? `${j.numero_camiseta} · ${j.nombre}` : "—"}
+                  </td>
+                  <td className="py-1">{TIPO_EVENTO_LABEL[e.tipo]}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+    </Seccion>
+  );
+}
+
+function TiemposMuertos({
+  tiempos,
+  partido,
+}: {
+  tiempos: TiempoMuerto[];
+  partido: Partido;
+}) {
+  const de = (equipoId: number) =>
+    tiempos
+      .filter((t) => t.equipo_id === equipoId)
+      .sort((a, b) => a.minuto - b.minuto)
+      .map((t) => `${t.minuto}'`)
+      .join(", ") || "—";
+
+  return (
+    <Seccion titulo="Tiempos muertos">
+      <dl className="grid gap-2 text-xs sm:grid-cols-2">
+        <div className="flex gap-2">
+          <dt className="text-navy/50">{partido.equipo_local?.nombre}:</dt>
+          <dd className="font-semibold">{de(partido.equipo_local_id)}</dd>
+        </div>
+        <div className="flex gap-2">
+          <dt className="text-navy/50">{partido.equipo_visitante?.nombre}:</dt>
+          <dd className="font-semibold">{de(partido.equipo_visitante_id)}</dd>
+        </div>
+      </dl>
+    </Seccion>
+  );
+}
+
+function LineaFirma({ rol, nombre }: { rol: string; nombre?: string | null }) {
+  return (
+    <div className="evitar-corte">
+      <div className="h-10 border-b border-navy/50" />
+      <p className="mt-1 text-[10px] uppercase tracking-wide text-navy/50">
+        {rol}
+      </p>
+      {nombre && <p className="text-xs font-semibold">{nombre}</p>}
+    </div>
+  );
+}
+
+function Cierre({ partido }: { partido: Partido }) {
+  const anotador = partido.planilleros.find((p) => p.rol === "ANOTADOR");
+  const cronometrista = partido.planilleros.find(
+    (p) => p.rol === "CRONOMETRISTA",
+  );
+
+  return (
+    <>
+      <Seccion titulo="Observaciones">
+        {partido.observaciones ? (
+          <p className="whitespace-pre-wrap text-xs">{partido.observaciones}</p>
+        ) : (
+          /* Renglones en blanco: el acta se completa a mano si hace falta. */
+          <div className="space-y-4 pt-2">
+            <div className="border-b border-navy/20" />
+            <div className="border-b border-navy/20" />
+          </div>
+        )}
+      </Seccion>
+
+      <Seccion titulo="Firmas">
+        <div className="grid gap-x-8 gap-y-6 pt-2 sm:grid-cols-2">
+          {partido.arbitros.map((a, i) => (
+            <LineaFirma key={a.id} rol={`Árbitro ${i + 1}`} nombre={a.nombre} />
+          ))}
+          {partido.arbitros.length === 0 && (
+            <>
+              <LineaFirma rol="Árbitro 1" />
+              <LineaFirma rol="Árbitro 2" />
+            </>
+          )}
+          <LineaFirma
+            rol="Anotador"
+            nombre={anotador?.nombre ?? partido.planillero_nombre}
+          />
+          <LineaFirma rol="Cronometrista" nombre={cronometrista?.nombre} />
+        </div>
+      </Seccion>
+    </>
+  );
+}

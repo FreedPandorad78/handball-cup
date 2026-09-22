@@ -14,6 +14,7 @@ import type {
 } from "../../api/types";
 import { CATEGORIA_LABEL, ROL_MESA_LABEL } from "../../api/types";
 import { useAsync } from "../../hooks/useAsync";
+import { confirmarEvento, validarMinuto } from "../../lib/acta";
 import { useConexion } from "../../hooks/useConexion";
 import { usePanelRutas } from "../../hooks/usePanelRutas";
 import { textoSobre } from "../../lib/format";
@@ -297,27 +298,14 @@ function PlanillaActiva({
     ).length,
   };
 
+  /** Valida el campo y avisa en pantalla. La regla vive en lib/acta.ts. */
   const minutoValido = () => {
-    // Campo vacío = minuto 0, que es lo que el texto de ayuda promete justo
-    // debajo ("se usará el minuto 0"). Antes se rechazaba: con la planilla
-    // recién abierta, tocar a un jugador no registraba el gol y solo salía
-    // «Ingresa un minuto válido», contradiciendo a la propia interfaz. El
-    // planillero tenía que teclear el minuto antes de cada anotación.
-    const n = minuto === "" ? 0 : Number(minuto);
-    if (!Number.isInteger(n) || n < 0) {
-      flash("err", "Ingresa un minuto válido");
+    const r = validarMinuto(minuto, { maxMinuto, etapa: partido.etapa });
+    if (!r.ok) {
+      flash("err", r.error);
       return null;
     }
-    if (n > maxMinuto) {
-      flash(
-        "err",
-        partido.etapa === "PRIMER_TIEMPO"
-          ? `El 1er tiempo termina en el minuto ${maxMinuto}`
-          : `El minuto no puede superar ${maxMinuto}`,
-      );
-      return null;
-    }
-    return n;
+    return r.minuto;
   };
 
   const registrar = async (jugador: Jugador, tipo: TipoEvento) => {
@@ -962,17 +950,6 @@ function pendientesComoEventos(
         created_at: null,
       };
     });
-}
-
-/** Reemplaza el evento provisional por el que confirmó el servidor. */
-function confirmarEvento(
-  eventos: Evento[],
-  clave: string,
-  real: Evento,
-): Evento[] {
-  const yaEstaba = eventos.some((e) => e.id === real.id);
-  const sinProvisional = eventos.filter((e) => e.client_event_id !== clave);
-  return yaEstaba ? sinProvisional : [...sinProvisional, real];
 }
 
 function etiqueta(tipo: TipoEvento): string {

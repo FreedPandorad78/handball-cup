@@ -11,6 +11,7 @@ from app.services import partido_service, planillero_service
 from app.utils.auth import (
     ROL_ADMIN,
     ROL_PLANILLERO,
+    current_role,
     planillero_actual_id,
     role_required,
 )
@@ -134,7 +135,15 @@ def reabrir(partido_id):
 @role_required(ROL_ADMIN, ROL_PLANILLERO)
 def acta(partido_id):
     partido_service.get_partido_autorizado(partido_id)
-    return success(partido_service.get_acta(partido_id))
+    # ?incluir_eliminados=1 agrega los eventos borrados con su rastro (quién y
+    # cuándo). Es para resolver impugnaciones, así que lo ve el organizador y
+    # no el planillero: a este último mostrarle goles tachados en plena cancha
+    # solo lo confunde.
+    incluir = (
+        request.args.get("incluir_eliminados") in ("1", "true", "True")
+        and current_role() == ROL_ADMIN
+    )
+    return success(partido_service.get_acta(partido_id, incluir_eliminados=incluir))
 
 
 @partidos_bp.post("/partidos/<int:partido_id>/planilleros")

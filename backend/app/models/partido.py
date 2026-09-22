@@ -183,6 +183,11 @@ class Partido(db.Model):
             "goles_local": None if ocultar_marcador else self.goles_local,
             "goles_visitante": None if ocultar_marcador else self.goles_visitante,
             "marcador_visible": not ocultar_marcador,
+            # Marcador al descanso: campo estándar del acta de balonmano. Sigue
+            # la misma regla de visibilidad que el marcador final; queda en
+            # null mientras no se haya cerrado el primer tiempo.
+            "goles_local_t1": None if ocultar_marcador else self.goles_local_t1,
+            "goles_visitante_t1": None if ocultar_marcador else self.goles_visita_t1,
             "categoria": self.categoria.value,
             "grupo": self.grupo,
             "fase": self.fase,

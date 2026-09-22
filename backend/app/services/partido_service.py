@@ -402,14 +402,20 @@ def finalizar_partido(partido_id, planillero_nombre, observaciones=None):
     return partido.to_dict()
 
 
-def get_acta(partido_id):
-    """Acta completa (admin): partido + eventos + tiempos muertos, sin filtros."""
+def get_acta(partido_id, incluir_eliminados=False):
+    """Acta completa: partido + eventos + tiempos muertos.
+
+    `incluir_eliminados` agrega los eventos borrados, marcados con
+    `eliminado: true` y con quién y cuándo los quitó. Es el rastro de
+    auditoría: sin esta opción, el borrado lógico guardaría la evidencia en un
+    lugar al que nadie puede llegar sin abrir la base a mano, que es lo mismo
+    que no guardarla. Queda restringido a ADMIN en la ruta.
+    """
     partido = get_partido_or_404(partido_id)
-    eventos = (
-        Evento.query.filter_by(partido_id=partido_id)
-        .order_by(Evento.minuto.asc(), Evento.id.asc())
-        .all()
-    )
+    consulta = (
+        Evento.query if incluir_eliminados else Evento.vigentes()
+    ).filter_by(partido_id=partido_id)
+    eventos = consulta.order_by(Evento.minuto.asc(), Evento.id.asc()).all()
     tiempos_muertos = (
         TiempoMuerto.query.filter_by(partido_id=partido_id)
         .order_by(TiempoMuerto.minuto.asc())
@@ -417,7 +423,8 @@ def get_acta(partido_id):
     )
     return {
         "partido": partido.to_dict(public=False),
-        "eventos": [e.to_dict() for e in eventos],
+        # El acta es solo para staff (ver la ruta): acá sí va el rastro.
+        "eventos": [e.to_dict(auditoria=True) for e in eventos],
         "tiempos_muertos": [tm.to_dict() for tm in tiempos_muertos],
     }
 
@@ -561,7 +568,8 @@ def get_detalle(partido_id, public=False):
         return base
 
     eventos = (
-        Evento.query.filter_by(partido_id=partido_id)
+        Evento.vigentes()
+        .filter_by(partido_id=partido_id)
         .order_by(Evento.minuto.asc(), Evento.id.asc())
         .all()
     )

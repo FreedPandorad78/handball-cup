@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from sqlalchemy.exc import IntegrityError
 
 from app.extensions import db
@@ -5,6 +7,7 @@ from app.models import Evento, Jugador
 from app.models.evento import TipoEventoEnum
 from app.models.partido import EstadoPartidoEnum
 from app.services.partido_service import get_partido_or_404
+from app.utils.auth import actor_actual
 from app.utils.constants import (
     EXCLUSIONES_PARA_DESCALIFICAR,
     MAX_AMONESTACIONES_JUGADOR,
@@ -16,7 +19,8 @@ from app.utils.errors import ConflictError, NotFoundError, ValidationError
 def list_eventos(partido_id):
     get_partido_or_404(partido_id)  # 404 si el partido no existe
     eventos = (
-        Evento.query.filter_by(partido_id=partido_id)
+        Evento.vigentes()
+        .filter_by(partido_id=partido_id)
         .order_by(Evento.minuto.asc(), Evento.id.asc())
         .all()
     )
@@ -32,12 +36,12 @@ def get_evento_or_404(evento_id):
 
 def _recalcular_marcador(partido):
     """Recalcula el marcador contando los goles registrados (fuente de verdad)."""
-    partido.goles_local = Evento.query.filter_by(
+    partido.goles_local = Evento.vigentes().filter_by(
         partido_id=partido.id,
         equipo_id=partido.equipo_local_id,
         tipo=TipoEventoEnum.GOL,
     ).count()
-    partido.goles_visitante = Evento.query.filter_by(
+    partido.goles_visitante = Evento.vigentes().filter_by(
         partido_id=partido.id,
         equipo_id=partido.equipo_visitante_id,
         tipo=TipoEventoEnum.GOL,
@@ -47,7 +51,8 @@ def _recalcular_marcador(partido):
 def _resecuenciar_goles(partido_id, equipo_id):
     """Reasigna orden_en_equipo consecutivo (sin huecos) a los goles del equipo."""
     goles = (
-        Evento.query.filter_by(
+        Evento.vigentes()
+        .filter_by(
             partido_id=partido_id, equipo_id=equipo_id, tipo=TipoEventoEnum.GOL
         )
         .order_by(Evento.minuto.asc(), Evento.id.asc())
@@ -62,17 +67,28 @@ def _jugador_descalificado(partido_id, jugador_id):
     if jugador_id is None:
         return False
     return (
-        Evento.query.filter_by(
+        Evento.vigentes()
+        .filter_by(
             partido_id=partido_id,
             jugador_id=jugador_id,
             tipo=TipoEventoEnum.TARJETA_ROJA,
-        ).first()
+        )
+        .first()
         is not None
     )
 
 
 def _evento_ya_registrado(partido_id, client_event_id):
-    """Evento previo con la misma clave de idempotencia, si existe."""
+    """Evento previo con la misma clave de idempotencia, si existe.
+
+    OJO: esta es la ÚNICA consulta que mira también los eventos borrados, y es
+    deliberado. Si el planillero anota un gol, lo borra, y recién entonces el
+    reintento guardado en el celular llega al servidor, filtrar por vigentes
+    devolvería "no existe" y el gol volvería a aparecer: el borrado se
+    desharía solo. La pregunta que responde esta función no es "¿hay un gol?"
+    sino "¿ya procesé este envío?", y la respuesta es sí aunque después lo
+    hayan eliminado.
+    """
     if not client_event_id:
         return None
     return Evento.query.filter_by(
@@ -93,7 +109,7 @@ def create_evento(data):
     repetido = _evento_ya_registrado(partido.id, data.get("client_event_id"))
     if repetido is not None:
         return {
-            "evento": repetido.to_dict(),
+            "evento": repetido.to_dict(auditoria=True),
             "partido": partido.to_dict(),
             "descalificado": False,
             "duplicado": True,
@@ -143,7 +159,7 @@ def create_evento(data):
             )
         # Disciplina: máximo 1 amonestación (amarilla) por jugador.
         if tipo == TipoEventoEnum.TARJETA_AMARILLA.value:
-            amonestaciones = Evento.query.filter_by(
+            amonestaciones = Evento.vigentes().filter_by(
                 partido_id=partido.id,
                 jugador_id=jugador_id,
                 tipo=TipoEventoEnum.TARJETA_AMARILLA,
@@ -156,7 +172,7 @@ def create_evento(data):
     # Disciplina: a la 3ª exclusión de 2min el jugador queda descalificado.
     descalificar_auto = False
     if tipo == TipoEventoEnum.EXCLUSION_2MIN.value and jugador_id is not None:
-        exclusiones = Evento.query.filter_by(
+        exclusiones = Evento.vigentes().filter_by(
             partido_id=partido.id,
             jugador_id=jugador_id,
             tipo=TipoEventoEnum.EXCLUSION_2MIN,
@@ -166,7 +182,7 @@ def create_evento(data):
 
     orden = None
     if tipo == TipoEventoEnum.GOL.value:
-        goles_equipo = Evento.query.filter_by(
+        goles_equipo = Evento.vigentes().filter_by(
             partido_id=partido.id, equipo_id=equipo_id, tipo=TipoEventoEnum.GOL
         ).count()
         if goles_equipo >= MAX_GOLES_POR_EQUIPO:
@@ -175,6 +191,7 @@ def create_evento(data):
             )
         orden = goles_equipo + 1
 
+    usuario, rol = actor_actual()
     evento = Evento(
         partido_id=partido.id,
         jugador_id=jugador_id,
@@ -184,6 +201,8 @@ def create_evento(data):
         tiempo=partido.tiempo_de_evento(minuto),
         orden_en_equipo=orden,
         client_event_id=data.get("client_event_id"),
+        registrado_por=usuario,
+        registrado_por_rol=rol,
     )
 
     try:
@@ -201,6 +220,11 @@ def create_evento(data):
                     tipo=TipoEventoEnum.TARJETA_ROJA.value,
                     minuto=minuto,
                     tiempo=partido.tiempo_de_evento(minuto),
+                    # La roja la pone el sistema, pero como consecuencia de la
+                    # exclusión que registró esta persona: se le atribuye a
+                    # ella, no a nadie.
+                    registrado_por=usuario,
+                    registrado_por_rol=rol,
                 )
             )
             db.session.flush()
@@ -219,7 +243,7 @@ def create_evento(data):
         if repetido is None:
             raise  # La integridad se rompió por otra cosa (FK, no nulo): que suba.
         return {
-            "evento": repetido.to_dict(),
+            "evento": repetido.to_dict(auditoria=True),
             "partido": get_partido_or_404(partido_id).to_dict(),
             "descalificado": False,
             "duplicado": True,
@@ -229,7 +253,7 @@ def create_evento(data):
         raise
 
     return {
-        "evento": evento.to_dict(),
+        "evento": evento.to_dict(auditoria=True),
         "partido": partido.to_dict(),
         "descalificado": descalificar_auto,
         "duplicado": False,
@@ -237,19 +261,33 @@ def create_evento(data):
 
 
 def delete_evento(evento_id):
+    """Marca el evento como eliminado. NO borra la fila.
+
+    Deja de contar para marcador, goleadores y disciplina, pero queda el
+    registro de qué se eliminó, cuándo y quién: es lo que permite resolver una
+    impugnación al final del torneo. Ver Evento.vigentes().
+    """
     evento = get_evento_or_404(evento_id)
     partido = evento.partido
+
+    if evento.eliminado:
+        raise ConflictError("Este evento ya fue eliminado")
 
     if partido.estado != EstadoPartidoEnum.EN_CURSO:
         raise ConflictError("Solo se pueden eliminar eventos de partidos EN_CURSO")
 
     era_gol = evento.tipo == TipoEventoEnum.GOL
     equipo_id = evento.equipo_id
+    usuario, rol = actor_actual()
 
     try:
-        db.session.delete(evento)
+        evento.eliminado_en = datetime.now(timezone.utc)
+        evento.eliminado_por = usuario
+        evento.eliminado_por_rol = rol
         db.session.flush()
         if era_gol:
+            # Después de marcarlo, no antes: ambos recuentos parten de
+            # vigentes(), así que el gol eliminado ya no suma.
             _resecuenciar_goles(partido.id, equipo_id)
             _recalcular_marcador(partido)
         db.session.commit()
@@ -266,7 +304,8 @@ def deshacer_ultimo_evento(partido_id):
     if partido.estado != EstadoPartidoEnum.EN_CURSO:
         raise ConflictError("Solo se puede deshacer en partidos EN_CURSO")
     ultimo = (
-        Evento.query.filter_by(partido_id=partido_id)
+        Evento.vigentes()
+        .filter_by(partido_id=partido_id)
         .order_by(Evento.id.desc())
         .first()
     )

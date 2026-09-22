@@ -1,6 +1,6 @@
 from functools import wraps
 
-from flask_jwt_extended import get_jwt, verify_jwt_in_request
+from flask_jwt_extended import get_jwt, get_jwt_identity, verify_jwt_in_request
 
 from app.utils.errors import APIError
 
@@ -66,6 +66,21 @@ def exigir_acceso_al_partido(partido):
             status_code=403,
             code="FORBIDDEN",
         )
+
+
+def actor_actual():
+    """(usuario, rol) de quien hace la petición. Para el rastro de auditoría.
+
+    Devuelve (None, None) si no hay token: los servicios se llaman también
+    desde los comandos de semilla y desde los tests, donde no hay petición
+    HTTP. Ahí el evento queda sin autor, que es la verdad —no lo registró
+    ninguna persona— y no una excepción a mitad de una siembra.
+    """
+    try:
+        claims = get_jwt()
+    except Exception:
+        return None, None
+    return get_jwt_identity(), claims.get("role")
 
 
 def current_role():

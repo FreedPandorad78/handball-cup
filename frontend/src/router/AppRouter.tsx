@@ -4,6 +4,7 @@ import { PublicLayout } from "../layouts/PublicLayout";
 import { AdminLayout } from "../layouts/AdminLayout";
 import { StaffLayout } from "../layouts/StaffLayout";
 import { AdminRoute, StaffRoute } from "./ProtectedRoute";
+import { LimiteDeRuta } from "../components/ui/ErrorBoundary";
 
 import { HomePage } from "../pages/public/HomePage";
 import { FixturePage } from "../pages/public/FixturePage";
@@ -62,6 +63,11 @@ const PlanillerosAdminPage = lazy(() =>
     default: m.PlanillerosAdminPage,
   })),
 );
+const ActaImprimiblePage = lazy(() =>
+  import("../pages/admin/ActaImprimiblePage").then((m) => ({
+    default: m.ActaImprimiblePage,
+  })),
+);
 
 export function AppRouter() {
   return (
@@ -95,6 +101,18 @@ export function AppRouter() {
 
         {/* Panel admin (solo rol ADMIN) */}
         <Route path="/admin" element={<AdminRoute />}>
+          {/* El acta imprimible va FUERA de AdminLayout: su cabecera y su
+              navegación no tienen por qué salir en el papel. Lleva su propio
+              LimiteDeRuta porque el de los layouts es el que aporta el
+              Suspense que necesita esta página al cargarse como chunk. */}
+          <Route
+            path="partidos/:id/acta"
+            element={
+              <LimiteDeRuta>
+                <ActaImprimiblePage />
+              </LimiteDeRuta>
+            }
+          />
           <Route element={<AdminLayout />}>
             <Route index element={<Navigate to="/admin/dashboard" replace />} />
             <Route path="dashboard" element={<DashboardPage />} />

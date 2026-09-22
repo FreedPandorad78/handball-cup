@@ -1,0 +1,16 @@
+# Medellín Handball Cup
+#
+# El sitio público (fixture, equipos, posiciones, goleadores) se quiere
+# indexado: es cómo llega la gente al torneo. El panel del staff no: no tiene
+# nada útil para un buscador y sale en resultados como un enlace roto, porque
+# sin sesión redirige al login.
+#
+# Esto NO es una medida de seguridad —robots.txt es una sugerencia, no un
+# control de acceso—. Lo que protege el panel es el JWT y los roles del
+# backend; esto solo evita ruido en los buscadores.
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /staff
+
+Sitemap: https://handball-cup.vercel.app/sitemap.xml

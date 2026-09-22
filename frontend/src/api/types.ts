@@ -96,6 +96,9 @@ export interface Partido {
   goles_local: number | null;
   goles_visitante: number | null;
   marcador_visible: boolean;
+  /** Marcador al descanso. Null hasta que se cierra el primer tiempo. */
+  goles_local_t1: number | null;
+  goles_visitante_t1: number | null;
   categoria: Categoria;
   grupo: string;
   fase: string | null;
@@ -205,6 +208,19 @@ export interface Evento {
   /** Clave de idempotencia con la que lo envió la planilla (si la hubo). */
   client_event_id?: string | null;
   created_at: string | null;
+  /** Rastro de auditoría: quién lo anotó (usuario y rol). */
+  registrado_por?: string | null;
+  registrado_por_rol?: string | null;
+  /**
+   * El evento fue eliminado del acta. El backend hace borrado lógico, así que
+   * la fila sigue existiendo pero no cuenta para marcador ni estadísticas.
+   * Las consultas normales ya no lo devuelven; llega marcado solo cuando se
+   * reintenta un envío cuyo evento se borró mientras tanto.
+   */
+  eliminado?: boolean;
+  eliminado_en?: string | null;
+  eliminado_por?: string | null;
+  eliminado_por_rol?: string | null;
 }
 
 export interface TiempoMuerto {

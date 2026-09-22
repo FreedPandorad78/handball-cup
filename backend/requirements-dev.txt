@@ -1,0 +1,8 @@
+# Dependencias de desarrollo y pruebas. NO se instalan en el servidor:
+# render.yaml corre `pip install -r requirements.txt` a secas, y pytest ahí solo
+# alarga el build y engorda la imagen sin que nadie lo use.
+#
+#   pip install -r requirements.txt -r requirements-dev.txt
+-r requirements.txt
+
+pytest==8.4.2
