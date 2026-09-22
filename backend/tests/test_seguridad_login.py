@@ -173,3 +173,22 @@ def test_el_admin_no_se_ve_afectado(client):
     )
     assert r.status_code == 200
     assert r.get_json()["role"] == "ADMIN"
+
+
+def test_contrasena_con_tilde_devuelve_401_y_no_revienta(client):
+    """`hmac.compare_digest` sobre str solo admite ASCII.
+
+    Con una clave con ñ o tilde el login tiraba TypeError -> 500. En un torneo
+    en Colombia eso no es un caso raro: es el caso normal.
+    """
+    r = _login(client, "admin", "contraseña-equivocada")
+    assert r.status_code == 401
+
+
+def test_admin_puede_entrar_con_una_clave_que_lleva_tilde(monkeypatch, app, client):
+    """El fondo del bug: con clave acentuada el organizador no entraba nunca."""
+    clave = "ñandú-Medellín-2026"
+    app.config["ADMIN_PASSWORD"] = clave
+
+    assert _login(client, "admin", clave).status_code == 200
+    assert _login(client, "admin", "otra-cosa").status_code == 401

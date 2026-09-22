@@ -7,6 +7,7 @@ from app.config import (
     cargar_env_files,
     entorno_actual,
     opciones_engine,
+    parsear_cors_origins,
     resolver_database_uri,
 )
 from app.extensions import db, migrate, jwt
@@ -44,12 +45,10 @@ def create_app(env: str = None) -> Flask:
     app.config["SQLALCHEMY_DATABASE_URI"] = uri
     app.config["SQLALCHEMY_ENGINE_OPTIONS"] = opciones_engine(uri)
 
-    cors_origins_raw = os.environ.get("CORS_ORIGINS", "*")
-    cors_origins = (
-        "*"
-        if cors_origins_raw.strip() == "*"
-        else [o.strip() for o in cors_origins_raw.split(",") if o.strip()]
-    )
+    # En staging y producción validar() ya exigió que esté definida y que no
+    # sea '*'. El default solo aplica en development, donde el frontend corre
+    # en localhost con un puerto que cambia seguido.
+    cors_origins = parsear_cors_origins(os.environ.get("CORS_ORIGINS", "*"))
     CORS(app, resources={r"/api/*": {"origins": cors_origins}})
 
     db.init_app(app)

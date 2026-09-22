@@ -1,5 +1,6 @@
 import os
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy.orm import joinedload, selectinload
 
@@ -10,6 +11,7 @@ from app.services.equipo_service import get_equipo_or_404
 from app.utils.auth import exigir_acceso_al_partido
 from app.utils.demo import solo_reales
 from app.utils.constants import TRANSICIONES_ESTADO
+from app.config import ConfigError
 from app.utils.errors import ConflictError, NotFoundError, ValidationError
 
 
@@ -234,6 +236,27 @@ def delete_partido(partido_id):
 ACCION_INVALIDA = "No se puede completar esta acción en el estado actual del partido."
 
 
+def zona_torneo():
+    """Huso horario en el que están escritas las horas del fixture.
+
+    `partido.fecha` y `partido.hora` son hora de cancha (Colombia), no UTC.
+    Comparar eso contra un `datetime.now()` ingenuo funciona en la portátil del
+    desarrollador y se rompe en el servidor: Render corre en UTC, así que la
+    resta daba 300 minutos de diferencia y la ventana rechazaba TODOS los
+    partidos. Se configura con TZ_TORNEO por si el torneo se juega en otro país.
+    """
+    nombre = os.environ.get("TZ_TORNEO", "America/Bogota").strip() or "America/Bogota"
+    try:
+        return ZoneInfo(nombre)
+    except ZoneInfoNotFoundError as exc:
+        # Mejor fallar con un mensaje claro que asumir UTC en silencio, que es
+        # exactamente el error que esta función existe para evitar.
+        raise ConfigError(
+            f"TZ_TORNEO='{nombre}' no es un huso horario válido "
+            "(ejemplo: America/Bogota)."
+        ) from exc
+
+
 def _validar_ventana_inicio(partido):
     """Bloquea iniciar un partido muy lejos de su hora programada.
 
@@ -245,8 +268,10 @@ def _validar_ventana_inicio(partido):
     if minutos <= 0:
         return
 
-    programado = datetime.combine(partido.fecha, partido.hora)
-    ahora = datetime.now()
+    # Ambos con huso explícito: así la resta da lo mismo corra donde corra.
+    zona = zona_torneo()
+    programado = datetime.combine(partido.fecha, partido.hora, tzinfo=zona)
+    ahora = datetime.now(zona)
     diferencia = abs((ahora - programado).total_seconds()) / 60
     if diferencia > minutos:
         raise ConflictError(

@@ -1,4 +1,5 @@
 import { Link, NavLink, Outlet } from "react-router-dom";
+import { LimiteDeRuta } from "../components/ui/ErrorBoundary";
 import { BottomNav } from "../components/handball/BottomNav";
 import { SiteFooter } from "../components/handball/SiteFooter";
 import { useAuth } from "../hooks/useAuth";
@@ -71,7 +72,9 @@ export function PublicLayout() {
       </header>
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
-        <Outlet />
+        <LimiteDeRuta>
+          <Outlet />
+        </LimiteDeRuta>
       </main>
 
       <div className="with-bottom-nav md:pb-0">

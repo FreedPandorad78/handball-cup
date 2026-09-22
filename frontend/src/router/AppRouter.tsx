@@ -1,3 +1,4 @@
+import { lazy } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { PublicLayout } from "../layouts/PublicLayout";
 import { AdminLayout } from "../layouts/AdminLayout";
@@ -14,16 +15,53 @@ import { GaleriaPage } from "../pages/public/GaleriaPage";
 import { TransmisionesPage } from "../pages/public/TransmisionesPage";
 import { PartidoDetallePage } from "../pages/public/PartidoDetallePage";
 
+// El login va eager: es la puerta de entrada del staff y un spinner ahí se
+// vería como que la app no arrancó.
 import { LoginPage } from "../pages/admin/LoginPage";
-import { DashboardPage } from "../pages/admin/DashboardPage";
-import { EquiposAdminPage } from "../pages/admin/EquiposAdminPage";
-import { JugadoresAdminPage } from "../pages/admin/JugadoresAdminPage";
-import { PartidosAdminPage } from "../pages/admin/PartidosAdminPage";
-import { PlanillaPage } from "../pages/admin/PlanillaPage";
-import { GuiaPlanilleroPage } from "../pages/admin/GuiaPlanilleroPage";
-import { GaleriaAdminPage } from "../pages/admin/GaleriaAdminPage";
-import { ActividadesAdminPage } from "../pages/admin/ActividadesAdminPage";
-import { PlanillerosAdminPage } from "../pages/admin/PlanillerosAdminPage";
+
+// El resto del panel se carga bajo demanda. Son ~3.900 líneas que ANTES
+// viajaban en el mismo bundle que la portada: cada hincha que abría el fixture
+// desde el celular en el coliseo se descargaba la planilla entera y el ABM de
+// equipos sin usarlos nunca. Se parten en chunks aparte, que solo pide quien
+// realmente entra al panel.
+// Son exports con nombre, no default: de ahí el .then(...) en cada uno.
+const DashboardPage = lazy(() =>
+  import("../pages/admin/DashboardPage").then((m) => ({ default: m.DashboardPage })),
+);
+const EquiposAdminPage = lazy(() =>
+  import("../pages/admin/EquiposAdminPage").then((m) => ({ default: m.EquiposAdminPage })),
+);
+const JugadoresAdminPage = lazy(() =>
+  import("../pages/admin/JugadoresAdminPage").then((m) => ({
+    default: m.JugadoresAdminPage,
+  })),
+);
+const PartidosAdminPage = lazy(() =>
+  import("../pages/admin/PartidosAdminPage").then((m) => ({
+    default: m.PartidosAdminPage,
+  })),
+);
+const PlanillaPage = lazy(() =>
+  import("../pages/admin/PlanillaPage").then((m) => ({ default: m.PlanillaPage })),
+);
+const GuiaPlanilleroPage = lazy(() =>
+  import("../pages/admin/GuiaPlanilleroPage").then((m) => ({
+    default: m.GuiaPlanilleroPage,
+  })),
+);
+const GaleriaAdminPage = lazy(() =>
+  import("../pages/admin/GaleriaAdminPage").then((m) => ({ default: m.GaleriaAdminPage })),
+);
+const ActividadesAdminPage = lazy(() =>
+  import("../pages/admin/ActividadesAdminPage").then((m) => ({
+    default: m.ActividadesAdminPage,
+  })),
+);
+const PlanillerosAdminPage = lazy(() =>
+  import("../pages/admin/PlanillerosAdminPage").then((m) => ({
+    default: m.PlanillerosAdminPage,
+  })),
+);
 
 export function AppRouter() {
   return (

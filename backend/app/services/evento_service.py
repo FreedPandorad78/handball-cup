@@ -1,3 +1,5 @@
+from sqlalchemy.exc import IntegrityError
+
 from app.extensions import db
 from app.models import Evento, Jugador
 from app.models.evento import TipoEventoEnum
@@ -80,6 +82,9 @@ def _evento_ya_registrado(partido_id, client_event_id):
 
 def create_evento(data):
     partido = get_partido_or_404(data["partido_id"])
+    # Se guarda aparte: tras un rollback la instancia queda expirada y leerle
+    # .id dispararia un refresh contra una sesión que acaba de abortar.
+    partido_id = partido.id
 
     # Idempotencia: si el celular reintenta (mala señal, doble toque) devolvemos
     # el evento que ya se guardó en vez de anotar el gol dos veces. Va ANTES de
@@ -200,6 +205,25 @@ def create_evento(data):
             )
             db.session.flush()
         db.session.commit()
+    except IntegrityError:
+        # Carrera de idempotencia: dos reintentos del mismo envío llegaron a la
+        # vez (mala señal + doble toque), los dos pasaron el chequeo de arriba
+        # -que no es atómico- y el segundo choca contra
+        # uq_evento_client_event_id. La restricción hizo su trabajo: el gol no
+        # se duplicó. Devolver 500 acá sería lo peor de los dos mundos, porque
+        # la cola del planillero trata los 5xx como reintentables y ese envio
+        # quedaria reintentandose para siempre. Se responde lo ya guardado,
+        # igual que el camino feliz.
+        db.session.rollback()
+        repetido = _evento_ya_registrado(partido_id, data.get("client_event_id"))
+        if repetido is None:
+            raise  # La integridad se rompió por otra cosa (FK, no nulo): que suba.
+        return {
+            "evento": repetido.to_dict(),
+            "partido": get_partido_or_404(partido_id).to_dict(),
+            "descalificado": False,
+            "duplicado": True,
+        }
     except Exception:
         db.session.rollback()
         raise

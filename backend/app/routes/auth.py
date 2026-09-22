@@ -21,6 +21,18 @@ def _clave_intento(username):
     return f"{ip.split(',')[0].strip()}|{username.lower()}"
 
 
+def _claves_iguales(a: str, b: str) -> bool:
+    """Compara dos contraseñas en tiempo constante, tildes incluidas.
+
+    `hmac.compare_digest` sobre `str` solo admite ASCII: con una contraseña que
+    lleve ñ o tilde —lo normal acá— reventaba con TypeError y el login
+    devolvía 500 en vez de 401. Peor: si la clave del organizador tenía una
+    tilde, NUNCA podía entrar. Sobre bytes no tiene esa limitación, así que se
+    codifican a UTF-8 antes de comparar.
+    """
+    return hmac.compare_digest(a.encode("utf-8"), b.encode("utf-8"))
+
+
 @auth_bp.post("/auth/login")
 def login():
     data = request.get_json(silent=True)
@@ -55,7 +67,7 @@ def login():
     admin_password = current_app.config["ADMIN_PASSWORD"]
     # compare_digest y no ==: evita filtrar la contraseña por el tiempo que
     # tarda la comparación en cortarse en el primer carácter distinto.
-    if username == admin_username and hmac.compare_digest(password, admin_password):
+    if username == admin_username and _claves_iguales(password, admin_password):
         rate_limit.limpiar(clave)
         token = create_access_token(
             identity=username, additional_claims={"role": ROL_ADMIN}

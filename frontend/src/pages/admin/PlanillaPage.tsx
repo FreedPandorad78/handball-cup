@@ -298,8 +298,13 @@ function PlanillaActiva({
   };
 
   const minutoValido = () => {
-    const n = Number(minuto);
-    if (minuto === "" || !Number.isInteger(n) || n < 0) {
+    // Campo vacío = minuto 0, que es lo que el texto de ayuda promete justo
+    // debajo ("se usará el minuto 0"). Antes se rechazaba: con la planilla
+    // recién abierta, tocar a un jugador no registraba el gol y solo salía
+    // «Ingresa un minuto válido», contradiciendo a la propia interfaz. El
+    // planillero tenía que teclear el minuto antes de cada anotación.
+    const n = minuto === "" ? 0 : Number(minuto);
+    if (!Number.isInteger(n) || n < 0) {
       flash("err", "Ingresa un minuto válido");
       return null;
     }

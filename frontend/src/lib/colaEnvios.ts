@@ -91,6 +91,29 @@ export function quitarDeCola(partidoId: number, id: string): Envio[] {
   return cola;
 }
 
+/**
+ * Cuántos envíos quedan sin confirmar, sumando todos los partidos.
+ *
+ * Lo usa la pantalla de error: si la planilla se rompe, lo primero que piensa
+ * el planillero es que perdió los goles que venía anotando. Como la cola vive
+ * en localStorage y no en el estado de React, sobreviven al crash — pero eso
+ * hay que decírselo, no darlo por sabido.
+ */
+export function totalPendientes(): number {
+  try {
+    let total = 0;
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k?.startsWith(PREFIJO)) continue;
+      const parsed = JSON.parse(localStorage.getItem(k) ?? "[]");
+      if (Array.isArray(parsed)) total += parsed.length;
+    }
+    return total;
+  } catch {
+    return 0;
+  }
+}
+
 export function limpiarCola(partidoId: number) {
   try {
     localStorage.removeItem(clave(partidoId));
@@ -131,11 +154,42 @@ async function enviarUno(envio: Envio): Promise<ResultadoEnvio> {
 }
 
 /**
+ * Partidos cuya cola se está vaciando ahora mismo.
+ *
+ * A `procesarCola` la llaman tres cosas a la vez: el intervalo de 15 s, el
+ * evento `online` del navegador y el botón "Reintentar". Cuando la señal
+ * vuelve, las tres se disparan casi juntas y cada una leía la MISMA cola y
+ * reenviaba los mismos goles. No se duplicaban —el `client_event_id` lo impide
+ * del lado del servidor— pero multiplicaba las peticiones justo en el peor
+ * momento: cuando la red recién se está recuperando.
+ */
+const enVuelo = new Set<number>();
+
+/**
  * Intenta enviar todo lo pendiente, en orden. Se detiene ante el primer fallo
  * temporal: si no hay red, insistir con los siguientes solo gasta batería, y
  * mantener el orden importa (los goles se numeran como llegan).
+ *
+ * Si ya hay un envío en curso para ese partido, devuelve la cola tal cual: la
+ * pasada que está corriendo ya se va a ocupar de todo.
  */
 export async function procesarCola(
+  partidoId: number,
+  onResultado?: (r: ResultadoEnvio) => void,
+): Promise<Envio[]> {
+  if (enVuelo.has(partidoId)) return leerCola(partidoId);
+  enVuelo.add(partidoId);
+  try {
+    return await _procesarCola(partidoId, onResultado);
+  } finally {
+    // En el finally y no al final del try: si un envío lanza algo inesperado,
+    // sin esto el partido quedaría marcado como "en vuelo" para siempre y no
+    // se volvería a intentar en toda la jornada.
+    enVuelo.delete(partidoId);
+  }
+}
+
+async function _procesarCola(
   partidoId: number,
   onResultado?: (r: ResultadoEnvio) => void,
 ): Promise<Envio[]> {

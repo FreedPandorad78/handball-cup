@@ -86,6 +86,52 @@ def opciones_engine(uri: str) -> dict:
     }
 
 
+def parsear_cors_origins(raw: str):
+    """Lista de orígenes permitidos a partir de la variable CORS_ORIGINS."""
+    if raw.strip() == "*":
+        return "*"
+    return [o.strip() for o in raw.split(",") if o.strip()]
+
+
+def _requerir_cors(env: str) -> None:
+    """CORS_ORIGINS explícito y con forma de origen. No vale '*'.
+
+    Es la única variable obligatoria que NO rompía nada al faltar: sin ella la
+    app arranca con '*' y queda abierta a cualquier dominio, que es justo lo
+    que no se nota hasta que importa. Los dos errores de tipeo que se comen una
+    tarde -olvidar el https:// y dejar la barra final- también se cortan acá,
+    porque el navegador compara el origen carácter por carácter y un
+    'handball-cup.vercel.app' o un 'https://x.vercel.app/' fallan en silencio:
+    el backend responde 200 y el navegador igual descarta la respuesta.
+    """
+    raw = os.environ.get("CORS_ORIGINS", "").strip()
+    if not raw:
+        raise ConfigError(
+            f"Falta CORS_ORIGINS en el entorno '{env}'. "
+            "Definí el dominio del frontend, por ejemplo: "
+            "https://handball-cup.vercel.app"
+        )
+    if raw == "*":
+        raise ConfigError(
+            f"CORS_ORIGINS='*' no se admite en el entorno '{env}': deja la API "
+            "abierta a cualquier dominio. Poné el dominio del frontend, "
+            "separando con comas si hay más de uno."
+        )
+
+    problemas = []
+    for origen in parsear_cors_origins(raw):
+        if not origen.startswith(("http://", "https://")):
+            problemas.append(f"  · '{origen}' no empieza con https:// (o http://)")
+        elif origen.endswith("/"):
+            problemas.append(f"  · '{origen}' termina en '/': sacá la barra final")
+    if problemas:
+        raise ConfigError(
+            f"CORS_ORIGINS mal formado en el entorno '{env}':\n"
+            + "\n".join(problemas)
+            + "\n  Formato esperado: https://dominio.com[,https://otro.com]"
+        )
+
+
 def _requerir(nombre: str, env: str) -> str:
     valor = os.environ.get(nombre, "").strip()
     if not valor:
@@ -129,6 +175,7 @@ class StagingConfig(Config):
     def validar(env: str) -> None:
         for nombre in ("SECRET_KEY", "JWT_SECRET_KEY", "ADMIN_USERNAME", "ADMIN_PASSWORD"):
             _requerir(nombre, env)
+        _requerir_cors(env)
 
 
 class ProductionConfig(Config):
@@ -138,6 +185,7 @@ class ProductionConfig(Config):
     def validar(env: str) -> None:
         for nombre in ("SECRET_KEY", "JWT_SECRET_KEY", "ADMIN_USERNAME", "ADMIN_PASSWORD"):
             _requerir(nombre, env)
+        _requerir_cors(env)
 
 
 config_by_name = {

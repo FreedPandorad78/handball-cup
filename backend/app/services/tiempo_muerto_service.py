@@ -1,3 +1,5 @@
+from sqlalchemy.exc import IntegrityError
+
 from app.extensions import db
 from app.models import TiempoMuerto
 from app.models.partido import EstadoPartidoEnum
@@ -6,17 +8,25 @@ from app.utils.constants import MAX_TIEMPOS_MUERTOS
 from app.utils.errors import ConflictError, ValidationError
 
 
+def _ya_registrado(partido_id, client_event_id):
+    """Tiempo muerto previo con la misma clave de idempotencia, si existe."""
+    if not client_event_id:
+        return None
+    return TiempoMuerto.query.filter_by(
+        partido_id=partido_id, client_event_id=client_event_id
+    ).first()
+
+
 def create_tiempo_muerto(data):
     partido = get_partido_or_404(data["partido_id"])
+    # Ver evento_service: tras un rollback la instancia queda expirada.
+    partido_id = partido.id
 
     # Ver evento_service.create_evento: un reintento devuelve lo ya guardado.
     client_event_id = data.get("client_event_id")
-    if client_event_id:
-        repetido = TiempoMuerto.query.filter_by(
-            partido_id=partido.id, client_event_id=client_event_id
-        ).first()
-        if repetido is not None:
-            return repetido.to_dict()
+    repetido = _ya_registrado(partido.id, client_event_id)
+    if repetido is not None:
+        return repetido.to_dict()
 
     if partido.estado != EstadoPartidoEnum.EN_CURSO:
         raise ConflictError(
@@ -57,6 +67,16 @@ def create_tiempo_muerto(data):
         minuto=minuto,
         client_event_id=client_event_id,
     )
-    db.session.add(tm)
-    db.session.commit()
+    try:
+        db.session.add(tm)
+        db.session.commit()
+    except IntegrityError:
+        # Misma carrera que en evento_service.create_evento: el chequeo de
+        # idempotencia no es atómico y uq_tm_client_event_id atrapó el
+        # duplicado. Se devuelve el que sí quedó guardado.
+        db.session.rollback()
+        repetido = _ya_registrado(partido_id, client_event_id)
+        if repetido is None:
+            raise
+        return repetido.to_dict()
     return tm.to_dict()

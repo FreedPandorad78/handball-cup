@@ -1,4 +1,5 @@
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { LimiteDeRuta } from "../components/ui/ErrorBoundary";
 import { useAuth } from "../hooks/useAuth";
 import { Button } from "../components/ui/Button";
 import { LOGO_MHC } from "../lib/marca";
@@ -89,7 +90,9 @@ export function AdminLayout() {
       </header>
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
-        <Outlet />
+        <LimiteDeRuta>
+          <Outlet />
+        </LimiteDeRuta>
       </main>
 
       <footer className="py-4 text-center text-xs text-navy/40">

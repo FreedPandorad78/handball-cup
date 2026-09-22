@@ -21,6 +21,35 @@
       content="Medellín Handball Cup — resultados, fixture, equipos y estadísticas del torneo en vivo."
     />
     <title>Medellín Handball Cup</title>
+
+    <!-- Open Graph / Twitter: sin esto, el fixture compartido por WhatsApp o
+         Instagram llegaba como un link pelado, sin título ni imagen. En un
+         torneo que se difunde por redes, eso es la diferencia entre que lo
+         abran o lo ignoren.
+         %VITE_SITE_URL% lo sustituye Vite al compilar (ver .env.example); las
+         redes exigen URL ABSOLUTA, una ruta relativa la descartan.
+         La imagen ideal es de 1200x630: hero-mhc.png (509x225) funciona y
+         mantiene la proporción, pero si algún día generás una a esa medida,
+         reemplazá el archivo y listo — el tag ya queda puesto. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Medellín Handball Cup" />
+    <meta property="og:locale" content="es_CO" />
+    <meta property="og:title" content="Medellín Handball Cup" />
+    <meta
+      property="og:description"
+      content="Resultados en vivo, fixture, equipos, posiciones y goleadores del torneo universitario de balonmano."
+    />
+    <meta property="og:url" content="%VITE_SITE_URL%/" />
+    <meta property="og:image" content="%VITE_SITE_URL%/hero-mhc.png" />
+    <meta property="og:image:alt" content="Medellín Handball Cup" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Medellín Handball Cup" />
+    <meta
+      name="twitter:description"
+      content="Resultados en vivo, fixture, equipos, posiciones y goleadores del torneo universitario de balonmano."
+    />
+    <meta name="twitter:image" content="%VITE_SITE_URL%/hero-mhc.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
