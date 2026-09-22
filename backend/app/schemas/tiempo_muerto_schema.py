@@ -23,6 +23,15 @@ def validate_create(data):
     else:
         cleaned["minuto"] = minuto
 
+    # Ver evento_schema: idempotencia para los reintentos desde la cancha.
+    client_event_id = data.get("client_event_id")
+    if client_event_id in (None, ""):
+        cleaned["client_event_id"] = None
+    elif not isinstance(client_event_id, str) or len(client_event_id) > 64:
+        errors["client_event_id"] = "Debe ser un texto de hasta 64 caracteres"
+    else:
+        cleaned["client_event_id"] = client_event_id
+
     if errors:
         raise ValidationError(details=errors)
     return cleaned

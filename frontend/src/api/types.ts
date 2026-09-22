@@ -67,6 +67,21 @@ export interface Arbitro {
   nombre: string;
 }
 
+/** Los dos puestos de la mesa de control de un partido. */
+export type RolMesa = "ANOTADOR" | "CRONOMETRISTA";
+
+export const ROL_MESA_LABEL: Record<RolMesa, string> = {
+  ANOTADOR: "Anotador",
+  CRONOMETRISTA: "Cronometrista",
+};
+
+export interface PlanilleroAsignado {
+  planillero_id: number;
+  nombre: string | null;
+  username: string | null;
+  rol: RolMesa;
+}
+
 export interface Partido {
   id: number;
   equipo_local_id: number;
@@ -81,13 +96,20 @@ export interface Partido {
   goles_local: number | null;
   goles_visitante: number | null;
   marcador_visible: boolean;
+  /** Marcador al descanso. Null hasta que se cierra el primer tiempo. */
+  goles_local_t1: number | null;
+  goles_visitante_t1: number | null;
   categoria: Categoria;
   grupo: string;
   fase: string | null;
   duracion_tiempo: number;
   tiempo_actual: Tiempo | null;
   etapa: "PRIMER_TIEMPO" | "DESCANSO" | "SEGUNDO_TIEMPO" | "FINALIZADO";
+  /** Minuto más alto registrable en la etapa actual (lo decide el backend). */
+  minuto_maximo: number;
   planillero_nombre: string | null;
+  /** Mesa asignada al partido (vacía en los partidos anteriores a la mesa). */
+  planilleros: PlanilleroAsignado[];
   observaciones: string | null;
   arbitros: Arbitro[];
   created_at: string | null;
@@ -183,7 +205,22 @@ export interface Evento {
   minuto: number;
   tiempo: Tiempo | null;
   orden_en_equipo: number | null;
+  /** Clave de idempotencia con la que lo envió la planilla (si la hubo). */
+  client_event_id?: string | null;
   created_at: string | null;
+  /** Rastro de auditoría: quién lo anotó (usuario y rol). */
+  registrado_por?: string | null;
+  registrado_por_rol?: string | null;
+  /**
+   * El evento fue eliminado del acta. El backend hace borrado lógico, así que
+   * la fila sigue existiendo pero no cuenta para marcador ni estadísticas.
+   * Las consultas normales ya no lo devuelven; llega marcado solo cuando se
+   * reintenta un envío cuyo evento se borró mientras tanto.
+   */
+  eliminado?: boolean;
+  eliminado_en?: string | null;
+  eliminado_por?: string | null;
+  eliminado_por_rol?: string | null;
 }
 
 export interface TiempoMuerto {
@@ -192,7 +229,19 @@ export interface TiempoMuerto {
   equipo_id: number;
   numero: number;
   minuto: number;
+  client_event_id?: string | null;
   created_at: string | null;
+}
+
+/** Cifras agregadas del torneo (GET /estadisticas/resumen). */
+export interface ResumenTorneo {
+  equipos: number;
+  jugadores: number;
+  partidos_jugados: number;
+  goles: number;
+  categorias: Categoria[];
+  fecha_inicio: string | null;
+  fecha_fin: string | null;
 }
 
 export interface GaleriaFoto {

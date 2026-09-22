@@ -1,10 +1,12 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { partidosApi, type PartidoInput } from "../../api/partidosApi";
 import { equiposApi } from "../../api/equiposApi";
+import { planillerosApi } from "../../api/planillerosApi";
+import { jugadoresApi } from "../../api/jugadoresApi";
 import { getErrorMessage } from "../../api/client";
-import type { Categoria, Partido } from "../../api/types";
-import { CATEGORIAS, CATEGORIA_LABEL } from "../../api/types";
+import type { Categoria, Partido, RolMesa } from "../../api/types";
+import { CATEGORIAS, CATEGORIA_LABEL, ROL_MESA_LABEL } from "../../api/types";
 import { useAsync } from "../../hooks/useAsync";
 import { formatFecha } from "../../lib/format";
 import { SectionTitle } from "../../components/ui/SectionTitle";
@@ -19,6 +21,8 @@ import { EstadoBadge } from "../../components/ui/Badge";
 import { LoadingState } from "../../components/ui/LoadingState";
 import { ErrorState } from "../../components/ui/ErrorState";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { useDialogo } from "../../components/ui/useDialogo";
+import { RastroEliminados } from "../../components/handball/RastroEliminados";
 
 interface FormState {
   equipo_local_id: string;
@@ -51,6 +55,9 @@ export function PartidosAdminPage() {
   const [form, setForm] = useState<FormState>(VACIO);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [mesaDe, setMesaDe] = useState<Partido | null>(null);
+  const [auditoriaDe, setAuditoriaDe] = useState<Partido | null>(null);
+  const { confirmar, pedirTexto, dialogo } = useDialogo();
 
   // El grupo se usa como clave de los equipos elegibles: normalizado siempre.
   const grupoNormalizado = form.grupo.trim().toUpperCase();
@@ -119,18 +126,24 @@ export function PartidosAdminPage() {
   };
 
   const reabrir = async (p: Partido) => {
-    const motivo = prompt(
-      "¿Por qué se reabre esta acta? (queda registrado en las observaciones)\n\n" +
-        "El partido vuelve a EN CURSO, deja de verse al público y podrás " +
-        "corregir los eventos desde la planilla. Luego hay que finalizarlo de nuevo.",
-    );
-    if (motivo === null) return;
-    if (!motivo.trim()) {
-      setAlert({ tone: "error", message: "Indicá el motivo para reabrir el acta." });
-      return;
-    }
+    const motivo = await pedirTexto({
+      titulo: "Reabrir acta",
+      mensaje: (
+        <>
+          El partido vuelve a <strong>EN CURSO</strong>, deja de verse al
+          público y vas a poder corregir los eventos desde la planilla. Después
+          hay que finalizarlo de nuevo.
+        </>
+      ),
+      label: "Motivo (queda registrado en las observaciones)",
+      placeholder: "Ej: gol mal asignado en el minuto 24",
+      requerido: true,
+      confirmar: "Reabrir",
+      tono: "secondary",
+    });
+    if (!motivo) return;
     try {
-      await partidosApi.reabrir(p.id, motivo.trim());
+      await partidosApi.reabrir(p.id, motivo);
       setAlert({
         tone: "success",
         message:
@@ -143,7 +156,15 @@ export function PartidosAdminPage() {
   };
 
   const eliminar = async (p: Partido) => {
-    if (!confirm("¿Eliminar este partido?")) return;
+    if (
+      !(await confirmar({
+        titulo: "Eliminar partido",
+        mensaje: `Se eliminará ${nombre(p.equipo_local_id)} vs ${nombre(p.equipo_visitante_id)} y todo lo que tenga registrado.`,
+        confirmar: "Eliminar",
+        tono: "danger",
+      }))
+    )
+      return;
     try {
       await partidosApi.remove(p.id);
       setAlert({ tone: "success", message: "Partido eliminado." });
@@ -223,10 +244,32 @@ export function PartidosAdminPage() {
                     {p.estado === "FINALIZADO" &&
                       ` · ${p.goles_local}-${p.goles_visitante}`}
                   </p>
+                  <p className="mt-0.5 truncate text-xs text-navy/50">
+                    Mesa:{" "}
+                    {p.planilleros.length === 2 ? (
+                      p.planilleros
+                        .map((m) => `${m.nombre} (${ROL_MESA_LABEL[m.rol]})`)
+                        .join(" · ")
+                    ) : (
+                      <span className="font-semibold text-amber-700">
+                        sin asignar
+                      </span>
+                    )}
+                  </p>
                 </div>
                 <EstadoBadge estado={p.estado} />
               </div>
               <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+                {p.estado !== "FINALIZADO" && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setMesaDe(p)}
+                    title="Asigna el anotador y el cronometrista del partido"
+                  >
+                    Mesa
+                  </Button>
+                )}
                 {p.estado === "PROGRAMADO" && (
                   <Button size="sm" variant="success" onClick={() => iniciar(p)}>
                     Iniciar
@@ -236,6 +279,25 @@ export function PartidosAdminPage() {
                   <span className="text-xs text-navy/50">
                     Finaliza desde la planilla en vivo →
                   </span>
+                )}
+                {p.estado !== "PROGRAMADO" && (
+                  <>
+                    <Link
+                      to={`/admin/partidos/${p.id}/acta`}
+                      className="rounded-lg px-3 py-1.5 text-sm font-semibold text-navy/70 hover:bg-navy/5"
+                      title="Acta imprimible para firmar o guardar como PDF"
+                    >
+                      Acta
+                    </Link>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setAuditoriaDe(p)}
+                      title="Qué se eliminó del acta, quién lo anotó y quién lo quitó"
+                    >
+                      Auditoría
+                    </Button>
+                  </>
                 )}
                 {p.estado === "FINALIZADO" && (
                   <>
@@ -376,6 +438,195 @@ export function PartidosAdminPage() {
           </div>
         </form>
       </Modal>
+
+      {dialogo}
+
+      <MesaModal
+        partido={mesaDe}
+        onCerrar={() => setMesaDe(null)}
+        onGuardado={(msg) => {
+          setMesaDe(null);
+          setAlert({ tone: "success", message: msg });
+          partidosReq.reload();
+        }}
+      />
+
+      <AuditoriaModal
+        partido={auditoriaDe}
+        onCerrar={() => setAuditoriaDe(null)}
+      />
     </div>
+  );
+}
+
+/**
+ * Qué se eliminó del acta de un partido.
+ *
+ * El backend hace borrado lógico: los eventos quitados siguen guardados con
+ * quién los anotó y quién los borró. Esta es la única vista que los muestra;
+ * sin ella el rastro existiría solo en la base y no serviría para resolver
+ * una impugnación, que es justamente para lo que se guarda.
+ */
+function AuditoriaModal({
+  partido,
+  onCerrar,
+}: {
+  partido: Partido | null;
+  onCerrar: () => void;
+}) {
+  // Los nombres de jugador se resuelven en el cliente, igual que en
+  // EventTimeline: el acta trae jugador_id y no el nombre.
+  const datosReq = useAsync(async () => {
+    if (!partido) return null;
+    const acta = await partidosApi.acta(partido.id, { incluirEliminados: true });
+    const [local, visitante] = await Promise.all([
+      jugadoresApi.list({ equipo_id: partido.equipo_local_id }),
+      jugadoresApi.list({ equipo_id: partido.equipo_visitante_id }),
+    ]);
+    return { acta, jugadores: [...local, ...visitante] };
+  }, [partido?.id]);
+
+  if (!partido) return null;
+
+  const equipos = [partido.equipo_local, partido.equipo_visitante].filter(
+    (e): e is NonNullable<typeof e> => Boolean(e),
+  );
+
+  return (
+    <Modal open title="Auditoría del acta" onClose={onCerrar}>
+      <p className="mb-3 text-sm text-navy/70">
+        {partido.equipo_local?.nombre} vs {partido.equipo_visitante?.nombre}
+      </p>
+
+      {datosReq.loading && <LoadingState label="Cargando el rastro…" />}
+      {datosReq.error && (
+        <ErrorState message={datosReq.error} onRetry={datosReq.reload} />
+      )}
+      {datosReq.data && (
+        <RastroEliminados
+          eventos={datosReq.data.acta.eventos}
+          jugadores={datosReq.data.jugadores}
+          equipos={equipos}
+        />
+      )}
+
+      <div className="mt-4 flex justify-end">
+        <Button variant="outline" onClick={onCerrar}>
+          Cerrar
+        </Button>
+      </div>
+    </Modal>
+  );
+}
+
+/**
+ * Asigna la mesa de control de un partido: un anotador y un cronometrista.
+ *
+ * Son los dos planilleros que trabajan el partido y los que firman el acta al
+ * cerrarla. Además de la firma, la asignación es lo que limita a cada
+ * planillero a los partidos que le tocan: sin mesa, el partido queda abierto a
+ * cualquiera de ellos.
+ */
+function MesaModal({
+  partido,
+  onCerrar,
+  onGuardado,
+}: {
+  partido: Partido | null;
+  onCerrar: () => void;
+  onGuardado: (mensaje: string) => void;
+}) {
+  const planillerosReq = useAsync(() => planillerosApi.list(), []);
+  const [anotador, setAnotador] = useState("");
+  const [cronometrista, setCronometrista] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [guardando, setGuardando] = useState(false);
+
+  // Al abrir el modal se precarga la mesa que ya tenga el partido.
+  useEffect(() => {
+    if (!partido) return;
+    const buscar = (rol: RolMesa) =>
+      partido.planilleros.find((m) => m.rol === rol);
+    setAnotador(String(buscar("ANOTADOR")?.planillero_id ?? ""));
+    setCronometrista(String(buscar("CRONOMETRISTA")?.planillero_id ?? ""));
+    setError(null);
+  }, [partido]);
+
+  if (!partido) return null;
+
+  const activos = (planillerosReq.data ?? []).filter((p) => p.activo);
+  const opciones = (excluir: string) =>
+    activos
+      .filter((p) => String(p.id) !== excluir)
+      .map((p) => ({ value: String(p.id), label: p.nombre }));
+
+  const guardar = async () => {
+    if (!anotador || !cronometrista) {
+      setError("Elegí quién anota y quién cronometra.");
+      return;
+    }
+    setGuardando(true);
+    setError(null);
+    try {
+      await planillerosApi.asignarMesa(partido.id, [
+        { planillero_id: Number(anotador), rol: "ANOTADOR" },
+        { planillero_id: Number(cronometrista), rol: "CRONOMETRISTA" },
+      ]);
+      onGuardado("Mesa asignada.");
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  return (
+    <Modal open title="Mesa del partido" onClose={onCerrar}>
+      <div className="space-y-4">
+        {error && (
+          <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+            {error}
+          </div>
+        )}
+
+        {planillerosReq.loading ? (
+          <LoadingState />
+        ) : activos.length < 2 ? (
+          <EmptyState
+            title="Faltan planilleros"
+            message="Necesitás al menos dos planilleros activos. Creálos en Planilleros."
+          />
+        ) : (
+          <>
+            <Select
+              label="Anotador (goles y sanciones)"
+              value={anotador}
+              onChange={(e) => setAnotador(e.target.value)}
+              placeholder="Selecciona…"
+              options={opciones(cronometrista)}
+            />
+            <Select
+              label="Cronometrista (reloj y tiempos muertos)"
+              value={cronometrista}
+              onChange={(e) => setCronometrista(e.target.value)}
+              placeholder="Selecciona…"
+              options={opciones(anotador)}
+            />
+            <p className="text-xs text-navy/60">
+              Solo estos dos podrán planillar el partido, y el acta se firmará
+              con sus nombres.
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="ghost" onClick={onCerrar}>
+                Cancelar
+              </Button>
+              <Button onClick={guardar} loading={guardando}>
+                Guardar mesa
+              </Button>
+            </div>
+          </>
+        )}
+      </div>
+    </Modal>
   );
 }

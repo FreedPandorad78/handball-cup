@@ -19,11 +19,13 @@ class Partido(db.Model):
     __tablename__ = "partidos"
 
     id = db.Column(db.Integer, primary_key=True)
-    equipo_local_id = db.Column(db.Integer, db.ForeignKey("equipos.id"), nullable=False)
-    equipo_visitante_id = db.Column(
-        db.Integer, db.ForeignKey("equipos.id"), nullable=False
+    equipo_local_id = db.Column(
+        db.Integer, db.ForeignKey("equipos.id"), nullable=False, index=True
     )
-    fecha = db.Column(db.Date, nullable=False)
+    equipo_visitante_id = db.Column(
+        db.Integer, db.ForeignKey("equipos.id"), nullable=False, index=True
+    )
+    fecha = db.Column(db.Date, nullable=False, index=True)
     hora = db.Column(db.Time, nullable=False)
     cancha = db.Column(db.String(100))
     estado = db.Column(
@@ -80,6 +82,14 @@ class Partido(db.Model):
     arbitros = db.relationship(
         "Arbitro", secondary="partido_arbitros", lazy="joined"
     )
+    # Los dos puestos de la mesa (anotador + cronometrista). delete-orphan para
+    # que borrar un partido no deje asignaciones huérfanas violando la FK.
+    planilleros_asignados = db.relationship(
+        "PartidoPlanillero",
+        back_populates="partido",
+        lazy="joined",
+        cascade="all, delete-orphan",
+    )
 
     __table_args__ = (
         db.CheckConstraint(
@@ -111,6 +121,50 @@ class Partido(db.Model):
             return TiempoEnum.PRIMER_TIEMPO.value
         return None
 
+    def minuto_maximo(self):
+        """Minuto más alto que se puede registrar en la etapa actual.
+
+        Durante el 1er tiempo el tope es la duración de una mitad: antes se
+        aceptaba el doble, así que un dedazo ponía el minuto 58 en un gol del
+        primer tiempo y el acta quedaba mal sin que nada avisara.
+        """
+        if self.etapa() == "PRIMER_TIEMPO":
+            return self.duracion_tiempo
+        return self.duracion_tiempo * 2
+
+    def tiempo_de_evento(self, minuto):
+        """Mitad a la que pertenece un evento según su minuto.
+
+        Casi siempre es la que se está jugando. La excepción es corregir un
+        acta reabierta: `reabrir_partido` deja el partido en el 2do tiempo,
+        pero puede hacer falta cargar un gol del 1ro. El minuto es lo único que
+        los distingue sin ambigüedad, así que un minuto estrictamente dentro de
+        la primera mitad se etiqueta como tal. Antes todo lo cargado en una
+        corrección quedaba rotulado «2do tiempo», aunque fuera del primero.
+        """
+        actual = self.tiempo_actual()
+        if actual == TiempoEnum.SEGUNDO_TIEMPO.value and minuto < self.duracion_tiempo:
+            return TiempoEnum.PRIMER_TIEMPO.value
+        return actual
+
+    def firma_mesa(self):
+        """«Ana Gómez (anotadora) y Luis Paz (cronometrista)» para firmar el acta.
+
+        Vive en el modelo y no en planillero_service porque partido_service la
+        necesita al finalizar, y ese servicio no puede importar al otro (ya hay
+        una dependencia en sentido contrario).
+        """
+        etiqueta = {"ANOTADOR": "anotador", "CRONOMETRISTA": "cronometrista"}
+        filas = sorted(
+            self.planilleros_asignados,
+            key=lambda a: getattr(a.rol, "value", a.rol),
+        )
+        return " y ".join(
+            f"{a.planillero.nombre} ({etiqueta[getattr(a.rol, 'value', a.rol)]})"
+            for a in filas
+            if a.planillero
+        )
+
     def to_dict(self, public=False):
         # Regla del acta: el público solo ve el marcador cuando FINALIZADO.
         ocultar_marcador = public and not self.esta_finalizado
@@ -129,14 +183,23 @@ class Partido(db.Model):
             "goles_local": None if ocultar_marcador else self.goles_local,
             "goles_visitante": None if ocultar_marcador else self.goles_visitante,
             "marcador_visible": not ocultar_marcador,
+            # Marcador al descanso: campo estándar del acta de balonmano. Sigue
+            # la misma regla de visibilidad que el marcador final; queda en
+            # null mientras no se haya cerrado el primer tiempo.
+            "goles_local_t1": None if ocultar_marcador else self.goles_local_t1,
+            "goles_visitante_t1": None if ocultar_marcador else self.goles_visita_t1,
             "categoria": self.categoria.value,
             "grupo": self.grupo,
             "fase": self.fase,
             "duracion_tiempo": self.duracion_tiempo,
             "tiempo_actual": self.tiempo_actual(),
             "etapa": self.etapa(),
+            # Tope de minuto de la etapa actual: la planilla acota su control
+            # con esto en vez de recalcular la regla por su cuenta.
+            "minuto_maximo": self.minuto_maximo(),
             # Datos del acta visibles en el detalle (nulos hasta finalizar).
             "planillero_nombre": self.planillero_nombre,
+            "planilleros": [a.to_dict() for a in self.planilleros_asignados],
             "observaciones": self.observaciones,
             "arbitros": [a.to_dict() for a in self.arbitros],
             "created_at": self.created_at.isoformat() if self.created_at else None,

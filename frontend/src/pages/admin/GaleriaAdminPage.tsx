@@ -14,6 +14,7 @@ import { Alert, type AlertState } from "../../components/ui/Alert";
 import { LoadingState } from "../../components/ui/LoadingState";
 import { ErrorState } from "../../components/ui/ErrorState";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { useDialogo } from "../../components/ui/useDialogo";
 
 interface FormState {
   anio: string;
@@ -32,6 +33,7 @@ const VACIO: FormState = {
 };
 
 export function GaleriaAdminPage() {
+  const { confirmar, dialogo } = useDialogo();
   const { data, loading, error, reload } = useAsync(() => galeriaApi.list(), []);
   const [alert, setAlert] = useState<AlertState | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
@@ -94,7 +96,15 @@ export function GaleriaAdminPage() {
   };
 
   const eliminar = async (foto: GaleriaFoto) => {
-    if (!confirm(`¿Eliminar la foto "${foto.titulo}"?`)) return;
+    if (
+      !(await confirmar({
+        titulo: "Eliminar foto",
+        mensaje: `Se eliminará «${foto.titulo}» de la galería.`,
+        confirmar: "Eliminar",
+        tono: "danger",
+      }))
+    )
+      return;
     try {
       await galeriaApi.remove(foto.id);
       setAlert({ tone: "success", message: "Foto eliminada." });
@@ -210,6 +220,8 @@ export function GaleriaAdminPage() {
           </div>
         </form>
       </Modal>
+
+      {dialogo}
     </div>
   );
 }

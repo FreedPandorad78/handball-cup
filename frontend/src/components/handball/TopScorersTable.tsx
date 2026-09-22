@@ -2,6 +2,15 @@ import type { Goleador } from "../../api/types";
 import { iniciales } from "../../lib/format";
 import { EmptyState } from "../ui/EmptyState";
 
+// Oro, plata y bronce para el podio. El resto queda en gris: antes los diez
+// primeros se veían exactamente igual y había que leer los números para saber
+// quién iba ganando.
+const PODIO = [
+  "bg-gold text-navy",
+  "bg-navy/25 text-navy",
+  "bg-[#b5651d]/25 text-[#7a410f]",
+];
+
 export function TopScorersTable({ goleadores }: { goleadores: Goleador[] }) {
   if (goleadores.length === 0) {
     return <EmptyState title="Sin goles registrados" />;
@@ -14,7 +23,11 @@ export function TopScorersTable({ goleadores }: { goleadores: Goleador[] }) {
           key={`${g.jugador_id}-${g.equipo_id}`}
           className="flex items-center gap-3 py-2.5"
         >
-          <span className="w-5 text-center font-display text-lg text-navy/40">
+          <span
+            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-center font-display text-sm ${
+              PODIO[i] ?? "text-navy/40"
+            }`}
+          >
             {i + 1}
           </span>
           {g.foto_url ? (

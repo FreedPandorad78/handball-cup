@@ -563,3 +563,108 @@ def _resumen():
         "equipos_demo": Equipo.query.filter_by(origen=ORIGEN_DEMO).count(),
         "jugadores_demo": Jugador.query.filter_by(origen=ORIGEN_DEMO).count(),
     }
+
+
+# --- Limpieza de los datos de la demo -----------------------------------
+
+def contar_demo():
+    """Cuántas filas están marcadas como demo (origen no nulo)."""
+    from app.models import Equipo, Jugador, Partido
+
+    return {
+        "equipos": Equipo.query.filter(Equipo.origen.isnot(None)).count(),
+        "jugadores": Jugador.query.filter(Jugador.origen.isnot(None)).count(),
+        "partidos": Partido.query.filter(Partido.origen.isnot(None)).count(),
+    }
+
+
+def equipos_demo_en_uso_real():
+    """Equipos demo que aparecen en algún partido REAL.
+
+    Borrarlos rompería la clave foránea de ese partido. Se detecta antes para
+    poder avisar en vez de reventar a mitad del borrado.
+    """
+    from app.models import Equipo, Partido
+
+    demo_ids = [
+        e.id for e in Equipo.query.filter(Equipo.origen.isnot(None)).all()
+    ]
+    if not demo_ids:
+        return []
+
+    en_uso = (
+        Partido.query.filter(Partido.origen.is_(None))
+        .filter(
+            db.or_(
+                Partido.equipo_local_id.in_(demo_ids),
+                Partido.equipo_visitante_id.in_(demo_ids),
+            )
+        )
+        .all()
+    )
+    return [
+        {
+            "partido_id": p.id,
+            "fecha": p.fecha.isoformat() if p.fecha else None,
+            "local": p.equipo_local.nombre if p.equipo_local else None,
+            "visitante": p.equipo_visitante.nombre if p.equipo_visitante else None,
+        }
+        for p in en_uso
+    ]
+
+
+def limpiar_demo():
+    """Borra definitivamente todo lo marcado como demo.
+
+    El orden respeta las claves foráneas: primero lo que cuelga de los partidos
+    (eventos, tiempos muertos, mesa y árbitros), después los partidos, luego los
+    jugadores y por último los equipos.
+    """
+    from app.models import (
+        Equipo,
+        Evento,
+        Jugador,
+        Partido,
+        PartidoPlanillero,
+        TiempoMuerto,
+    )
+    from app.models.arbitro import partido_arbitros
+
+    borrado = {}
+
+    partido_ids = [
+        p.id for p in Partido.query.filter(Partido.origen.isnot(None)).all()
+    ]
+
+    if partido_ids:
+        borrado["eventos"] = Evento.query.filter(
+            Evento.partido_id.in_(partido_ids)
+        ).delete(synchronize_session=False)
+        borrado["tiempos_muertos"] = TiempoMuerto.query.filter(
+            TiempoMuerto.partido_id.in_(partido_ids)
+        ).delete(synchronize_session=False)
+        borrado["mesa"] = PartidoPlanillero.query.filter(
+            PartidoPlanillero.partido_id.in_(partido_ids)
+        ).delete(synchronize_session=False)
+        db.session.execute(
+            partido_arbitros.delete().where(
+                partido_arbitros.c.partido_id.in_(partido_ids)
+            )
+        )
+        borrado["partidos"] = Partido.query.filter(
+            Partido.id.in_(partido_ids)
+        ).delete(synchronize_session=False)
+    else:
+        borrado.update(
+            {"eventos": 0, "tiempos_muertos": 0, "mesa": 0, "partidos": 0}
+        )
+
+    borrado["jugadores"] = Jugador.query.filter(
+        Jugador.origen.isnot(None)
+    ).delete(synchronize_session=False)
+    borrado["equipos"] = Equipo.query.filter(
+        Equipo.origen.isnot(None)
+    ).delete(synchronize_session=False)
+
+    db.session.commit()
+    return borrado

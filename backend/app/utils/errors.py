@@ -83,8 +83,45 @@ def register_error_handlers(app):
         return APIError().to_response()
 
 
+def _planillero_sigue_habilitado(jwt_data):
+    """Confirma que el planillero del token siga existiendo y activo.
+
+    `activo` solo se consultaba al hacer login, así que desactivar a alguien
+    desde el panel no le cortaba el acceso: seguía operando con el token que ya
+    tenía hasta que expirara. Con sesiones de 12 horas eso es media jornada de
+    torneo con un usuario que ya no debería entrar (un celular perdido, alguien
+    que dejó el staff).
+
+    Cuesta una lectura por clave primaria —indexada— en cada petición
+    autenticada de un planillero. Los ADMIN no pagan ese costo: su usuario vive
+    en variables de entorno, no en la base.
+    """
+    from app.extensions import db
+    from app.models import Planillero
+
+    planillero_id = jwt_data.get("planillero_id")
+    if planillero_id is None:
+        return False
+    planillero = db.session.get(Planillero, planillero_id)
+    return planillero is not None and planillero.activo
+
+
 def register_jwt_handlers(jwt):
     """Respuestas JSON consistentes para errores de autenticación JWT."""
+
+    @jwt.token_verification_loader
+    def verificar_token(jwt_header, jwt_data):
+        # Se ejecuta en cada verify_jwt_in_request(), así que cubre todas las
+        # rutas protegidas sin tener que acordarse de agregarlo una por una.
+        if jwt_data.get("role") != "PLANILLERO":
+            return True
+        return _planillero_sigue_habilitado(jwt_data)
+
+    @jwt.token_verification_failed_loader
+    def token_revocado(jwt_header, jwt_data):
+        return UnauthorizedError(
+            "Tu acceso fue desactivado. Pedile al organizador que te reactive."
+        ).to_response()
 
     @jwt.unauthorized_loader
     def missing_token(reason):

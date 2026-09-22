@@ -1,11 +1,17 @@
 import os
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from sqlalchemy.orm import joinedload, selectinload
 
 from app.extensions import db
-from app.models import Evento, Partido, TiempoMuerto
+from app.models import Evento, Partido, PartidoPlanillero, TiempoMuerto
 from app.models.partido import EstadoPartidoEnum
 from app.services.equipo_service import get_equipo_or_404
+from app.utils.auth import exigir_acceso_al_partido
+from app.utils.demo import solo_reales
 from app.utils.constants import TRANSICIONES_ESTADO
+from app.config import ConfigError
 from app.utils.errors import ConflictError, NotFoundError, ValidationError
 
 
@@ -13,8 +19,26 @@ def _now():
     return datetime.now(timezone.utc)
 
 
-def list_partidos(categoria=None, estado=None, fecha=None, grupo=None, public=False):
-    query = Partido.query
+def list_partidos(
+    categoria=None,
+    estado=None,
+    fecha=None,
+    grupo=None,
+    public=False,
+    planillero_id=None,
+):
+    query = solo_reales(Partido.query, Partido)
+    if planillero_id is not None:
+        # Los partidos de la mesa de este planillero. Incluye los que todavía no
+        # tienen mesa asignada, por el mismo motivo que exigir_acceso_al_partido
+        # los deja pasar: si no, el planillero abre la app y no ve nada.
+        asignados = db.session.query(PartidoPlanillero.partido_id).filter_by(
+            planillero_id=planillero_id
+        )
+        con_mesa = db.session.query(PartidoPlanillero.partido_id).distinct()
+        query = query.filter(
+            db.or_(Partido.id.in_(asignados), ~Partido.id.in_(con_mesa))
+        )
     if categoria:
         query = query.filter(Partido.categoria == categoria)
     if grupo:
@@ -23,7 +47,23 @@ def list_partidos(categoria=None, estado=None, fecha=None, grupo=None, public=Fa
         query = query.filter(Partido.estado == estado)
     if fecha is not None:
         query = query.filter(Partido.fecha == fecha)
-    partidos = query.order_by(Partido.fecha.asc(), Partido.hora.asc()).all()
+    # to_dict() serializa ambos equipos, los árbitros y la mesa. Sin esto cada
+    # partido dispara sus propias consultas: listar el fixture completo pasaba
+    # de 52 queries. Los equipos van con joinedload (uno a uno) y las
+    # colecciones con selectinload, que las trae en una consulta aparte en vez
+    # de multiplicar filas en un producto cartesiano.
+    partidos = (
+        query.options(
+            joinedload(Partido.equipo_local),
+            joinedload(Partido.equipo_visitante),
+            selectinload(Partido.arbitros),
+            selectinload(Partido.planilleros_asignados).joinedload(
+                PartidoPlanillero.planillero
+            ),
+        )
+        .order_by(Partido.fecha.asc(), Partido.hora.asc())
+        .all()
+    )
     return [p.to_dict(public=public) for p in partidos]
 
 
@@ -31,6 +71,13 @@ def get_partido_or_404(partido_id):
     partido = db.session.get(Partido, partido_id)
     if partido is None:
         raise NotFoundError(f"Partido {partido_id} no encontrado")
+    return partido
+
+
+def get_partido_autorizado(partido_id):
+    """Partido cuya acta puede tocar quien hace la petición (404 o 403 si no)."""
+    partido = get_partido_or_404(partido_id)
+    exigir_acceso_al_partido(partido)
     return partido
 
 
@@ -189,6 +236,27 @@ def delete_partido(partido_id):
 ACCION_INVALIDA = "No se puede completar esta acción en el estado actual del partido."
 
 
+def zona_torneo():
+    """Huso horario en el que están escritas las horas del fixture.
+
+    `partido.fecha` y `partido.hora` son hora de cancha (Colombia), no UTC.
+    Comparar eso contra un `datetime.now()` ingenuo funciona en la portátil del
+    desarrollador y se rompe en el servidor: Render corre en UTC, así que la
+    resta daba 300 minutos de diferencia y la ventana rechazaba TODOS los
+    partidos. Se configura con TZ_TORNEO por si el torneo se juega en otro país.
+    """
+    nombre = os.environ.get("TZ_TORNEO", "America/Bogota").strip() or "America/Bogota"
+    try:
+        return ZoneInfo(nombre)
+    except ZoneInfoNotFoundError as exc:
+        # Mejor fallar con un mensaje claro que asumir UTC en silencio, que es
+        # exactamente el error que esta función existe para evitar.
+        raise ConfigError(
+            f"TZ_TORNEO='{nombre}' no es un huso horario válido "
+            "(ejemplo: America/Bogota)."
+        ) from exc
+
+
 def _validar_ventana_inicio(partido):
     """Bloquea iniciar un partido muy lejos de su hora programada.
 
@@ -200,8 +268,10 @@ def _validar_ventana_inicio(partido):
     if minutos <= 0:
         return
 
-    programado = datetime.combine(partido.fecha, partido.hora)
-    ahora = datetime.now()
+    # Ambos con huso explícito: así la resta da lo mismo corra donde corra.
+    zona = zona_torneo()
+    programado = datetime.combine(partido.fecha, partido.hora, tzinfo=zona)
+    ahora = datetime.now(zona)
     diferencia = abs((ahora - programado).total_seconds()) / 60
     if diferencia > minutos:
         raise ConflictError(
@@ -300,10 +370,21 @@ def finalizar_partido(partido_id, planillero_nombre, observaciones=None):
         raise ConflictError(
             "No se puede finalizar: el partido no está en curso."
         )
-    if not planillero_nombre or not planillero_nombre.strip():
-        raise ValidationError(
-            details={"planillero_nombre": "El nombre del planillero es obligatorio"}
-        )
+    # La firma sale de la mesa asignada; el texto libre queda solo para las
+    # actas sin mesa (partidos anteriores a la asignación de planilleros).
+    firma = partido.firma_mesa()
+    if not firma:
+        if not planillero_nombre or not planillero_nombre.strip():
+            raise ValidationError(
+                details={
+                    "planillero_nombre": (
+                        "Este partido no tiene mesa asignada: escribí quién "
+                        "diligenció el acta, o pedile al organizador que asigne "
+                        "los 2 planilleros."
+                    )
+                }
+            )
+        firma = planillero_nombre.strip()
     if len(partido.arbitros) != 2:
         raise ConflictError(
             "Debes asignar los 2 árbitros del partido antes de finalizar."
@@ -314,21 +395,27 @@ def finalizar_partido(partido_id, planillero_nombre, observaciones=None):
     if not partido.fin_t2:
         partido.fin_t2 = ahora
     partido.estado = EstadoPartidoEnum.FINALIZADO
-    partido.planillero_nombre = planillero_nombre.strip()
+    partido.planillero_nombre = firma
     if observaciones is not None:
         partido.observaciones = observaciones
     db.session.commit()
     return partido.to_dict()
 
 
-def get_acta(partido_id):
-    """Acta completa (admin): partido + eventos + tiempos muertos, sin filtros."""
+def get_acta(partido_id, incluir_eliminados=False):
+    """Acta completa: partido + eventos + tiempos muertos.
+
+    `incluir_eliminados` agrega los eventos borrados, marcados con
+    `eliminado: true` y con quién y cuándo los quitó. Es el rastro de
+    auditoría: sin esta opción, el borrado lógico guardaría la evidencia en un
+    lugar al que nadie puede llegar sin abrir la base a mano, que es lo mismo
+    que no guardarla. Queda restringido a ADMIN en la ruta.
+    """
     partido = get_partido_or_404(partido_id)
-    eventos = (
-        Evento.query.filter_by(partido_id=partido_id)
-        .order_by(Evento.minuto.asc(), Evento.id.asc())
-        .all()
-    )
+    consulta = (
+        Evento.query if incluir_eliminados else Evento.vigentes()
+    ).filter_by(partido_id=partido_id)
+    eventos = consulta.order_by(Evento.minuto.asc(), Evento.id.asc()).all()
     tiempos_muertos = (
         TiempoMuerto.query.filter_by(partido_id=partido_id)
         .order_by(TiempoMuerto.minuto.asc())
@@ -336,7 +423,8 @@ def get_acta(partido_id):
     )
     return {
         "partido": partido.to_dict(public=False),
-        "eventos": [e.to_dict() for e in eventos],
+        # El acta es solo para staff (ver la ruta): acá sí va el rastro.
+        "eventos": [e.to_dict(auditoria=True) for e in eventos],
         "tiempos_muertos": [tm.to_dict() for tm in tiempos_muertos],
     }
 
@@ -480,7 +568,8 @@ def get_detalle(partido_id, public=False):
         return base
 
     eventos = (
-        Evento.query.filter_by(partido_id=partido_id)
+        Evento.vigentes()
+        .filter_by(partido_id=partido_id)
         .order_by(Evento.minuto.asc(), Evento.id.asc())
         .all()
     )

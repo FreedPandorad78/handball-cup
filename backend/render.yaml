@@ -14,7 +14,13 @@ services:
     # es free, borrá esta línea y corré `flask --app run:app db upgrade` a mano
     # desde el Shell de Render tras cada deploy con migraciones nuevas.
     preDeployCommand: flask --app run:app db upgrade
-    startCommand: gunicorn run:app --bind 0.0.0.0:$PORT
+    # Un worker con hilos, NO varios workers: el freno de fuerza bruta del login
+    # (app/utils/rate_limit.py) cuenta en memoria del proceso, así que con N
+    # workers el límite real se multiplica por N. Con un solo proceso el
+    # contador es único, y los hilos dan la concurrencia que un worker sync no
+    # tiene (atendía una petición a la vez, y el auto-refresco del público
+    # multiplica las peticiones por visitante).
+    startCommand: gunicorn run:app --bind 0.0.0.0:$PORT --workers 1 --threads 8 --timeout 60
     # Liveness: no toca la base a propósito (ver app/routes/health.py).
     healthCheckPath: /api/v1/health
     envVars:
@@ -33,6 +39,9 @@ services:
         sync: false
       - key: CORS_ORIGINS
         sync: false
+      # Al menos tantas conexiones como hilos tenga gunicorn.
+      - key: DB_POOL_SIZE
+        value: "10"
 
   # ---------------------------------------------------------------------------
   # PRODUCCIÓN
@@ -44,7 +53,13 @@ services:
     branch: main
     buildCommand: pip install -r requirements.txt
     preDeployCommand: flask --app run:app db upgrade
-    startCommand: gunicorn run:app --bind 0.0.0.0:$PORT
+    # Un worker con hilos, NO varios workers: el freno de fuerza bruta del login
+    # (app/utils/rate_limit.py) cuenta en memoria del proceso, así que con N
+    # workers el límite real se multiplica por N. Con un solo proceso el
+    # contador es único, y los hilos dan la concurrencia que un worker sync no
+    # tiene (atendía una petición a la vez, y el auto-refresco del público
+    # multiplica las peticiones por visitante).
+    startCommand: gunicorn run:app --bind 0.0.0.0:$PORT --workers 1 --threads 8 --timeout 60
     healthCheckPath: /api/v1/health
     envVars:
       - key: FLASK_ENV
@@ -61,5 +76,8 @@ services:
         sync: false
       - key: CORS_ORIGINS
         sync: false
+      # Al menos tantas conexiones como hilos tenga gunicorn.
+      - key: DB_POOL_SIZE
+        value: "10"
       # Sin SEED_PLANILLERO_*: en producción los planilleros se crean desde el
       # panel admin, no por semilla.

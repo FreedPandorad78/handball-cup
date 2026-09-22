@@ -12,6 +12,7 @@ import { LoadingState } from "../../components/ui/LoadingState";
 import { ErrorState } from "../../components/ui/ErrorState";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { StandingsTable } from "../../components/handball/StandingsTable";
+import { useAutoRefresco } from "../../hooks/useAutoRefresco";
 
 interface Data {
   posiciones: PosicionFila[];
@@ -32,7 +33,7 @@ export function EstadisticasPage() {
   const [categoria, setCategoria] = useState<Categoria | "">("");
   const [grupo, setGrupo] = useState<string>("");
 
-  const { data, loading, error, reload } = useAsync<Data>(
+  const { data, loading, error, reload, refrescar } = useAsync<Data>(
     async () => {
       const cat = categoria || undefined;
       const [posiciones, equipos] = await Promise.all([
@@ -43,6 +44,9 @@ export function EstadisticasPage() {
     },
     [categoria],
   );
+
+  // Solo cambia cuando finaliza un partido; no hace falta insistir tan seguido.
+  useAutoRefresco(refrescar, { intervalo: 60_000 });
 
   // Estructura Categoría -> Grupos. Se muestran TODAS las categorías del torneo
   // (incluidas las que aún no tienen equipos, p. ej. Infantil Femenino).
@@ -118,19 +122,26 @@ export function EstadisticasPage() {
         )}
       </div>
 
-      {/* Índice de categorías (scroll suave). Solo con varias categorías. */}
+      {/* Índice para saltar a cada bloque (scroll suave), solo con varias
+          categorías. Va con etiqueta «Ir a» y una flecha ↓ en cada chip porque
+          antes era indistinguible del filtro de arriba: dos filas de pastillas
+          con los mismos nombres, una que filtra y otra que baja la página. */}
       {!categoria && bloques.length > 1 && (
         <nav
-          className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1"
+          className="-mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1"
           aria-label="Ir a categoría"
         >
+          <span className="shrink-0 text-xs font-semibold uppercase text-navy/40">
+            Ir a
+          </span>
           {bloques.map((b) => (
             <a
               key={b.categoria}
               href={`#${anchorId(b.categoria)}`}
-              className="shrink-0 rounded-full border border-navy/15 bg-white px-3 py-1.5 text-xs font-semibold text-navy/80 transition-colors hover:border-gold hover:text-gold-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+              className="flex shrink-0 items-center gap-1 rounded-lg border border-dashed border-navy/25 px-2.5 py-1 text-xs font-semibold text-navy/70 transition-colors hover:border-gold hover:text-gold-dark focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
             >
               {CATEGORIA_CORTA[b.categoria]}
+              <span aria-hidden="true">↓</span>
             </a>
           ))}
         </nav>

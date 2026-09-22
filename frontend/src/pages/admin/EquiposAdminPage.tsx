@@ -15,6 +15,7 @@ import { LoadingState } from "../../components/ui/LoadingState";
 import { ErrorState } from "../../components/ui/ErrorState";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { TeamCrest } from "../../components/handball/TeamCrest";
+import { useDialogo } from "../../components/ui/useDialogo";
 
 const VACIO: EquipoInput = {
   nombre: "",
@@ -24,6 +25,7 @@ const VACIO: EquipoInput = {
 };
 
 export function EquiposAdminPage() {
+  const { confirmar, dialogo } = useDialogo();
   const { data, loading, error, reload } = useAsync(() => equiposApi.list(), []);
   const [alert, setAlert] = useState<AlertState | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
@@ -78,7 +80,15 @@ export function EquiposAdminPage() {
   };
 
   const eliminar = async (equipo: Equipo) => {
-    if (!confirm(`¿Eliminar el equipo "${equipo.nombre}"?`)) return;
+    if (
+      !(await confirmar({
+        titulo: "Eliminar equipo",
+        mensaje: `Se eliminará «${equipo.nombre}». No se puede si tiene jugadores o partidos asociados.`,
+        confirmar: "Eliminar",
+        tono: "danger",
+      }))
+    )
+      return;
     try {
       await equiposApi.remove(equipo.id);
       setAlert({ tone: "success", message: "Equipo eliminado." });
@@ -114,7 +124,11 @@ export function EquiposAdminPage() {
               className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center"
             >
               <div className="flex min-w-0 flex-1 items-center gap-3">
-                <TeamCrest nombre={equipo.nombre} logoUrl={equipo.logo_url} />
+                <TeamCrest
+                  nombre={equipo.nombre}
+                  logoUrl={equipo.logo_url}
+                  color={equipo.color}
+                />
                 <div className="min-w-0">
                   <p className="truncate font-semibold text-navy">
                     {equipo.nombre}
@@ -200,6 +214,8 @@ export function EquiposAdminPage() {
           </div>
         </form>
       </Modal>
+
+      {dialogo}
     </div>
   );
 }

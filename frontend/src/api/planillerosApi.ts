@@ -1,4 +1,5 @@
 import { client, unwrap } from "./client";
+import type { Partido, RolMesa } from "./types";
 
 export interface Planillero {
   id: number;
@@ -31,5 +32,17 @@ export const planillerosApi = {
   },
   async remove(id: number): Promise<void> {
     await client.delete(`/planilleros/${id}`);
+  },
+
+  /** Define la mesa de un partido: 1 anotador + 1 cronometrista. Solo ADMIN. */
+  async asignarMesa(
+    partidoId: number,
+    mesa: { planillero_id: number; rol: RolMesa }[],
+  ): Promise<Partido> {
+    const res = await client.post<{ data: Partido }>(
+      `/partidos/${partidoId}/planilleros`,
+      { planilleros: mesa },
+    );
+    return unwrap(res.data);
   },
 };

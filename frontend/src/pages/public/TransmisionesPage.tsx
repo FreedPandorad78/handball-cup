@@ -16,7 +16,7 @@ const VIDEOS: { id: string; titulo: string }[] = [
 export function TransmisionesPage() {
   return (
     <div className="space-y-10">
-      <SectionTitle>Media y Redes</SectionTitle>
+      <SectionTitle>Transmisiones</SectionTitle>
 
       {/* 1. Transmisiones / últimos videos */}
       <section>

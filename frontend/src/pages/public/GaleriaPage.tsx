@@ -34,18 +34,23 @@ export function GaleriaPage() {
       </p>
 
       <div className="space-y-3">
-        <FilterPills
-          label="Año"
-          value={anio ? String(anio) : ""}
-          onChange={(v) => setAnio(v ? Number(v) : "")}
-          options={[
-            { value: "", label: "Todos" },
-            ...(aniosReq.data ?? []).map((a) => ({
-              value: String(a),
-              label: String(a),
-            })),
-          ]}
-        />
+        {/* Sin años cargados, el filtro se reduce a un solo botón «Todos»:
+            una pastilla que no filtra nada. Se oculta hasta que haya de dónde
+            elegir. */}
+        {(aniosReq.data ?? []).length > 0 && (
+          <FilterPills
+            label="Año"
+            value={anio ? String(anio) : ""}
+            onChange={(v) => setAnio(v ? Number(v) : "")}
+            options={[
+              { value: "", label: "Todos" },
+              ...(aniosReq.data ?? []).map((a) => ({
+                value: String(a),
+                label: String(a),
+              })),
+            ]}
+          />
+        )}
         <FilterPills<Categoria>
           label="Categoría"
           value={categoria}

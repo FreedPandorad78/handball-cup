@@ -167,7 +167,9 @@ def generar_fixture(
             cancha=cancha,
             categoria=cat,
             grupo="A",
-            fase="CLASIFICACION",
+            # Con tilde: el frontend lo muestra en mayúsculas por CSS, que
+            # conserva los acentos («CLASIFICACIÓN»).
+            fase="Clasificación",
             estado="PROGRAMADO",
             duracion_tiempo=DURACION_TIEMPO,
             origen=ORIGEN_DEMO,

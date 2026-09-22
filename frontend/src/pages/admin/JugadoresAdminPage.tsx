@@ -15,6 +15,7 @@ import { FilterPills } from "../../components/ui/FilterPills";
 import { LoadingState } from "../../components/ui/LoadingState";
 import { ErrorState } from "../../components/ui/ErrorState";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { useDialogo } from "../../components/ui/useDialogo";
 
 interface FormState {
   nombre: string;
@@ -26,6 +27,7 @@ interface FormState {
 const VACIO: FormState = { nombre: "", numero_camiseta: "", equipo_id: "", foto_url: "" };
 
 export function JugadoresAdminPage() {
+  const { confirmar, dialogo } = useDialogo();
   const equiposReq = useAsync(() => equiposApi.list(), []);
   const [equipoFiltro, setEquipoFiltro] = useState<number | "">("");
 
@@ -110,7 +112,15 @@ export function JugadoresAdminPage() {
   };
 
   const eliminar = async (j: Jugador) => {
-    if (!confirm(`¿Eliminar al jugador "${j.nombre}"?`)) return;
+    if (
+      !(await confirmar({
+        titulo: "Eliminar jugador",
+        mensaje: `Se eliminará a «${j.nombre}» del plantel.`,
+        confirmar: "Eliminar",
+        tono: "danger",
+      }))
+    )
+      return;
     try {
       await jugadoresApi.remove(j.id);
       setAlert({ tone: "success", message: "Jugador eliminado." });
@@ -244,6 +254,8 @@ export function JugadoresAdminPage() {
           </div>
         </form>
       </Modal>
+
+      {dialogo}
     </div>
   );
 }

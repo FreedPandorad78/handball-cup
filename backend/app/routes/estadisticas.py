@@ -22,3 +22,9 @@ def posiciones():
     categoria = parse_categoria(request.args.get("categoria"))
     grupo = request.args.get("grupo") or None
     return success(estadisticas_service.posiciones(categoria=categoria, grupo=grupo))
+
+
+@estadisticas_bp.get("/estadisticas/resumen")
+def resumen():
+    """Cifras de cabecera para la portada, sin bajar el fixture completo."""
+    return success(estadisticas_service.resumen())

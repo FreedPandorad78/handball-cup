@@ -7,4 +7,8 @@ psycopg2-binary==2.9.9
 python-dotenv==1.0.1
 Werkzeug==3.0.3
 gunicorn==23.0.0
-pytest==8.4.2
+# Llega como dependencia de Flask-Migrate, pero app/routes/health.py la importa
+# DIRECTAMENTE (ScriptDirectory, para comparar la revisión aplicada con la
+# esperada). Se declara para que una versión futura de Flask-Migrate no la
+# cambie por debajo y rompa el health check sin aviso.
+alembic==1.13.2

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { estadisticasApi } from "../../api/estadisticasApi";
 import { equiposApi } from "../../api/equiposApi";
 import type { Categoria, Equipo, Goleador } from "../../api/types";
@@ -11,6 +12,7 @@ import { LoadingState } from "../../components/ui/LoadingState";
 import { ErrorState } from "../../components/ui/ErrorState";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { TopScorersTable } from "../../components/handball/TopScorersTable";
+import { useAutoRefresco } from "../../hooks/useAutoRefresco";
 
 interface Data {
   goleadores: Goleador[];
@@ -23,7 +25,7 @@ export function GoleadoresPage() {
   const [categoria, setCategoria] = useState<Categoria | "">("");
   const [grupo, setGrupo] = useState<string>("");
 
-  const { data, loading, error, reload } = useAsync<Data>(
+  const { data, loading, error, reload, refrescar } = useAsync<Data>(
     async () => {
       const cat = categoria || undefined;
       const [goleadores, equipos] = await Promise.all([
@@ -34,6 +36,9 @@ export function GoleadoresPage() {
     },
     [categoria, grupo],
   );
+
+  // Solo cambia cuando finaliza un partido; no hace falta insistir tan seguido.
+  useAutoRefresco(refrescar, { intervalo: 60_000 });
 
   const gruposDisponibles = useMemo(() => {
     const s = new Set((data?.equipos ?? []).map((e) => e.grupo));
@@ -51,7 +56,10 @@ export function GoleadoresPage() {
     })).filter((b) => b.goleadores.length > 0);
   }, [data, categoria]);
 
-  const totalGoles = useMemo(
+  // Suma de los goles de la tabla que se está mostrando, que está acotada a
+  // LIMITE. NO es el total del torneo: decía «Goles 945» cuando el torneo
+  // llevaba 4.695, porque solo contaba a los 50 primeros.
+  const golesEnTabla = useMemo(
     () => (data?.goleadores ?? []).reduce((s, g) => s + g.goles, 0),
     [data],
   );
@@ -97,8 +105,16 @@ export function GoleadoresPage() {
       ) : !data ? null : bloques.length === 0 ? (
         <Card className="p-4">
           <EmptyState
-            title="Sin goles aún"
-            message="La tabla de goleadores aparece cuando haya partidos finalizados."
+            title="Todavía no hay goles"
+            message="Esta tabla se arma con los partidos ya finalizados. Mientras tanto, mirá cuándo juega tu equipo."
+            action={
+              <Link
+                to="/fixture"
+                className="inline-flex min-h-[40px] items-center rounded-xl bg-gold px-4 text-sm font-semibold text-navy transition-colors hover:bg-gold-dark"
+              >
+                Ver el fixture
+              </Link>
+            }
           />
         </Card>
       ) : (
@@ -113,9 +129,9 @@ export function GoleadoresPage() {
             </div>
             <div className="rounded-lg border border-navy/10 bg-white px-4 py-2">
               <p className="text-[11px] font-medium uppercase tracking-wide text-navy/50">
-                Goles
+                Sus goles
               </p>
-              <p className="heading text-2xl text-gold-dark">{totalGoles}</p>
+              <p className="heading text-2xl text-gold-dark">{golesEnTabla}</p>
             </div>
           </div>
 

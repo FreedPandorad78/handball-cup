@@ -7,6 +7,7 @@ from app.config import (
     cargar_env_files,
     entorno_actual,
     opciones_engine,
+    parsear_cors_origins,
     resolver_database_uri,
 )
 from app.extensions import db, migrate, jwt
@@ -44,12 +45,10 @@ def create_app(env: str = None) -> Flask:
     app.config["SQLALCHEMY_DATABASE_URI"] = uri
     app.config["SQLALCHEMY_ENGINE_OPTIONS"] = opciones_engine(uri)
 
-    cors_origins_raw = os.environ.get("CORS_ORIGINS", "*")
-    cors_origins = (
-        "*"
-        if cors_origins_raw.strip() == "*"
-        else [o.strip() for o in cors_origins_raw.split(",") if o.strip()]
-    )
+    # En staging y producción validar() ya exigió que esté definida y que no
+    # sea '*'. El default solo aplica en development, donde el frontend corre
+    # en localhost con un puerto que cambia seguido.
+    cors_origins = parsear_cors_origins(os.environ.get("CORS_ORIGINS", "*"))
     CORS(app, resources={r"/api/*": {"origins": cors_origins}})
 
     db.init_app(app)
@@ -222,6 +221,56 @@ def _register_cli(app):
             f"Jornadas: {r['dias']} días ({r['desde']} a {r['hasta']}); "
             f"finales el {r['finales']}"
         )
+
+    @app.cli.command("limpiar-demo")
+    @click.option(
+        "--confirmar",
+        is_flag=True,
+        help="Borra de verdad. Sin este flag solo muestra qué borraría.",
+    )
+    def limpiar_demo_cmd(confirmar):
+        """Borra los datos de la demo (origen no nulo). Simula si no se confirma."""
+        conteo = seed_demo_service.contar_demo()
+        total = sum(conteo.values())
+
+        if total == 0:
+            click.echo("No hay datos de demo: la base ya está limpia.")
+            return
+
+        click.echo("Marcado como demo:")
+        for nombre, n in conteo.items():
+            click.echo(f"    {nombre:11} {n}")
+
+        # Un equipo demo usado por un partido real rompería la clave foránea.
+        conflictos = seed_demo_service.equipos_demo_en_uso_real()
+        if conflictos:
+            click.echo("")
+            click.echo(
+                "ABORTADO: hay partidos REALES que usan equipos de la demo. "
+                "Corregí esos partidos (o marcá esos equipos como reales) antes "
+                "de limpiar:"
+            )
+            for c in conflictos:
+                click.echo(
+                    f"    partido {c['partido_id']} ({c['fecha']}): "
+                    f"{c['local']} vs {c['visitante']}"
+                )
+            raise SystemExit(1)
+
+        if not confirmar:
+            click.echo("")
+            click.echo(
+                "Simulación: no se borró nada. Volvé a correrlo con --confirmar "
+                "para borrarlo de verdad (hacé un respaldo antes: "
+                "ver docs/DB_BACKUP_RESTORE.md)."
+            )
+            return
+
+        borrado = seed_demo_service.limpiar_demo()
+        click.echo("")
+        click.echo("Borrado:")
+        for nombre, n in borrado.items():
+            click.echo(f"    {nombre:16} {n}")
 
     @app.cli.command("validar-datos")
     def validar_datos_cmd():

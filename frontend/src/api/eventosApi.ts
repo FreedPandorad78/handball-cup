@@ -7,12 +7,16 @@ export interface EventoInput {
   tipo: TipoEvento;
   minuto: number;
   jugador_id?: number | null;
+  /** Clave de idempotencia: un reintento con la misma no duplica el evento. */
+  client_event_id?: string;
 }
 
 export interface EventoCreado {
   evento: Evento;
   partido: Partido;
   descalificado?: boolean;
+  /** true si el backend devolvió un evento ya guardado (reintento). */
+  duplicado?: boolean;
 }
 
 export const eventosApi = {

@@ -74,7 +74,6 @@ class Equipo(db.Model):
             "categoria": self.categoria.value,
             "grupo": self.grupo,
             "anio_edicion": self.anio_edicion,
-            "origen": self.origen,
             "color": color_por_id(self.id),
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,

@@ -1,10 +1,11 @@
 from app.extensions import db
 from app.models import Equipo
+from app.utils.demo import solo_reales
 from app.utils.errors import ConflictError, NotFoundError
 
 
 def list_equipos(categoria=None, grupo=None, anio_edicion=None):
-    query = Equipo.query
+    query = solo_reales(Equipo.query, Equipo)
     if categoria:
         query = query.filter(Equipo.categoria == categoria)
     if grupo:

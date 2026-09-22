@@ -15,6 +15,7 @@ import { EstadoBadge } from "../../components/ui/Badge";
 import { LoadingState } from "../../components/ui/LoadingState";
 import { ErrorState } from "../../components/ui/ErrorState";
 import { TeamCrest } from "../../components/handball/TeamCrest";
+import { useAutoRefresco } from "../../hooks/useAutoRefresco";
 
 const ICONO_EVENTO: Record<string, string> = {
   GOL: "⚽",
@@ -46,13 +47,30 @@ export function PartidoDetallePage() {
   const volverA = desde && ORIGENES[desde] ? desde : "/fixture";
   const volverLabel = ORIGENES[volverA] ?? "Volver al fixture";
   const partidoId = Number(id);
-  const { data, loading, error, reload } = useAsync(
+  const { data, loading, error, reload, refrescar } = useAsync(
     () => partidosApi.detalle(partidoId),
     [partidoId],
   );
 
+  // Un acta cerrada ya no cambia: no tiene sentido seguir consultándola.
+  useAutoRefresco(refrescar, {
+    intervalo: 20_000,
+    activo: data?.estado !== "FINALIZADO",
+  });
+
   if (loading) return <LoadingState />;
-  if (error) return <ErrorState message={error} onRetry={reload} />;
+  // Un partido inexistente es un 404: reintentar siempre va a fallar, así que
+  // solo se ofrece la salida. Cualquier otro error sí puede ser transitorio.
+  const noExiste = /no encontrado|not found/i.test(error ?? "");
+  if (error)
+    return (
+      <ErrorState
+        message={noExiste ? "Este partido no existe o fue eliminado." : error}
+        onRetry={noExiste ? undefined : reload}
+        volverA={volverA}
+        volverLabel={volverLabel}
+      />
+    );
   if (!data) return null;
 
   const d = data;
@@ -108,6 +126,7 @@ export function PartidoDetallePage() {
           <TeamLado
             nombre={d.equipos.local.nombre}
             logoUrl={d.equipos.local.logo_url}
+            color={d.equipos.local.color}
           />
           <div className="flex flex-col items-center px-1">
             {d.marcador.visible && d.marcador.final ? (
@@ -128,6 +147,7 @@ export function PartidoDetallePage() {
           <TeamLado
             nombre={d.equipos.visitante.nombre}
             logoUrl={d.equipos.visitante.logo_url}
+            color={d.equipos.visitante.color}
           />
         </div>
       </Card>
@@ -202,13 +222,15 @@ export function PartidoDetallePage() {
 function TeamLado({
   nombre,
   logoUrl,
+  color,
 }: {
   nombre: string;
   logoUrl: string | null;
+  color?: string | null;
 }) {
   return (
     <div className="flex flex-col items-center gap-2 text-center">
-      <TeamCrest nombre={nombre} logoUrl={logoUrl} size="lg" />
+      <TeamCrest nombre={nombre} logoUrl={logoUrl} color={color} size="lg" />
       <span className="text-sm font-semibold leading-tight text-navy">
         {nombre}
       </span>
@@ -321,10 +343,10 @@ function EstadisticasJugadores({ detalle }: { detalle: PartidoDetalle }) {
             <tr className="border-b border-navy/10 bg-cream/60 text-[11px] uppercase text-navy/50">
               <th className="w-9 py-2 text-center font-semibold">#</th>
               <th className="py-2 pl-1 text-left font-semibold">Jugador</th>
-              <th className="w-9 py-2 text-center font-semibold" title="Amonestaciones">A</th>
-              <th className="w-9 py-2 text-center font-semibold" title="Exclusiones 2 min">2'</th>
-              <th className="w-9 py-2 text-center font-semibold" title="Descalificaciones">D</th>
-              <th className="w-9 py-2 text-center font-semibold" title="Goles">⚽</th>
+              <th className="w-9 py-2 text-center font-semibold" scope="col" abbr="Amonestaciones" title="Amonestaciones">A</th>
+              <th className="w-9 py-2 text-center font-semibold" scope="col" abbr="Exclusiones de 2 minutos" title="Exclusiones de 2 minutos">2'</th>
+              <th className="w-9 py-2 text-center font-semibold" scope="col" abbr="Descalificaciones" title="Descalificaciones">D</th>
+              <th className="w-9 py-2 text-center font-semibold" scope="col" abbr="Goles" title="Goles">⚽</th>
             </tr>
           </thead>
           <tbody>
@@ -367,6 +389,15 @@ function EstadisticasJugadores({ detalle }: { detalle: PartidoDetalle }) {
           </tbody>
         </table>
       </Card>
+
+      {/* Leyenda visible: `title` solo funciona con el cursor encima, y esto se
+          consulta sobre todo desde el celular. */}
+      <p className="mt-2 text-xs text-navy/50">
+        <strong className="font-semibold text-navy/70">A</strong> amonestaciones ·{" "}
+        <strong className="font-semibold text-navy/70">2'</strong> exclusiones de
+        2 minutos · <strong className="font-semibold text-navy/70">D</strong>{" "}
+        descalificaciones · <span aria-hidden="true">⚽</span> goles
+      </p>
     </section>
   );
 }
@@ -389,6 +420,16 @@ function Num({
   return <td className={`py-2 text-center ${bold ? "font-bold" : ""} ${cls}`}>{v}</td>;
 }
 
+/**
+ * Minuto a minuto a dos columnas: local a la izquierda, visitante a la derecha,
+ * con el minuto en un riel central.
+ *
+ * Antes era una lista de tarjetas a ancho completo, dos líneas cada una y
+ * repitiendo el nombre del equipo en todas. Un partido de 61 goles daba ~70
+ * tarjetas apiladas: había que leer el nombre del equipo en cada fila para
+ * saber de quién era la jugada. Con el lado y el color haciendo ese trabajo,
+ * cada evento baja a una línea y se ve de un vistazo cómo se fue el partido.
+ */
 function TimelineDetalle({ detalle }: { detalle: PartidoDetalle }) {
   const eventos = detalle.timeline;
   if (eventos.length === 0) {
@@ -403,45 +444,88 @@ function TimelineDetalle({ detalle }: { detalle: PartidoDetalle }) {
   // Índice del primer evento del segundo tiempo (para el separador).
   const idxSegundo = eventos.findIndex((e) => e.tiempo === "SEGUNDO_TIEMPO");
 
-  const fila = (e: TimelineItem) => (
-    <li
-      key={e.id}
-      className="flex items-center gap-3 rounded-lg border-l-4 bg-white px-3 py-2 shadow-card"
-      style={{ borderLeftColor: e.color }}
-    >
-      <span className="flex h-7 w-9 shrink-0 items-center justify-center rounded bg-navy font-display text-xs text-cream">
-        {e.minuto}'
-      </span>
-      <span aria-hidden="true">{ICONO_EVENTO[e.tipo]}</span>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold text-navy">
-          {e.jugador_nombre ?? TIPO_EVENTO_LABEL[e.tipo]}
-        </p>
-        <p className="truncate text-xs text-navy/50">
-          {e.equipo_lado === "local"
-            ? detalle.equipos.local.nombre
-            : detalle.equipos.visitante.nombre}
-          {e.jugador_nombre ? ` · ${TIPO_EVENTO_LABEL[e.tipo]}` : ""}
-        </p>
+  const fila = (e: TimelineItem) => {
+    const esLocal = e.equipo_lado === "local";
+    const detalleEvento = (
+      <div
+        className={`flex min-w-0 items-center gap-2 ${
+          esLocal ? "justify-end text-right" : "justify-start text-left"
+        }`}
+      >
+        {esLocal && (
+          <span className="min-w-0 truncate text-sm text-navy">
+            {e.jugador_nombre ?? TIPO_EVENTO_LABEL[e.tipo]}
+          </span>
+        )}
+        <span
+          className="shrink-0 text-sm leading-none"
+          title={TIPO_EVENTO_LABEL[e.tipo]}
+          aria-hidden="true"
+        >
+          {ICONO_EVENTO[e.tipo]}
+        </span>
+        {!esLocal && (
+          <span className="min-w-0 truncate text-sm text-navy">
+            {e.jugador_nombre ?? TIPO_EVENTO_LABEL[e.tipo]}
+          </span>
+        )}
       </div>
-    </li>
-  );
+    );
+
+    return (
+      <li
+        key={e.id}
+        className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 py-1"
+      >
+        {/* El lector de pantalla no ve columnas: se le dice el lado y el tipo. */}
+        <span className="sr-only">
+          {esLocal ? detalle.equipos.local.nombre : detalle.equipos.visitante.nombre}
+          {": "}
+          {TIPO_EVENTO_LABEL[e.tipo]}
+          {e.jugador_nombre ? ` de ${e.jugador_nombre}` : ""}
+          {` al minuto ${e.minuto}`}
+        </span>
+
+        <div aria-hidden="true">{esLocal ? detalleEvento : null}</div>
+
+        <span
+          className="flex h-6 w-10 shrink-0 items-center justify-center rounded-full border-2 bg-white font-display text-[11px] text-navy"
+          style={{ borderColor: e.color }}
+          aria-hidden="true"
+        >
+          {e.minuto}'
+        </span>
+
+        <div aria-hidden="true">{!esLocal ? detalleEvento : null}</div>
+      </li>
+    );
+  };
 
   return (
-    <ul className="space-y-2">
-      {eventos.map((e, i) => (
-        <Fragment key={e.id}>
-          {i === idxSegundo && idxSegundo > 0 && ht && (
-            <li className="my-1 flex items-center gap-3 py-1 text-center text-xs font-semibold uppercase tracking-widest text-navy/40">
-              <span className="h-px flex-1 bg-navy/15" />
-              Medio tiempo · {ht.local} : {ht.visitante}
-              <span className="h-px flex-1 bg-navy/15" />
-            </li>
-          )}
-          {fila(e)}
-        </Fragment>
-      ))}
-    </ul>
+    <Card className="p-3 sm:p-4">
+      {/* Encabezado de columnas: sin esto, con pocos eventos no se entiende
+          qué lado es cada uno. */}
+      <div className="mb-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-navy/10 pb-2 text-xs font-semibold uppercase tracking-wide text-navy/50">
+        <span className="truncate text-right">{detalle.equipos.local.nombre}</span>
+        <span className="w-10" />
+        <span className="truncate text-left">{detalle.equipos.visitante.nombre}</span>
+      </div>
+
+      <ul>
+        {eventos.map((e, i) => (
+          <Fragment key={e.id}>
+            {i === idxSegundo && idxSegundo > 0 && ht && (
+              <li className="my-2 flex items-center gap-3 text-center text-xs font-semibold uppercase tracking-widest text-navy/40">
+                <span className="h-px flex-1 bg-navy/15" />
+                Medio tiempo · {ht.local} : {ht.visitante}
+                <span className="h-px flex-1 bg-navy/15" />
+              </li>
+            )}
+            {fila(e)}
+          </Fragment>
+        ))}
+      </ul>
+    </Card>
   );
 }
 

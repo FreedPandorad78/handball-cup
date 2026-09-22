@@ -2,17 +2,54 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <link
-      rel="icon"
-      type="image/png"
-      href="https://plotcom.com/mhc2023/appmhc/logoTrans.png"
-    />
+    <!-- Servido desde public/: antes dependía de plotcom.com para su propio ícono. -->
+    <link rel="icon" type="image/png" href="/logo-mhc.png" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+
+    <!-- Instalable desde el celular: ícono propio, sin barra del navegador y
+         atajos directos al fixture y a la planilla. Sin service worker a
+         propósito: uno mal hecho sirve una versión vieja del acta en plena
+         jornada, y eso es peor que no tener caché offline. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#0f1923" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="MHC" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
       content="Medellín Handball Cup — resultados, fixture, equipos y estadísticas del torneo en vivo."
     />
     <title>Medellín Handball Cup</title>
+
+    <!-- Open Graph / Twitter: sin esto, el fixture compartido por WhatsApp o
+         Instagram llegaba como un link pelado, sin título ni imagen. En un
+         torneo que se difunde por redes, eso es la diferencia entre que lo
+         abran o lo ignoren.
+         %VITE_SITE_URL% lo sustituye Vite al compilar (ver .env.example); las
+         redes exigen URL ABSOLUTA, una ruta relativa la descartan.
+         La imagen ideal es de 1200x630: hero-mhc.png (509x225) funciona y
+         mantiene la proporción, pero si algún día generás una a esa medida,
+         reemplazá el archivo y listo — el tag ya queda puesto. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Medellín Handball Cup" />
+    <meta property="og:locale" content="es_CO" />
+    <meta property="og:title" content="Medellín Handball Cup" />
+    <meta
+      property="og:description"
+      content="Resultados en vivo, fixture, equipos, posiciones y goleadores del torneo universitario de balonmano."
+    />
+    <meta property="og:url" content="%VITE_SITE_URL%/" />
+    <meta property="og:image" content="%VITE_SITE_URL%/hero-mhc.png" />
+    <meta property="og:image:alt" content="Medellín Handball Cup" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Medellín Handball Cup" />
+    <meta
+      name="twitter:description"
+      content="Resultados en vivo, fixture, equipos, posiciones y goleadores del torneo universitario de balonmano."
+    />
+    <meta name="twitter:image" content="%VITE_SITE_URL%/hero-mhc.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

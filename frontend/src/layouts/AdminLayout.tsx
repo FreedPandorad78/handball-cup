@@ -1,8 +1,9 @@
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { LimiteDeRuta } from "../components/ui/ErrorBoundary";
 import { useAuth } from "../hooks/useAuth";
 import { Button } from "../components/ui/Button";
+import { LOGO_MHC } from "../lib/marca";
 
-const LOGO = "https://plotcom.com/mhc2023/appmhc/logoTrans.png";
 
 const NAV = [
   { to: "/admin/dashboard", label: "Dashboard" },
@@ -13,7 +14,7 @@ const NAV = [
   { to: "/admin/galeria", label: "Galería" },
   { to: "/admin/agenda", label: "Agenda" },
   { to: "/admin/planilleros", label: "Planilleros" },
-  { to: "/staff/guia-planillero", label: "Guía" },
+  { to: "/admin/guia-planillero", label: "Guía" },
 ];
 
 export function AdminLayout() {
@@ -25,12 +26,18 @@ export function AdminLayout() {
     navigate("/staff/login", { replace: true });
   };
 
+  // --alto-cabecera lo consume la planilla para pegar su barra justo debajo.
+  // Va en la raíz porque las variables CSS se heredan hacia abajo, no entre
+  // hermanos. El panel admin tiene DOS filas (marca + navegación).
   return (
-    <div className="flex min-h-screen flex-col bg-cream">
+    <div
+      className="flex min-h-screen flex-col bg-cream"
+      style={{ ["--alto-cabecera" as string]: "5.75rem" }}
+    >
       <header className="sticky top-0 z-30 bg-navy text-cream">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
           <div className="flex items-center gap-2">
-            <img src={LOGO} alt="MHC" className="h-8 w-auto" />
+            <img src={LOGO_MHC} alt="MHC" className="h-8 w-auto" />
             <span className="heading text-lg leading-none">Panel Admin</span>
           </div>
           <div className="flex items-center gap-3">
@@ -83,7 +90,9 @@ export function AdminLayout() {
       </header>
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
-        <Outlet />
+        <LimiteDeRuta>
+          <Outlet />
+        </LimiteDeRuta>
       </main>
 
       <footer className="py-4 text-center text-xs text-navy/40">

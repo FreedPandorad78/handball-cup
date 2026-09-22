@@ -1,1 +1,3 @@
-web: gunicorn run:app --bind 0.0.0.0:$PORT
+# Un worker con hilos y no varios workers: ver el comentario en render.yaml
+# (el freno de fuerza bruta del login cuenta en memoria del proceso).
+web: gunicorn run:app --bind 0.0.0.0:$PORT --workers 1 --threads 8 --timeout 60

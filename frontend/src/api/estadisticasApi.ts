@@ -1,5 +1,5 @@
 import { client, unwrap } from "./client";
-import type { Categoria, Goleador, PosicionFila } from "./types";
+import type { Categoria, Goleador, PosicionFila, ResumenTorneo } from "./types";
 
 export const estadisticasApi = {
   async goleadores(
@@ -24,6 +24,14 @@ export const estadisticasApi = {
     const res = await client.get<{ data: PosicionFila[] }>(
       "/estadisticas/posiciones",
       { params },
+    );
+    return unwrap(res.data);
+  },
+
+  /** Cifras de cabecera de la portada, agregadas en el servidor. */
+  async resumen(): Promise<ResumenTorneo> {
+    const res = await client.get<{ data: ResumenTorneo }>(
+      "/estadisticas/resumen",
     );
     return unwrap(res.data);
   },

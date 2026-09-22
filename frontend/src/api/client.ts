@@ -7,6 +7,10 @@ export const TOKEN_KEY = "mhc_token";
 export const client = axios.create({
   baseURL,
   headers: { "Content-Type": "application/json" },
+  // Sin timeout, una petición hecha con la señal cayéndose queda colgada para
+  // siempre y deja la planilla bloqueada esperándola. Con esto falla rápido y
+  // el registro pasa a la cola de reintentos.
+  timeout: 15000,
 });
 
 // Adjunta el JWT a cada request si existe.
@@ -18,12 +22,23 @@ client.interceptors.request.use((config) => {
   return config;
 });
 
-// Ante un 401 limpiamos el token; los componentes/AuthContext reaccionan.
+/** El AuthContext escucha esto para cerrar la sesión y volver al login. */
+export const EVENTO_SESION_CAIDA = "mhc:sesion-caida";
+
+// Ante un 401 limpiamos el token Y avisamos. Borrarlo del localStorage no
+// alcanzaba: el estado de React seguía creyendo que había sesión, así que el
+// planillero se quedaba mirando su panel mientras cada acción fallaba. Pasa
+// cuando vence el token y también cuando el organizador desactiva a alguien,
+// que ahora le corta la sesión en curso.
 client.interceptors.response.use(
   (response) => response,
   (error: AxiosError) => {
     if (error.response?.status === 401) {
       localStorage.removeItem(TOKEN_KEY);
+      // El 401 de un login fallido no es una sesión caída: no hay ninguna.
+      if (!error.config?.url?.includes("/auth/login")) {
+        window.dispatchEvent(new CustomEvent(EVENTO_SESION_CAIDA));
+      }
     }
     return Promise.reject(error);
   },

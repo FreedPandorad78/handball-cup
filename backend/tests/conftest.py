@@ -27,6 +27,29 @@ else:
     os.environ["DATABASE_URL"] = f"sqlite:///{_DB_PATH}"
 
 
+def _sellar_alembic(db):
+    """Marca la base de tests con la revisión `head` de las migraciones.
+
+    Los tests crean el esquema con `create_all()`, que no deja el sello de
+    Alembic. Sin él, /health/db lo reporta —con razón— como «base sin migrar».
+    Sellarla hace que la base de tests se parezca a una desplegada de verdad.
+    """
+    from alembic.script import ScriptDirectory
+    from sqlalchemy import text
+
+    from app.config import BASE_DIR
+
+    head = ScriptDirectory(str(BASE_DIR / "migrations")).get_current_head()
+    db.session.execute(text("DROP TABLE IF EXISTS alembic_version"))
+    db.session.execute(
+        text("CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL)")
+    )
+    db.session.execute(
+        text("INSERT INTO alembic_version (version_num) VALUES (:rev)"), {"rev": head}
+    )
+    db.session.commit()
+
+
 @pytest.fixture()
 def app():
     from app import create_app
@@ -37,6 +60,7 @@ def app():
     with application.app_context():
         db.drop_all()
         db.create_all()
+        _sellar_alembic(db)
 
     yield application
 
