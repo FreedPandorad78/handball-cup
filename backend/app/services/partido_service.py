@@ -162,9 +162,9 @@ def create_partido(data):
         categoria=data["categoria"],
         grupo=data["grupo"],
         fase=data["fase"],
-        estado=data.get("estado", "PROGRAMADO"),
-        goles_local=data.get("goles_local", 0),
-        goles_visitante=data.get("goles_visitante", 0),
+        estado=EstadoPartidoEnum.PROGRAMADO,
+        goles_local=0,
+        goles_visitante=0,
     )
     db.session.add(partido)
     db.session.commit()
@@ -226,7 +226,22 @@ def _validar_transicion_estado(partido, nuevo_estado):
 
 
 def delete_partido(partido_id):
+    """Borra un partido que todavía no tiene acta.
+
+    Si ya tiene eventos (incluso eliminados) o tiempos muertos, no se borra:
+    antes reventaba con 500 (la FK de eventos no admite NULL) y, de haber
+    funcionado, se habría llevado el rastro de auditoría con él. Un partido
+    jugado se corrige reabriendo el acta, no borrándolo.
+    """
     partido = get_partido_or_404(partido_id)
+    con_eventos = Evento.query.filter_by(partido_id=partido.id).count()
+    con_tm = TiempoMuerto.query.filter_by(partido_id=partido.id).count()
+    if con_eventos or con_tm:
+        raise ConflictError(
+            "No se puede eliminar un partido con acta registrada "
+            f"({con_eventos} evento(s), {con_tm} tiempo(s) muerto(s)). "
+            "Si hay que corregirlo, reabrí el acta."
+        )
     db.session.delete(partido)
     db.session.commit()
 

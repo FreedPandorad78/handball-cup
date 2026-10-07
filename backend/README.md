@@ -556,9 +556,9 @@ delega en `services/` (lógica de negocio), que a su vez usa `models/`
 
 ## Deploy (Render)
 
-1. Crear un servicio Web en Render apuntando al repositorio.
-2. Build command: `pip install -r requirements.txt`
-3. Start command: `gunicorn run:app`
-4. Agregar `gunicorn` a `requirements.txt`.
-5. Configurar las variables de entorno en el panel de Render.
-6. Ejecutar migraciones vía Render Shell: `flask --app run:app db upgrade`.
+Usar el Blueprint `backend/render.yaml` (indicar esa ruta al crearlo en
+Render). Ya define `rootDir: backend`, `PYTHON_VERSION=3.12.13`, el build (que
+también aplica las migraciones, porque el plan free no tiene pre-deploy ni
+Shell), el start con gunicorn y el health check. Solo falta cargar las
+variables `sync: false` en el panel. Paso a paso completo en
+`docs/DEPLOY_CHECKLIST.md`.

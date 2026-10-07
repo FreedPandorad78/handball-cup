@@ -14,8 +14,13 @@ import type {
 } from "../../api/types";
 import { CATEGORIA_LABEL, ROL_MESA_LABEL } from "../../api/types";
 import { useAsync } from "../../hooks/useAsync";
-import { confirmarEvento, validarMinuto } from "../../lib/acta";
+import {
+  confirmarEvento,
+  fusionarConServidor,
+  validarMinuto,
+} from "../../lib/acta";
 import { useConexion } from "../../hooks/useConexion";
+import { useAutoRefresco } from "../../hooks/useAutoRefresco";
 import { usePanelRutas } from "../../hooks/usePanelRutas";
 import { textoSobre } from "../../lib/format";
 import { useWakeLock } from "../../hooks/useWakeLock";
@@ -188,6 +193,14 @@ function PlanillaActiva({
   // servidor: se muestran igual en la planilla y se reemplazan al confirmarse.
   const idProvisional = useRef(-1);
 
+  // Contador de cambios hechos EN ESTE celular. Una relectura del acta que
+  // salió antes de un cambio local trae datos viejos: si el contador se movió
+  // mientras viajaba, la respuesta se descarta en vez de pisar lo recién hecho.
+  const versionLocal = useRef(0);
+  const cambioLocal = () => {
+    versionLocal.current += 1;
+  };
+
   useEffect(() => {
     if (inicial.data) {
       const pt = inicial.data.acta.partido;
@@ -222,6 +235,7 @@ function PlanillaActiva({
       if (leerCola(partidoId).every((e) => e.rechazado)) return;
       const restantes = await procesarCola(partidoId, (r) => {
         if (!vivo || !r.ok) return;
+        cambioLocal();
         if (r.evento) {
           setEventos((prev) => confirmarEvento(prev, r.envio.id, r.evento!));
         }
@@ -245,6 +259,24 @@ function PlanillaActiva({
     };
   }, [partidoId, actaLista]);
 
+  // Sincronización con el otro planillero de la mesa: el acta se relee cada
+  // 8 s (solo con la pantalla a la vista). Antes cada celular veía únicamente
+  // lo que había anotado él, así que los dos marcadores no coincidían.
+  const sincronizar = async () => {
+    if (!actaLista) return;
+    const version = versionLocal.current;
+    try {
+      const acta = await partidosApi.acta(partidoId);
+      if (version !== versionLocal.current) return;
+      setEventos((prev) => fusionarConServidor(acta.eventos, prev));
+      setTiemposMuertos((prev) => fusionarConServidor(acta.tiempos_muertos, prev));
+      setPartido(acta.partido);
+    } catch {
+      /* sin señal: la planilla sigue con lo que tiene */
+    }
+  };
+  useAutoRefresco(sincronizar, { intervalo: 8000, activo: actaLista });
+
   // Estado disciplinario por jugador (derivado de los eventos).
   const estadoPorJugador = useMemo(() => {
     const m = new Map<number, EstadoJugador>();
@@ -262,10 +294,13 @@ function PlanillaActiva({
     return m;
   }, [eventos]);
 
-  if (inicial.loading || !partido)
-    return <LoadingState label="Cargando planilla…" />;
+  // El error va primero: con la carga fallida `partido` queda en null, y con
+  // el orden anterior la planilla mostraba el spinner para siempre (p. ej. un
+  // 403 de un planillero que no está en la mesa de ese partido).
   if (inicial.error)
     return <ErrorState message={inicial.error} onRetry={inicial.reload} />;
+  if (inicial.loading || !partido)
+    return <LoadingState label="Cargando planilla…" />;
 
   const rosterLocal = inicial.data?.rosterLocal ?? [];
   const rosterVisitante = inicial.data?.rosterVisitante ?? [];
@@ -338,6 +373,7 @@ function PlanillaActiva({
       client_event_id: clave,
       created_at: null,
     };
+    cambioLocal();
     setEventos((prev) => [...prev, provisional]);
     setBusy(true);
 
@@ -366,6 +402,7 @@ function PlanillaActiva({
         flash("err", getErrorMessage(err));
       }
     } finally {
+      cambioLocal();
       setBusy(false);
       setSancionPara(null);
     }
@@ -376,10 +413,7 @@ function PlanillaActiva({
     try {
       const acta = await partidosApi.acta(partido.id);
       // Se conservan los pendientes locales: el servidor todavía no los tiene.
-      setEventos((prev) => [
-        ...acta.eventos,
-        ...prev.filter((e) => e.id < 0),
-      ]);
+      setEventos((prev) => fusionarConServidor(acta.eventos, prev));
       setPartido(acta.partido);
     } catch {
       /* sin señal: la planilla sigue con lo que tiene */
@@ -417,6 +451,7 @@ function PlanillaActiva({
     setBusy(true);
     try {
       const p = await partidosApi.finPrimerTiempo(partido.id);
+      cambioLocal();
       setPartido(p);
       flash(
         "ok",
@@ -434,6 +469,7 @@ function PlanillaActiva({
     setBusy(true);
     try {
       const p = await partidosApi.iniciarSegundoTiempo(partido.id);
+      cambioLocal();
       setPartido(p);
       flash("ok", "Segundo tiempo iniciado");
     } catch (err) {
@@ -454,6 +490,7 @@ function PlanillaActiva({
       minuto: n,
       client_event_id: clave,
     };
+    cambioLocal();
     setBusy(true);
     try {
       const tm = await tiemposMuertosApi.create(payload);
@@ -482,12 +519,14 @@ function PlanillaActiva({
         flash("err", getErrorMessage(err));
       }
     } finally {
+      cambioLocal();
       setBusy(false);
     }
   };
 
   /** Descarta un evento que todavía no llegó al servidor (id provisional). */
   const descartarPendiente = (evento: Evento) => {
+    cambioLocal();
     if (evento.client_event_id) {
       setPendientes(quitarDeCola(partido.id, evento.client_event_id));
     }
@@ -499,9 +538,11 @@ function PlanillaActiva({
     const evento = eventos.find((e) => e.id === id);
     if (evento && evento.id < 0) return descartarPendiente(evento);
 
+    cambioLocal();
     try {
       const res = await eventosApi.remove(id);
       setPartido(res.partido);
+      cambioLocal();
       setEventos((prev) => prev.filter((e) => e.id !== id));
       flash("ok", "Evento eliminado");
     } catch (err) {
@@ -518,6 +559,7 @@ function PlanillaActiva({
     const ultimo = eventos[eventos.length - 1];
     if (ultimo.id < 0) return descartarPendiente(ultimo);
 
+    cambioLocal();
     setBusy(true);
     try {
       const res = await eventosApi.deshacer(partido.id);
@@ -527,6 +569,7 @@ function PlanillaActiva({
     } catch (err) {
       flash("err", getErrorMessage(err));
     } finally {
+      cambioLocal();
       setBusy(false);
     }
   };
@@ -537,6 +580,7 @@ function PlanillaActiva({
     try {
       const restantes = await procesarCola(partido.id, (r) => {
         if (!r.ok) return;
+        cambioLocal();
         if (r.evento) setEventos((prev) => confirmarEvento(prev, r.envio.id, r.evento!));
         if (r.tiempoMuerto) {
           setTiemposMuertos((prev) => [
@@ -558,6 +602,7 @@ function PlanillaActiva({
   };
 
   const descartarEnvio = (envio: Envio) => {
+    cambioLocal();
     setPendientes(quitarDeCola(partido.id, envio.id));
     setEventos((prev) => prev.filter((e) => e.client_event_id !== envio.id));
     setTiemposMuertos((prev) =>
@@ -576,6 +621,7 @@ function PlanillaActiva({
         Number(arbitro1),
         Number(arbitro2),
       ]);
+      cambioLocal();
       setPartido(p);
       flash("ok", "Árbitros guardados");
     } catch (err) {
@@ -753,7 +799,7 @@ function PlanillaActiva({
             disabled={busy || eventos.length === 0}
             className="flex min-h-[48px] w-full shrink-0 flex-row items-center justify-center gap-2 rounded-xl border-2 border-navy/20 font-semibold text-navy transition-colors hover:bg-navy/5 active:scale-[0.98] disabled:opacity-40 focus:outline-none focus-visible:ring-2 focus-visible:ring-navy sm:w-24 sm:flex-col sm:gap-0"
             aria-label="Deshacer último evento"
-            title="Elimina el ÚLTIMO evento registrado. Usalo apenas notes el error."
+            title="Elimina el ÚLTIMO evento que registraste TÚ (no toca lo que anotó el otro planillero). Úsalo apenas notes el error."
           >
             <span className="text-xl leading-none">↶</span>
             <span className="text-xs">Deshacer</span>

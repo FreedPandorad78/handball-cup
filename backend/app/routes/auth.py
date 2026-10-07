@@ -17,8 +17,22 @@ def _clave_intento(username):
     cupo y se bloquean entre ellos. Por usuario solo, cualquiera puede dejar
     afuera al organizador fallando a propósito con su usuario.
     """
-    ip = request.headers.get("X-Forwarded-For", request.remote_addr or "?")
-    return f"{ip.split(',')[0].strip()}|{username.lower()}"
+    return f"{_ip_cliente()}|{username.lower()}"
+
+
+def _ip_cliente():
+    """IP real del cliente, sin confiar en nada que él pueda escribir.
+
+    Antes se tomaba el primer valor de X-Forwarded-For, que lo controla el
+    cliente: mandando uno distinto en cada intento, el freno nunca se activaba.
+    Ver CLIENT_IP_HEADER en config.py.
+    """
+    header = current_app.config.get("CLIENT_IP_HEADER")
+    if header:
+        valor = (request.headers.get(header) or "").strip()
+        if valor:
+            return valor
+    return request.remote_addr or "?"
 
 
 def _claves_iguales(a: str, b: str) -> bool:

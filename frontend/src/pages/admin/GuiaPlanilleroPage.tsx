@@ -183,8 +183,8 @@ export function GuiaPlanilleroPage() {
           </Paso>
           <Paso numero={5} titulo="¿Te equivocaste? Deshacé enseguida">
             <p>
-              <Tecla>Deshacer</Tecla> borra el <strong>último evento registrado</strong>.
-              Usalo en el momento: si registrás otras cosas encima, tendrás que
+              <Tecla>Deshacer</Tecla> borra el <strong>último evento que registraste vos</strong>
+              (no toca lo que anotó el otro planillero de la mesa). Usalo en el momento: si registrás otras cosas encima, tendrás que
               deshacerlas también para llegar al error.
             </p>
           </Paso>
@@ -335,7 +335,7 @@ export function GuiaPlanilleroPage() {
             la lista, pedile al organizador que lo cree.
           </Faq>
           <Faq pregunta="Registré un gol al jugador equivocado, ¿qué hago?">
-            Tocá <strong>Deshacer</strong> enseguida: elimina el último evento y el
+            Tocá <strong>Deshacer</strong> enseguida: elimina el último evento que registraste y el
             marcador se recalcula solo. Si ya registraste más eventos encima, tendrás
             que deshacer hacia atrás hasta llegar al error.
           </Faq>

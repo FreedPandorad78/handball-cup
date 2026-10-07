@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { confirmarEvento, validarMinuto } from "./acta";
+import { confirmarEvento, fusionarConServidor, validarMinuto } from "./acta";
 import type { Evento } from "../api/types";
 
 const CTX = { maxMinuto: 60, etapa: "SEGUNDO_TIEMPO" } as const;
@@ -113,5 +113,44 @@ describe("confirmarEvento", () => {
     const real = evento({ id: 500, client_event_id: "abc", eliminado: true });
 
     expect(confirmarEvento([provisional], "abc", real)).toEqual([]);
+  });
+});
+
+describe("fusionarConServidor", () => {
+  const ev = (id: number, clave: string | null): Evento => ({
+    id,
+    partido_id: 1,
+    jugador_id: 1,
+    equipo_id: 1,
+    tipo: "GOL",
+    minuto: 3,
+    tiempo: "PRIMER_TIEMPO",
+    orden_en_equipo: null,
+    client_event_id: clave,
+    created_at: null,
+  });
+
+  it("trae lo que anotó el otro planillero de la mesa", () => {
+    const local = [ev(10, "a")];
+    const servidor = [ev(10, "a"), ev(11, "del-otro")];
+    expect(fusionarConServidor(servidor, local).map((e) => e.id)).toEqual([10, 11]);
+  });
+
+  it("conserva los pendientes que el servidor todavía no tiene", () => {
+    const local = [ev(10, "a"), ev(-1, "sin-senal")];
+    const r = fusionarConServidor([ev(10, "a")], local);
+    expect(r.map((e) => e.id)).toEqual([10, -1]);
+  });
+
+  it("no duplica un pendiente que ya llegó al servidor", () => {
+    const local = [ev(-1, "llego")];
+    const r = fusionarConServidor([ev(12, "llego")], local);
+    expect(r.map((e) => e.id)).toEqual([12]);
+  });
+
+  it("lo borrado por el otro planillero desaparece", () => {
+    const local = [ev(10, "a"), ev(11, "b")];
+    const r = fusionarConServidor([ev(10, "a")], local);
+    expect(r.map((e) => e.id)).toEqual([10]);
   });
 });

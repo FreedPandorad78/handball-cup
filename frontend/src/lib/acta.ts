@@ -74,3 +74,29 @@ export function confirmarEvento(
     ? sinProvisional
     : [...sinProvisional, real];
 }
+
+/**
+ * Combina el acta que devuelve el servidor con lo que este celular todavía no
+ * logró enviar.
+ *
+ * La mesa son DOS planilleros con su propio celular. Cada uno veía solo lo que
+ * anotaba él: los marcadores de los dos no coincidían y el tiempo muerto que
+ * cargaba el cronometrista no aparecía en la planilla del anotador. Ahora la
+ * planilla relee el acta cada pocos segundos y la fusiona con esto.
+ *
+ * Del servidor sale todo lo confirmado (de los dos planilleros). De lo local
+ * solo se conservan los registros provisionales (id negativo) que el servidor
+ * aún no tiene; si ya llegaron —mismo client_event_id—, manda la versión del
+ * servidor y el provisional se descarta para no contarlo dos veces.
+ */
+export function fusionarConServidor<
+  T extends { id: number; client_event_id?: string | null },
+>(servidor: T[], locales: T[]): T[] {
+  const enServidor = new Set(
+    servidor.map((e) => e.client_event_id).filter((c): c is string => Boolean(c)),
+  );
+  const pendientes = locales.filter(
+    (e) => e.id < 0 && !(e.client_event_id && enServidor.has(e.client_event_id)),
+  );
+  return [...servidor, ...pendientes];
+}

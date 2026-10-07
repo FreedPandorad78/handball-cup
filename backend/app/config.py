@@ -158,6 +158,13 @@ class Config:
     ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "organizador")
     ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
 
+    # Header del que sale la IP real del cliente (para el freno del login).
+    # Vacío = la IP de la conexión directa (desarrollo local). NUNCA
+    # X-Forwarded-For: el proxy de Render agrega entradas en vez de reemplazar
+    # la lista, así que su primer valor lo escribe el cliente y rotándolo se
+    # esquivaba el freno por completo.
+    CLIENT_IP_HEADER = os.environ.get("CLIENT_IP_HEADER", "").strip()
+
     @staticmethod
     def validar(env: str) -> None:
         """Comprobaciones extra por entorno (se ejecuta en create_app)."""
@@ -170,6 +177,13 @@ class DevelopmentConfig(Config):
 
 class StagingConfig(Config):
     DEBUG = False
+    # Render pasa todo por Cloudflare, que escribe CF-Connecting-IP en cada
+    # petición pisando lo que mande el cliente: es la IP real y no se puede
+    # falsificar. Se puede cambiar con CLIENT_IP_HEADER si se despliega en
+    # otro lado.
+    CLIENT_IP_HEADER = (
+        os.environ.get("CLIENT_IP_HEADER", "").strip() or "CF-Connecting-IP"
+    )
 
     @staticmethod
     def validar(env: str) -> None:
@@ -180,6 +194,13 @@ class StagingConfig(Config):
 
 class ProductionConfig(Config):
     DEBUG = False
+    # Render pasa todo por Cloudflare, que escribe CF-Connecting-IP en cada
+    # petición pisando lo que mande el cliente: es la IP real y no se puede
+    # falsificar. Se puede cambiar con CLIENT_IP_HEADER si se despliega en
+    # otro lado.
+    CLIENT_IP_HEADER = (
+        os.environ.get("CLIENT_IP_HEADER", "").strip() or "CF-Connecting-IP"
+    )
 
     @staticmethod
     def validar(env: str) -> None:

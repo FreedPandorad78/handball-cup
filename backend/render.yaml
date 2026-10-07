@@ -7,13 +7,13 @@ services:
     runtime: python
     plan: free
     branch: devDavid
-    buildCommand: pip install -r requirements.txt
-    # Corre las migraciones antes de publicar la versión nueva. Si falla, Render
-    # aborta el deploy y deja viva la versión anterior.
-    # OJO: preDeployCommand no está disponible en el plan free; si tu servicio
-    # es free, borrá esta línea y corré `flask --app run:app db upgrade` a mano
-    # desde el Shell de Render tras cada deploy con migraciones nuevas.
-    preDeployCommand: flask --app run:app db upgrade
+    # El código vive en backend/: sin esto Render corre los comandos desde la
+    # raíz del repo y `pip install -r requirements.txt` no encuentra el archivo.
+    rootDir: backend
+    # Migraciones en el BUILD y no en preDeployCommand: el pre-deploy no existe
+    # en el plan free (y el Shell para correrlas a mano tampoco). Si fallan, el
+    # build falla y Render deja viva la versión anterior.
+    buildCommand: pip install -r requirements.txt && flask --app run:app db upgrade
     # Un worker con hilos, NO varios workers: el freno de fuerza bruta del login
     # (app/utils/rate_limit.py) cuenta en memoria del proceso, así que con N
     # workers el límite real se multiplica por N. Con un solo proceso el
@@ -26,6 +26,11 @@ services:
     envVars:
       - key: FLASK_ENV
         value: staging
+      # Versión EXACTA con la que corre la suite de tests. Sin fijarla, Render
+      # usa su default (3.14 en servicios nuevos), para la que psycopg2-binary
+      # 2.9.9 no publica binarios y el build se cae.
+      - key: PYTHON_VERSION
+        value: "3.12.13"
       - key: SECRET_KEY
         generateValue: true
       - key: JWT_SECRET_KEY
@@ -51,8 +56,9 @@ services:
     runtime: python
     plan: free
     branch: main
-    buildCommand: pip install -r requirements.txt
-    preDeployCommand: flask --app run:app db upgrade
+    rootDir: backend
+    # Ver el servicio de staging: migraciones en el build (plan free).
+    buildCommand: pip install -r requirements.txt && flask --app run:app db upgrade
     # Un worker con hilos, NO varios workers: el freno de fuerza bruta del login
     # (app/utils/rate_limit.py) cuenta en memoria del proceso, así que con N
     # workers el límite real se multiplica por N. Con un solo proceso el
@@ -64,6 +70,8 @@ services:
     envVars:
       - key: FLASK_ENV
         value: production
+      - key: PYTHON_VERSION
+        value: "3.12.13"
       - key: SECRET_KEY
         generateValue: true
       - key: JWT_SECRET_KEY

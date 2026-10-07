@@ -144,18 +144,20 @@ La migración inicial ya está incluida en `backend/migrations/versions/`.
 ### 7.1 Base de datos — Supabase
 
 1. Crea un proyecto en Supabase.
-2. Copia la **connection string** de PostgreSQL → será tu `DATABASE_URL`.
+2. Copia la connection string del **Session pooler** (botón «Connect») → será
+   tu `DATABASE_URL`. La «Direct connection» es solo IPv6 y Render no la alcanza.
 
 ### 7.2 Backend — Render
 
-1. Nuevo **Web Service** apuntando al repo (raíz: `backend/`), o usa
-   `backend/render.yaml`.
-2. Build: `pip install -r requirements.txt`
-3. Start: `gunicorn run:app --bind 0.0.0.0:$PORT`
-4. Configura las env vars de la sección 5 (`DATABASE_URL` = Supabase,
-   `CORS_ORIGINS` = URL de Vercel, `FLASK_ENV=production`).
-5. Tras el primer deploy, aplica migraciones desde el Shell de Render:
-   `flask --app run:app db upgrade`.
+1. Nuevo **Blueprint** con la ruta `backend/render.yaml` (no está en la raíz).
+   Ya trae `rootDir: backend`, Python 3.12.13, el build, el start y el health
+   check.
+2. Las migraciones corren solas en el build (`... && flask --app run:app db
+   upgrade`): el plan free no tiene pre-deploy ni Shell.
+3. Configura las env vars marcadas `sync: false` (`DATABASE_URL` = Session
+   pooler de Supabase, `CORS_ORIGINS` = URL de Vercel, `ADMIN_*`).
+4. Las semillas se corren desde tu máquina contra Supabase: ver
+   `docs/DEPLOY_CHECKLIST.md` §4.
 
 ### 7.3 Frontend — Vercel
 

@@ -113,6 +113,19 @@ def validate_create(data):
     data = require_json(data)
     errors = {}
     cleaned = _validate_fields(data, errors, partial=False)
+    # Un partido nace PROGRAMADO y 0-0. Aceptar estado o goles al crear
+    # permitía dar de alta un FINALIZADO 9-0 sin acta, sin árbitros ni mesa,
+    # que igual sumaba en la tabla de posiciones.
+    if cleaned.get("estado", "PROGRAMADO") != "PROGRAMADO":
+        errors["estado"] = (
+            "Un partido se crea PROGRAMADO; se inicia y finaliza desde la planilla"
+        )
+    for campo in ("goles_local", "goles_visitante"):
+        if cleaned.get(campo):
+            errors[campo] = "El marcador se calcula desde los goles del acta"
+    cleaned.pop("estado", None)
+    cleaned.pop("goles_local", None)
+    cleaned.pop("goles_visitante", None)
     if errors:
         raise ValidationError(details=errors)
     return cleaned
