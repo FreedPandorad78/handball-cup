@@ -156,7 +156,11 @@ export function JugadoresAdminPage() {
         />
       )}
 
-      {equipos.length === 0 && !equiposReq.loading ? (
+      {/* El error va antes que "sin equipos": con la carga fallida la lista
+          queda vacía y el admin creía que tenía que crear los equipos. */}
+      {equiposReq.error ? (
+        <ErrorState message={equiposReq.error} onRetry={equiposReq.reload} />
+      ) : equipos.length === 0 && !equiposReq.loading ? (
         <EmptyState
           title="Primero crea equipos"
           message="Necesitas al menos un equipo antes de registrar jugadores."

@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { puestosConEmpate } from "../../lib/ranking";
 import { partidosApi } from "../../api/partidosApi";
 import { estadisticasApi } from "../../api/estadisticasApi";
 import { galeriaApi } from "../../api/galeriaApi";
@@ -190,7 +191,7 @@ function Hero({
   destacado: Partido | null;
 }) {
   const subtitulo = esVivo
-    ? "Hay acción en la cancha ahora mismo. Sigue cada jugada en tiempo real."
+    ? "Hay partidos en juego ahora mismo. El resultado de cada uno se publica al terminar."
     : destacado
       ? "El torneo continúa. Consulta el fixture y no te pierdas lo que viene."
       : "Resultados, fixture, equipos y estadísticas. Todo el torneo, en un solo lugar.";
@@ -518,14 +519,16 @@ function MiniStandings({
 }
 
 function MiniGoleadores({ goleadores }: { goleadores: Goleador[] }) {
+  const top = goleadores.slice(0, 6);
+  const puestos = puestosConEmpate(top, (g) => g.goles);
   return (
     <ol className="divide-y divide-navy/5">
-      {goleadores.slice(0, 6).map((g, i) => (
+      {top.map((g, i) => (
         <li
           key={`${g.jugador_id}-${g.equipo_id}`}
           className="flex items-center gap-3 py-2"
         >
-          <span className="w-4 text-center font-display text-navy/40">{i + 1}</span>
+          <span className="w-4 text-center font-display text-navy/40">{puestos[i]}</span>
           {g.foto_url ? (
             <img
               src={g.foto_url}

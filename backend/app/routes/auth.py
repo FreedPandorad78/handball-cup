@@ -67,8 +67,8 @@ def login():
             jsonify(
                 {
                     "error": (
-                        "Demasiados intentos fallidos. Esperá "
-                        f"{minutos} minuto(s) y volvé a intentar."
+                        "Demasiados intentos fallidos. Espera "
+                        f"{minutos} minuto(s) y vuelve a intentar."
                     )
                 }
             ),

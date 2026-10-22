@@ -23,7 +23,7 @@ export function SinPermisoPage() {
           jugadores, partidos y demás).
         </p>
         <p className="mt-2 text-sm text-navy/60">
-          Si necesitás entrar acá, pedile acceso al organizador.
+          Si necesitas entrar acá, pídele acceso al organizador.
         </p>
 
         <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">

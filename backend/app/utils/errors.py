@@ -120,7 +120,7 @@ def register_jwt_handlers(jwt):
     @jwt.token_verification_failed_loader
     def token_revocado(jwt_header, jwt_data):
         return UnauthorizedError(
-            "Tu acceso fue desactivado. Pedile al organizador que te reactive."
+            "Tu acceso fue desactivado. Pídele al organizador que te reactive."
         ).to_response()
 
     @jwt.unauthorized_loader

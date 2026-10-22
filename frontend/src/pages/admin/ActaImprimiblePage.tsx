@@ -295,7 +295,9 @@ function Cronologia({
                 <tr key={e.id} className="border-t border-navy/10">
                   <td className="py-1 font-semibold">{e.minuto}'</td>
                   <td className="py-1 text-navy/60">
-                    {e.tiempo === "PRIMER_TIEMPO" ? "1.º" : "2.º"}
+                    {/* Misma regla que el marcador por tiempos del backend:
+                        sin tiempo registrado (actas viejas) cuenta como 1.º. */}
+                    {e.tiempo === "SEGUNDO_TIEMPO" ? "2.º" : "1.º"}
                   </td>
                   <td className="py-1">
                     {esLocal

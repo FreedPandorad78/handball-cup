@@ -115,7 +115,7 @@ export function SiteFooter() {
             puede leer y copiar. */}
         {DESARROLLADOR.email && (
           <p className="mt-1.5">
-            ¿Algo no funciona en el sitio? Escribí a{" "}
+            ¿Algo no funciona en el sitio? Escribe a{" "}
             <a
               href={mailtoSoporte()}
               className="select-all font-semibold text-gold/90 underline decoration-gold/30 underline-offset-2 hover:text-gold"

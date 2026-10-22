@@ -57,7 +57,7 @@ def resolver_database_uri(env: str) -> str:
     if not url:
         raise ConfigError(
             "Falta la variable DATABASE_URL (entorno '%s').\n"
-            "  · Local: creá backend/.env.development a partir de "
+            "  · Local: crea backend/.env.development a partir de "
             ".env.development.example\n"
             "  · Servidor: definila en las variables de entorno del servicio\n"
             "  Ejemplo: postgresql://usuario:password@host:5432/handball_cup"
@@ -108,13 +108,13 @@ def _requerir_cors(env: str) -> None:
     if not raw:
         raise ConfigError(
             f"Falta CORS_ORIGINS en el entorno '{env}'. "
-            "Definí el dominio del frontend, por ejemplo: "
+            "Define el dominio del frontend, por ejemplo: "
             "https://handball-cup.vercel.app"
         )
     if raw == "*":
         raise ConfigError(
             f"CORS_ORIGINS='*' no se admite en el entorno '{env}': deja la API "
-            "abierta a cualquier dominio. Poné el dominio del frontend, "
+            "abierta a cualquier dominio. Pon el dominio del frontend, "
             "separando con comas si hay más de uno."
         )
 
@@ -123,7 +123,7 @@ def _requerir_cors(env: str) -> None:
         if not origen.startswith(("http://", "https://")):
             problemas.append(f"  · '{origen}' no empieza con https:// (o http://)")
         elif origen.endswith("/"):
-            problemas.append(f"  · '{origen}' termina en '/': sacá la barra final")
+            problemas.append(f"  · '{origen}' termina en '/': quita la barra final")
     if problemas:
         raise ConfigError(
             f"CORS_ORIGINS mal formado en el entorno '{env}':\n"

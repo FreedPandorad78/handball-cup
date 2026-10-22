@@ -86,7 +86,7 @@ def generar_fixture(
     if not inicio or not fin:
         raise ValueError(
             "No hay partidos de los que deducir las fechas del torneo. "
-            "Indicá --desde y --hasta."
+            "Indica --desde y --hasta."
         )
     finales = fecha_finales or fin
     excluir = set(dias_sin_partidos or [])

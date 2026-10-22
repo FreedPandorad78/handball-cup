@@ -120,7 +120,13 @@ export function SearchableSelect({
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Escape") setAbierto(false);
+                if (e.key === "Escape") {
+                  // Solo cierra la lista: sin esto, dentro de un formulario
+                  // Escape cerraba también la ventana y se perdía lo escrito.
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setAbierto(false);
+                }
               }}
               placeholder="Buscar…"
               aria-label={`Buscar ${label.toLowerCase()}`}

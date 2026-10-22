@@ -99,7 +99,7 @@ export function PlanillaPage() {
       {!data || data.length === 0 ? (
         <EmptyState
           title="No hay partidos en curso"
-          message="Acá aparecen los partidos EN_CURSO de tu mesa. Si estás esperando uno, pedile al organizador que te asigne."
+          message="Acá aparecen los partidos EN_CURSO de tu mesa. Si estás esperando uno, pídele al organizador que te asigne."
         />
       ) : (
         <div className="space-y-2">
@@ -262,12 +262,32 @@ function PlanillaActiva({
   // Sincronización con el otro planillero de la mesa: el acta se relee cada
   // 8 s (solo con la pantalla a la vista). Antes cada celular veía únicamente
   // lo que había anotado él, así que los dos marcadores no coincidían.
+  //
+  // Si mientras viajaba la respuesta se anotó algo en este celular, se
+  // descarta (traería datos viejos) y se vuelve a pedir enseguida. Antes se
+  // esperaba a la vuelta siguiente: con los dos planilleros anotando seguido se
+  // encadenaban descartes y el otro celular tardaba hasta 45 s en enterarse.
+  const reintentoSync = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (reintentoSync.current !== null) window.clearTimeout(reintentoSync.current);
+    },
+    [],
+  );
   const sincronizar = async () => {
     if (!actaLista) return;
     const version = versionLocal.current;
     try {
       const acta = await partidosApi.acta(partidoId);
-      if (version !== versionLocal.current) return;
+      if (version !== versionLocal.current) {
+        if (reintentoSync.current === null) {
+          reintentoSync.current = window.setTimeout(() => {
+            reintentoSync.current = null;
+            if (document.visibilityState === "visible") sincronizar();
+          }, 1500);
+        }
+        return;
+      }
       setEventos((prev) => fusionarConServidor(acta.eventos, prev));
       setTiemposMuertos((prev) => fusionarConServidor(acta.tiempos_muertos, prev));
       setPartido(acta.partido);
@@ -637,7 +657,7 @@ function PlanillaActiva({
     if (pendientes.length > 0)
       return flash(
         "err",
-        `Hay ${pendientes.length} registro(s) sin enviar: reintentá antes de cerrar`,
+        `Hay ${pendientes.length} registro(s) sin enviar: reintenta antes de cerrar`,
       );
     if (!hayMesa && !planilleroNombre.trim())
       return flash("err", "Escribe el nombre del planillero");
@@ -1160,7 +1180,7 @@ function MinuteInputCompact({
       <label
         htmlFor="minuto-registro"
         className="block w-full text-center text-xs font-semibold uppercase tracking-wide text-navy/70"
-        title="Ajustá el minuto ANTES de tocar al jugador: es el que se guarda en el evento."
+        title="Ajusta el minuto ANTES de tocar al jugador: es el que se guarda en el evento."
       >
         Minuto de registro
         <span className="ml-1 text-navy/40" aria-hidden="true">

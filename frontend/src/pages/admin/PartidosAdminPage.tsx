@@ -5,7 +5,7 @@ import { equiposApi } from "../../api/equiposApi";
 import { planillerosApi } from "../../api/planillerosApi";
 import { jugadoresApi } from "../../api/jugadoresApi";
 import { getErrorMessage } from "../../api/client";
-import type { Categoria, Partido, RolMesa } from "../../api/types";
+import type { Categoria, EstadoPartido, Partido, RolMesa } from "../../api/types";
 import { CATEGORIAS, CATEGORIA_LABEL, ROL_MESA_LABEL } from "../../api/types";
 import { useAsync } from "../../hooks/useAsync";
 import { formatFecha } from "../../lib/format";
@@ -35,6 +35,19 @@ interface FormState {
   fase: string;
 }
 
+/** Un partido que ya empezó solo admite cambios de fecha, hora, cancha y fase. */
+const puedeCambiarCruce = (p: Partido | null) => !p || p.estado === "PROGRAMADO";
+
+const ESTADO_LABEL: Record<EstadoPartido, string> = {
+  PROGRAMADO: "Programado",
+  EN_CURSO: "En curso",
+  FINALIZADO: "Finalizado",
+};
+
+/** Texto sin tildes y en minúsculas, para buscar "itagui" y encontrar "ITAGÜÍ". */
+const normalizar = (t: string) =>
+  t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
 const VACIO: FormState = {
   equipo_local_id: "",
   equipo_visitante_id: "",
@@ -52,6 +65,7 @@ export function PartidosAdminPage() {
 
   const [alert, setAlert] = useState<AlertState | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
+  const [editando, setEditando] = useState<Partido | null>(null);
   const [form, setForm] = useState<FormState>(VACIO);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -69,13 +83,62 @@ export function PartidosAdminPage() {
   );
   const nombre = (id: number) => equipoMap.get(id) ?? `Equipo #${id}`;
 
+  // Filtros de la lista (en el cliente: la lista ya viene completa).
+  const [filtroCategoria, setFiltroCategoria] = useState<Categoria | "">("");
+  const [filtroEstado, setFiltroEstado] = useState<EstadoPartido | "">("");
+  const [filtroFecha, setFiltroFecha] = useState("");
+  const [busqueda, setBusqueda] = useState("");
+  const hayFiltros = Boolean(filtroCategoria || filtroEstado || filtroFecha || busqueda);
+  const limpiarFiltros = () => {
+    setFiltroCategoria("");
+    setFiltroEstado("");
+    setFiltroFecha("");
+    setBusqueda("");
+  };
+
+  const todos = partidosReq.data ?? [];
+  const visibles = useMemo(() => {
+    const q = normalizar(busqueda.trim());
+    return todos.filter(
+      (p) =>
+        (!filtroCategoria || p.categoria === filtroCategoria) &&
+        (!filtroEstado || p.estado === filtroEstado) &&
+        (!filtroFecha || p.fecha === filtroFecha) &&
+        (!q ||
+          normalizar(
+            `${nombre(p.equipo_local_id)} ${nombre(p.equipo_visitante_id)} ${p.cancha ?? ""}`,
+          ).includes(q)),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [todos, filtroCategoria, filtroEstado, filtroFecha, busqueda, equipoMap]);
+
   const abrirNuevo = () => {
+    setEditando(null);
     setForm(VACIO);
     setFormError(null);
     setModalOpen(true);
   };
 
-  const crear = async (e: FormEvent) => {
+  const abrirEditar = (p: Partido) => {
+    setEditando(p);
+    setForm({
+      equipo_local_id: String(p.equipo_local_id),
+      equipo_visitante_id: String(p.equipo_visitante_id),
+      fecha: p.fecha,
+      // El backend devuelve "HH:MM:SS"; el input de hora espera "HH:MM".
+      hora: p.hora.slice(0, 5),
+      cancha: p.cancha ?? "",
+      categoria: p.categoria,
+      grupo: p.grupo || "A",
+      fase: p.fase ?? "",
+    });
+    setFormError(null);
+    setModalOpen(true);
+  };
+
+  const cruceEditable = puedeCambiarCruce(editando);
+
+  const guardar = async (e: FormEvent) => {
     e.preventDefault();
     setFormError(null);
 
@@ -101,8 +164,19 @@ export function PartidosAdminPage() {
 
     setSaving(true);
     try {
-      await partidosApi.create(payload);
-      setAlert({ tone: "success", message: "Partido creado." });
+      if (editando) {
+        // Con el partido ya empezado solo viaja lo reprogramable: el backend
+        // rechaza cambiar equipos, categoría o grupo de un partido con acta.
+        const { fecha, hora, cancha, fase } = payload;
+        await partidosApi.update(
+          editando.id,
+          cruceEditable ? payload : { fecha, hora, cancha, fase },
+        );
+        setAlert({ tone: "success", message: "Partido actualizado." });
+      } else {
+        await partidosApi.create(payload);
+        setAlert({ tone: "success", message: "Partido creado." });
+      }
       setModalOpen(false);
       partidosReq.reload();
     } catch (err) {
@@ -147,7 +221,7 @@ export function PartidosAdminPage() {
       setAlert({
         tone: "success",
         message:
-          "Acta reabierta. Corregí los eventos en la planilla y volvé a finalizar el partido.",
+          "Acta reabierta. Corrige los eventos en la planilla y vuelve a finalizar el partido.",
       });
       partidosReq.reload();
     } catch (err) {
@@ -177,29 +251,42 @@ export function PartidosAdminPage() {
   // Equipos ELEGIBLES: solo los inscritos en la categoría + grupo del partido.
   // Antes se cargaba la lista global (51 equipos, con nombres repetidos entre
   // categorías) y elegir mal era lo normal, no la excepción.
+  //
+  // Cada respuesta va marcada con la categoría y el grupo que pidió. Mientras
+  // llega la de una categoría nueva, useAsync sigue mostrando la anterior, y el
+  // selector borra solo la selección que no está en sus opciones: al abrir
+  // "Editar" se perdían los equipos del partido.
+  const claveElegibles = `${form.categoria}|${grupoNormalizado}`;
   const elegiblesReq = useAsync(
     () =>
       form.categoria && grupoNormalizado
-        ? equiposApi.elegibles(form.categoria, grupoNormalizado)
-        : Promise.resolve([]),
-    [form.categoria, grupoNormalizado],
+        ? equiposApi
+            .elegibles(form.categoria, grupoNormalizado)
+            .then((lista) => ({ clave: claveElegibles, lista }))
+        : Promise.resolve({ clave: claveElegibles, lista: [] }),
+    [claveElegibles],
   );
-  const elegibles = elegiblesReq.data ?? [];
+  const elegiblesAlDia =
+    elegiblesReq.data?.clave === claveElegibles ? elegiblesReq.data.lista : null;
+  const elegibles = elegiblesAlDia ?? [];
+  const cargandoElegibles = elegiblesAlDia === null;
   const equiposListos = Boolean(form.categoria && grupoNormalizado);
 
-  const opcionDe = (e: (typeof elegibles)[number]) => ({
+  const opcionDe = (e: (typeof equipos)[number]) => ({
     value: String(e.id),
     label: e.nombre,
     hint: `${CATEGORIA_LABEL[e.categoria]} · Grupo ${e.grupo}`,
   });
 
+  // Mientras carga, el selector conserva el equipo ya elegido.
+  const opcionesDe = (elegido: string, otro: string) =>
+    cargandoElegibles
+      ? equipos.filter((e) => String(e.id) === elegido).map(opcionDe)
+      : elegibles.filter((e) => String(e.id) !== otro).map(opcionDe);
+
   // Cada select excluye al equipo ya elegido en el otro.
-  const opcionesLocal = elegibles
-    .filter((e) => String(e.id) !== form.equipo_visitante_id)
-    .map(opcionDe);
-  const opcionesVisitante = elegibles
-    .filter((e) => String(e.id) !== form.equipo_local_id)
-    .map(opcionDe);
+  const opcionesLocal = opcionesDe(form.equipo_local_id, form.equipo_visitante_id);
+  const opcionesVisitante = opcionesDe(form.equipo_visitante_id, form.equipo_local_id);
 
   return (
     <div className="space-y-4">
@@ -215,7 +302,60 @@ export function PartidosAdminPage() {
 
       <Alert alert={alert} onDismiss={() => setAlert(null)} />
 
-      {equipos.length < 2 && !equiposReq.loading ? (
+      {todos.length > 0 && (
+        <Card className="p-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Input
+              label="Buscar equipo o cancha"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="Ej: Itagüí"
+              type="search"
+            />
+            <Select
+              label="Categoría"
+              value={filtroCategoria}
+              onChange={(e) => setFiltroCategoria(e.target.value as Categoria | "")}
+              placeholder="Todas"
+              options={CATEGORIAS.map((c) => ({ value: c, label: CATEGORIA_LABEL[c] }))}
+            />
+            <Select
+              label="Estado"
+              value={filtroEstado}
+              onChange={(e) => setFiltroEstado(e.target.value as EstadoPartido | "")}
+              placeholder="Todos"
+              options={(Object.keys(ESTADO_LABEL) as EstadoPartido[]).map((e) => ({
+                value: e,
+                label: ESTADO_LABEL[e],
+              }))}
+            />
+            <Input
+              label="Fecha"
+              type="date"
+              value={filtroFecha}
+              onChange={(e) => setFiltroFecha(e.target.value)}
+            />
+          </div>
+          <div className="mt-2 flex items-center justify-between gap-2 text-xs text-navy/60">
+            <span aria-live="polite">
+              {hayFiltros
+                ? `Mostrando ${visibles.length} de ${todos.length} partidos`
+                : `${todos.length} partidos`}
+            </span>
+            {hayFiltros && (
+              <Button variant="ghost" size="sm" onClick={limpiarFiltros}>
+                Limpiar filtros
+              </Button>
+            )}
+          </div>
+        </Card>
+      )}
+
+      {/* El error va antes que "faltan equipos": con la carga fallida la lista
+          queda vacía y parecía que había que crear equipos. */}
+      {equiposReq.error ? (
+        <ErrorState message={equiposReq.error} onRetry={equiposReq.reload} />
+      ) : equipos.length < 2 && !equiposReq.loading ? (
         <EmptyState
           title="Faltan equipos"
           message="Necesitas al menos dos equipos para crear un partido."
@@ -224,11 +364,16 @@ export function PartidosAdminPage() {
         <LoadingState />
       ) : partidosReq.error ? (
         <ErrorState message={partidosReq.error} onRetry={partidosReq.reload} />
-      ) : !partidosReq.data || partidosReq.data.length === 0 ? (
+      ) : todos.length === 0 ? (
         <EmptyState title="Sin partidos" message="Crea el primer partido del fixture." />
+      ) : visibles.length === 0 ? (
+        <EmptyState
+          title="Ningún partido coincide"
+          message="Prueba con otros filtros o límpialos para ver todos."
+        />
       ) : (
         <div className="space-y-2">
-          {partidosReq.data.map((p) => (
+          {visibles.map((p) => (
             <Card key={p.id} className="p-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
@@ -241,6 +386,7 @@ export function PartidosAdminPage() {
                     {formatFecha(p.fecha)} · {p.hora}
                     {p.cancha ? ` · ${p.cancha}` : ""} ·{" "}
                     {CATEGORIA_LABEL[p.categoria]}
+                    {p.fase ? ` · ${p.fase}` : ""}
                     {p.estado === "FINALIZADO" &&
                       ` · ${p.goles_local}-${p.goles_visitante}`}
                   </p>
@@ -260,6 +406,18 @@ export function PartidosAdminPage() {
                 <EstadoBadge estado={p.estado} />
               </div>
               <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => abrirEditar(p)}
+                  title={
+                    p.estado === "PROGRAMADO"
+                      ? "Cambia equipos, fecha, hora, cancha o fase"
+                      : "Cambia fecha, hora, cancha o fase"
+                  }
+                >
+                  Editar
+                </Button>
                 {p.estado !== "FINALIZADO" && (
                   <Button
                     variant="outline"
@@ -327,12 +485,23 @@ export function PartidosAdminPage() {
         </div>
       )}
 
-      <Modal open={modalOpen} title="Nuevo partido" onClose={() => setModalOpen(false)}>
-        <form onSubmit={crear} className="space-y-4">
+      <Modal
+        open={modalOpen}
+        title={editando ? "Editar partido" : "Nuevo partido"}
+        onClose={() => setModalOpen(false)}
+      >
+        <form onSubmit={guardar} className="space-y-4">
           {formError && (
             <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
               {formError}
             </div>
+          )}
+          {!cruceEditable && (
+            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+              Este partido ya empezó: solo puedes cambiar fecha, hora, cancha y
+              fase. Los equipos, la categoría y el grupo quedan fijos para no
+              descuadrar el acta.
+            </p>
           )}
           {/* 1) Categoría y grupo definen qué equipos son elegibles. */}
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -351,9 +520,11 @@ export function PartidosAdminPage() {
                 value: c,
                 label: CATEGORIA_LABEL[c],
               }))}
+              disabled={!cruceEditable}
             />
             <Input
               label="Grupo"
+              disabled={!cruceEditable}
               value={form.grupo}
               onChange={(e) =>
                 setForm({
@@ -375,8 +546,10 @@ export function PartidosAdminPage() {
               value={form.equipo_local_id}
               onChange={(v) => setForm({ ...form, equipo_local_id: v })}
               options={opcionesLocal}
-              disabled={!equiposListos || elegiblesReq.loading}
-              disabledHint="Elige categoría y grupo primero"
+              disabled={!cruceEditable || !equiposListos || cargandoElegibles}
+              disabledHint={
+                cruceEditable ? "Elige categoría y grupo primero" : "No se puede cambiar"
+              }
               emptyMessage="Sin equipos elegibles"
             />
             <SearchableSelect
@@ -384,12 +557,14 @@ export function PartidosAdminPage() {
               value={form.equipo_visitante_id}
               onChange={(v) => setForm({ ...form, equipo_visitante_id: v })}
               options={opcionesVisitante}
-              disabled={!equiposListos || elegiblesReq.loading}
-              disabledHint="Elige categoría y grupo primero"
+              disabled={!cruceEditable || !equiposListos || cargandoElegibles}
+              disabledHint={
+                cruceEditable ? "Elige categoría y grupo primero" : "No se puede cambiar"
+              }
               emptyMessage="Sin equipos elegibles"
             />
           </div>
-          {equiposListos && !elegiblesReq.loading && (
+          {cruceEditable && equiposListos && !cargandoElegibles && (
             <p className="-mt-2 text-xs text-navy/60">
               {elegibles.length} equipo{elegibles.length === 1 ? "" : "s"}{" "}
               inscrito{elegibles.length === 1 ? "" : "s"} en{" "}
@@ -433,7 +608,7 @@ export function PartidosAdminPage() {
               Cancelar
             </Button>
             <Button type="submit" loading={saving}>
-              Crear
+              {editando ? "Guardar cambios" : "Crear"}
             </Button>
           </div>
         </form>
@@ -562,7 +737,7 @@ function MesaModal({
 
   const guardar = async () => {
     if (!anotador || !cronometrista) {
-      setError("Elegí quién anota y quién cronometra.");
+      setError("Elige quién anota y quién cronometra.");
       return;
     }
     setGuardando(true);
@@ -594,7 +769,7 @@ function MesaModal({
         ) : activos.length < 2 ? (
           <EmptyState
             title="Faltan planilleros"
-            message="Necesitás al menos dos planilleros activos. Creálos en Planilleros."
+            message="Necesitas al menos dos planilleros activos. Créalos en Planilleros."
           />
         ) : (
           <>

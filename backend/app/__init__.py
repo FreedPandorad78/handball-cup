@@ -247,7 +247,7 @@ def _register_cli(app):
             click.echo("")
             click.echo(
                 "ABORTADO: hay partidos REALES que usan equipos de la demo. "
-                "Corregí esos partidos (o marcá esos equipos como reales) antes "
+                "Corrige esos partidos (o marca esos equipos como reales) antes "
                 "de limpiar:"
             )
             for c in conflictos:
@@ -260,8 +260,8 @@ def _register_cli(app):
         if not confirmar:
             click.echo("")
             click.echo(
-                "Simulación: no se borró nada. Volvé a correrlo con --confirmar "
-                "para borrarlo de verdad (hacé un respaldo antes: "
+                "Simulación: no se borró nada. Vuelve a correrlo con --confirmar "
+                "para borrarlo de verdad (haz un respaldo antes: "
                 "ver docs/DB_BACKUP_RESTORE.md)."
             )
             return

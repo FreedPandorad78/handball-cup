@@ -69,7 +69,7 @@ export function mailtoSoporte(detalle?: string): string {
   if (!DESARROLLADOR.email) return "";
   const asunto = "[Medellín Handball Cup] Reporte de problema técnico";
   const cuerpo = [
-    "Describí qué pasó (y qué esperabas que pasara):",
+    "Describe qué pasó (y qué esperabas que pasara):",
     "",
     detalle ?? "",
     "",
