@@ -51,7 +51,7 @@ export function DashboardPage() {
           {data.enVivo.length > 0 && (
             <section>
               <h3 className="heading mb-3 text-xl text-navy">Partidos en vivo</h3>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {data.enVivo.map((p) => (
                   <MatchCard
                     key={p.id}
@@ -68,7 +68,7 @@ export function DashboardPage() {
 
       <section>
         <h3 className="heading mb-3 text-xl text-navy">Acciones rápidas</h3>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {ACCIONES.map((a) => (
             <Link
               key={a.to}

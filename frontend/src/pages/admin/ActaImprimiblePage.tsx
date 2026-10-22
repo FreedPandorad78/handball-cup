@@ -73,7 +73,7 @@ export function ActaImprimiblePage() {
       <Encabezado partido={partido} />
       <Marcador partido={partido} />
 
-      <div className="mt-6 grid gap-6 sm:grid-cols-2">
+      <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2">
         <Plantel
           titulo={partido.equipo_local?.nombre ?? "Local"}
           jugadores={plantelLocal}
@@ -334,7 +334,7 @@ function TiemposMuertos({
 
   return (
     <Seccion titulo="Tiempos muertos">
-      <dl className="grid gap-2 text-xs sm:grid-cols-2">
+      <dl className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
         <div className="flex gap-2">
           <dt className="text-navy/50">{partido.equipo_local?.nombre}:</dt>
           <dd className="font-semibold">{de(partido.equipo_local_id)}</dd>
@@ -381,7 +381,7 @@ function Cierre({ partido }: { partido: Partido }) {
       </Seccion>
 
       <Seccion titulo="Firmas">
-        <div className="grid gap-x-8 gap-y-6 pt-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-x-8 gap-y-6 pt-2 sm:grid-cols-2">
           {partido.arbitros.map((a, i) => (
             <LineaFirma key={a.id} rol={`Árbitro ${i + 1}`} nombre={a.nombre} />
           ))}

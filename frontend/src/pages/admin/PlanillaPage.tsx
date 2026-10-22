@@ -737,7 +737,7 @@ function PlanillaActiva({
 
           {/* Fila marcador — columnas laterales iguales (1fr) para que el
               score quede exactamente en el centro sin importar los nombres. */}
-          <div className="mt-3 grid w-full grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4">
+          <div className="mt-3 grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 sm:gap-4">
             <span className="truncate text-right text-sm font-bold leading-tight text-gray-800 sm:text-lg">
               {partido.equipo_local?.nombre ?? "Local"}
             </span>
@@ -1343,9 +1343,9 @@ function PlayerActionRow({
         >
           {jugador.nombre}
         </span>
-        <span className="flex items-center gap-1 text-[11px] leading-none">
+        <span className="mt-0.5 flex items-center gap-1.5 text-xs leading-none">
           {(estado?.goles ?? 0) > 0 && (
-            <span className="font-bold text-gold-dark">{estado!.goles}⚽</span>
+            <span className="text-sm font-bold text-gold-dark">{estado!.goles}⚽</span>
           )}
           {estado?.amonestado && <span title="Amonestado">🟨</span>}
           {(estado?.exclusiones ?? 0) > 0 && (
@@ -1415,7 +1415,7 @@ function QuickSanctionMenu({
             Minuto {minuto || 0}
           </span>
         </div>
-        <div className="grid gap-2">
+        <div className="grid grid-cols-1 gap-2">
           {opciones.map((o) => (
             <button
               key={o.tipo}

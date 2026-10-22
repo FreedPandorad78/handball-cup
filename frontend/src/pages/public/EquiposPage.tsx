@@ -99,7 +99,7 @@ export function EquiposPage() {
                         {g.equipos.length}
                       </span>
                     </div>
-                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                       {g.equipos.map((equipo) => (
                         <TeamCard
                           key={equipo.id}

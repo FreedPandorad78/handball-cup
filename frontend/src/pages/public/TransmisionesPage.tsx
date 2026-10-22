@@ -34,7 +34,7 @@ export function TransmisionesPage() {
             Ir al canal
           </a>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {VIDEOS.map((v) => (
             <Card key={v.id} className="overflow-hidden">
               <div className="aspect-video w-full">

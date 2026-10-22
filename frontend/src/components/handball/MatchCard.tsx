@@ -41,8 +41,8 @@ export function MatchCard({
         linkable ? "transition-transform hover:-translate-y-0.5 hover:ring-2 hover:ring-gold" : ""
       }`}
     >
-      <div className="flex items-center justify-between border-b border-navy/5 bg-cream/60 px-4 py-2 text-xs text-navy/60">
-        <span className="font-semibold uppercase tracking-wide">
+      <div className="flex items-center justify-between gap-2 border-b border-navy/5 bg-cream/60 px-4 py-2 text-xs text-navy/60">
+        <span className="min-w-0 truncate font-semibold uppercase tracking-wide">
           {CATEGORIA_LABEL[partido.categoria]}
           {partido.fase ? ` · ${partido.fase}` : ""}
         </span>
@@ -50,18 +50,18 @@ export function MatchCard({
       </div>
 
       <div className="flex items-center gap-3 px-4 py-4">
-        <div className="flex flex-1 flex-col items-center gap-2 text-center">
+        <div className="flex min-w-0 flex-1 flex-col items-center gap-2 text-center">
           <TeamCrest
             nombre={nombreEquipo(partido, "local")}
             logoUrl={partido.equipo_local?.logo_url}
             color={partido.equipo_local?.color}
           />
-          <span className="text-sm font-semibold leading-tight text-navy">
+          <span className="max-w-full hyphens-auto break-words text-xs font-semibold leading-tight text-navy sm:text-sm">
             {nombreEquipo(partido, "local")}
           </span>
         </div>
 
-        <div className="flex flex-col items-center px-2">
+        <div className="flex min-w-0 max-w-[45%] shrink-0 flex-col items-center px-1 text-center">
           {mostrarMarcador ? (
             <span className="heading text-3xl text-navy">
               {partido.goles_local}
@@ -73,21 +73,23 @@ export function MatchCard({
           ) : (
             <span className="heading text-2xl text-navy/40">VS</span>
           )}
-          <span className="mt-1 text-xs text-navy/60">
+          <span className="mt-1 whitespace-nowrap text-xs text-navy/60">
             {formatFecha(partido.fecha)} · {partido.hora}
           </span>
           {partido.cancha && (
-            <span className="text-xs text-navy/40">{partido.cancha}</span>
+            <span className="max-w-full truncate text-xs text-navy/50" title={partido.cancha}>
+              {partido.cancha}
+            </span>
           )}
         </div>
 
-        <div className="flex flex-1 flex-col items-center gap-2 text-center">
+        <div className="flex min-w-0 flex-1 flex-col items-center gap-2 text-center">
           <TeamCrest
             nombre={nombreEquipo(partido, "visitante")}
             logoUrl={partido.equipo_visitante?.logo_url}
             color={partido.equipo_visitante?.color}
           />
-          <span className="text-sm font-semibold leading-tight text-navy">
+          <span className="max-w-full hyphens-auto break-words text-xs font-semibold leading-tight text-navy sm:text-sm">
             {nombreEquipo(partido, "visitante")}
           </span>
         </div>

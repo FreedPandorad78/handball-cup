@@ -122,7 +122,7 @@ export function PartidoDetallePage() {
 
       {/* 3. Marcador principal */}
       <Card className="p-6">
-        <div className="grid grid-cols-[1fr_auto_1fr] items-start gap-3">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-3">
           <TeamLado
             nombre={d.equipos.local.nombre}
             logoUrl={d.equipos.local.logo_url}
@@ -229,9 +229,9 @@ function TeamLado({
   color?: string | null;
 }) {
   return (
-    <div className="flex flex-col items-center gap-2 text-center">
+    <div className="flex min-w-0 flex-col items-center gap-2 text-center">
       <TeamCrest nombre={nombre} logoUrl={logoUrl} color={color} size="lg" />
-      <span className="text-sm font-semibold leading-tight text-navy">
+      <span className="max-w-full break-words text-sm font-semibold leading-tight text-navy">
         {nombre}
       </span>
     </div>
@@ -273,8 +273,8 @@ function TotalesMitad({
             <div className="text-sm" aria-hidden="true">
               {it.icon}
             </div>
-            <div className="heading text-lg text-navy">{it.value}</div>
-            <div className="text-[10px] uppercase text-navy/40">{it.label}</div>
+            <div className="heading text-2xl text-navy">{it.value}</div>
+            <div className="text-[11px] uppercase text-navy/50">{it.label}</div>
           </div>
         ))}
       </div>
@@ -340,7 +340,7 @@ function EstadisticasJugadores({ detalle }: { detalle: PartidoDetalle }) {
       <Card className="overflow-hidden">
         <table className="w-full table-fixed text-sm">
           <thead>
-            <tr className="border-b border-navy/10 bg-cream/60 text-[11px] uppercase text-navy/50">
+            <tr className="border-b border-navy/10 bg-cream/60 text-xs uppercase text-navy/50">
               <th className="w-9 py-2 text-center font-semibold">#</th>
               <th className="py-2 pl-1 text-left font-semibold">Jugador</th>
               <th className="w-9 py-2 text-center font-semibold" scope="col" abbr="Amonestaciones" title="Amonestaciones">A</th>
@@ -365,7 +365,7 @@ function EstadisticasJugadores({ detalle }: { detalle: PartidoDetalle }) {
             {filas.map((f) => (
               <tr key={f.jugador_id} className="border-b border-navy/5 last:border-0">
                 <td
-                  className={`py-2 text-center font-display ${
+                  className={`py-2 text-center font-display text-base ${
                     f.descalificado ? "text-red-600" : "text-navy/60"
                   }`}
                 >
@@ -417,7 +417,7 @@ function Num({
       : gold
         ? "font-bold text-gold-dark"
         : "font-bold text-navy";
-  return <td className={`py-2 text-center ${bold ? "font-bold" : ""} ${cls}`}>{v}</td>;
+  return <td className={`py-2 text-center text-base tabular-nums ${bold ? "font-bold" : ""} ${cls}`}>{v}</td>;
 }
 
 /**
@@ -453,19 +453,19 @@ function TimelineDetalle({ detalle }: { detalle: PartidoDetalle }) {
         }`}
       >
         {esLocal && (
-          <span className="min-w-0 truncate text-sm text-navy">
+          <span className="line-clamp-2 min-w-0 break-words text-sm leading-tight text-navy">
             {e.jugador_nombre ?? TIPO_EVENTO_LABEL[e.tipo]}
           </span>
         )}
         <span
-          className="shrink-0 text-sm leading-none"
+          className="shrink-0 text-base leading-none"
           title={TIPO_EVENTO_LABEL[e.tipo]}
           aria-hidden="true"
         >
           {ICONO_EVENTO[e.tipo]}
         </span>
         {!esLocal && (
-          <span className="min-w-0 truncate text-sm text-navy">
+          <span className="line-clamp-2 min-w-0 break-words text-sm leading-tight text-navy">
             {e.jugador_nombre ?? TIPO_EVENTO_LABEL[e.tipo]}
           </span>
         )}
@@ -475,7 +475,7 @@ function TimelineDetalle({ detalle }: { detalle: PartidoDetalle }) {
     return (
       <li
         key={e.id}
-        className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 py-1"
+        className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 py-1.5"
       >
         {/* El lector de pantalla no ve columnas: se le dice el lado y el tipo. */}
         <span className="sr-only">
@@ -489,7 +489,7 @@ function TimelineDetalle({ detalle }: { detalle: PartidoDetalle }) {
         <div aria-hidden="true">{esLocal ? detalleEvento : null}</div>
 
         <span
-          className="flex h-6 w-10 shrink-0 items-center justify-center rounded-full border-2 bg-white font-display text-[11px] text-navy"
+          className="flex h-8 w-12 shrink-0 items-center justify-center rounded-full border-2 bg-white font-display text-sm text-navy"
           style={{ borderColor: e.color }}
           aria-hidden="true"
         >
@@ -505,9 +505,9 @@ function TimelineDetalle({ detalle }: { detalle: PartidoDetalle }) {
     <Card className="p-3 sm:p-4">
       {/* Encabezado de columnas: sin esto, con pocos eventos no se entiende
           qué lado es cada uno. */}
-      <div className="mb-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2 border-b border-navy/10 pb-2 text-xs font-semibold uppercase tracking-wide text-navy/50">
+      <div className="mb-2 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b border-navy/10 pb-2 text-xs font-semibold uppercase tracking-wide text-navy/50">
         <span className="truncate text-right">{detalle.equipos.local.nombre}</span>
-        <span className="w-10" />
+        <span className="w-12" />
         <span className="truncate text-left">{detalle.equipos.visitante.nombre}</span>
       </div>
 

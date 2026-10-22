@@ -16,7 +16,7 @@ export function SiteFooter() {
 
   return (
     <footer className="mt-10 border-t-2 border-gold bg-navy text-cream">
-      <div className="mx-auto grid max-w-5xl gap-8 px-4 py-10 sm:grid-cols-3">
+      <div className="mx-auto grid grid-cols-1 max-w-5xl gap-8 px-4 py-10 sm:grid-cols-3">
         <div>
           <div className="flex items-center gap-2">
             <img src={LOGO_MHC} alt="Medellín Handball Cup" className="h-10 w-auto" />
@@ -40,7 +40,7 @@ export function SiteFooter() {
                 <span aria-hidden="true">✉️</span>
                 <a
                   href={`mailto:${CONTACTO.email}`}
-                  className="hover:text-gold focus:outline-none focus-visible:underline"
+                  className="min-w-0 break-all hover:text-gold focus:outline-none focus-visible:underline"
                 >
                   {CONTACTO.email}
                 </a>

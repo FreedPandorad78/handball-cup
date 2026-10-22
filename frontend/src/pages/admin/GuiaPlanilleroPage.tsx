@@ -370,7 +370,7 @@ export function GuiaPlanilleroPage() {
         <p className="text-sm text-navy/70">
           Son dos canales distintos. Elegir bien te ahorra tiempo.
         </p>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="rounded-xl border border-navy/10 p-4">
             <p className="text-[11px] font-bold uppercase tracking-wider text-gold-dark">
               Datos del torneo

@@ -115,7 +115,7 @@ export function HomePage() {
             to="/fixture"
             cta="Ver fixture"
           />
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {masPartidos.map((p) => (
               <MatchCard key={p.id} partido={p} desde="/" />
             ))}
@@ -131,7 +131,7 @@ export function HomePage() {
           to="/estadisticas"
           cta="Ver estadísticas"
         />
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           <div>
             <h3 className="heading mb-3 text-xl text-navy">Goleadores</h3>
             <Card className="p-4">
@@ -292,7 +292,7 @@ function FeaturedStrip({
 
   return (
     <div className="rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-sm">
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
         <div className="flex flex-col items-center gap-1.5 text-center">
           <TeamCrest
             nombre={nombre("local")}

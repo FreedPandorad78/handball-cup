@@ -64,7 +64,7 @@ export function EventTimeline({
               : "border-navy/5 bg-white"
           }`}
         >
-          <span className="flex h-8 w-10 shrink-0 items-center justify-center rounded-md bg-navy font-display text-sm text-cream">
+          <span className="flex h-9 w-12 shrink-0 items-center justify-center rounded-md bg-navy font-display text-base text-cream">
             {ev.minuto}'
           </span>
           <span className="text-lg" aria-hidden="true">

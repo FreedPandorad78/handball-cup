@@ -176,7 +176,7 @@ export function EquiposAdminPage() {
             onChange={(e) => setForm({ ...form, nombre: e.target.value })}
             required
           />
-          <div className="grid grid-cols-[1fr_auto] gap-3">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-3">
             <Select
               label="Categoría"
               value={form.categoria}
