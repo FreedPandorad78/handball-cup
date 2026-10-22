@@ -48,6 +48,14 @@ TEST_DATABASE_URL="postgresql://postgres:TU_PASSWORD@localhost:5432/handball_cup
 - [ ] Copiar la connection string del **Session pooler** de cada uno
       (botón «Connect» → *Session pooler*: host `*.pooler.supabase.com`,
       puerto `5432`, usuario `postgres.<ref-del-proyecto>`)
+- [ ] Apagar la **Data API** en cada proyecto (Integrations → Data API →
+      «Enable Data API» en off). La app no la usa: el backend entra directo
+      por el pooler. Encendida, cualquiera con la llave `anon` podría leer y
+      escribir las tablas sin pasar por Flask.
+- [ ] Después de migrar, el Security Advisor no debe mostrar avisos
+      «RLS Disabled in Public». La migración `3f6a9c2e1b47` activa RLS en
+      todas las tablas. **Toda tabla nueva** necesita en su migración un
+      `ALTER TABLE public.<tabla> ENABLE ROW LEVEL SECURITY` (solo en Postgres).
 
 > **No uses la «Direct connection».** En Supabase es solo IPv6 y Render solo
 > sale por IPv4: el deploy falla al conectar. El *Transaction pooler* (puerto
