@@ -169,7 +169,9 @@ export function PartidoDetallePage() {
         <>
           {/* 4. Franja de totales por equipo */}
           {d.totales && (
-            <Card className="grid grid-cols-2 divide-x divide-navy/10 p-4">
+            /* En el celular van apilados: lado a lado, cada columna de las 4
+               medía ~37 px y las etiquetas se montaban unas sobre otras. */
+            <Card className="grid grid-cols-1 divide-y divide-navy/10 p-4 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
               <TotalesMitad
                 nombre={d.equipos.local.nombre}
                 totales={d.totales.local}
@@ -260,10 +262,10 @@ function TotalesMitad({
     { icon: "⚽", label: "Goles", value: totales.goles },
   ];
   return (
-    <div className={align === "left" ? "pr-3" : "pl-3"}>
+    <div className={align === "left" ? "pb-3 sm:pb-0 sm:pr-3" : "pt-3 sm:pt-0 sm:pl-3"}>
       <p
         className={`mb-2 truncate text-xs font-semibold uppercase text-navy/50 ${
-          align === "right" ? "text-right" : ""
+          align === "right" ? "sm:text-right" : ""
         }`}
       >
         {nombre}
@@ -275,7 +277,9 @@ function TotalesMitad({
               {it.icon}
             </div>
             <div className="heading text-2xl text-navy">{it.value}</div>
-            <div className="text-[11px] uppercase text-navy/50">{it.label}</div>
+            <div className="break-words text-[11px] uppercase leading-tight text-navy/50">
+              {it.label}
+            </div>
           </div>
         ))}
       </div>
