@@ -149,7 +149,18 @@ def acta(partido_id):
         request.args.get("incluir_eliminados") in ("1", "true", "True")
         and current_role() == ROL_ADMIN
     )
-    return success(partido_service.get_acta(partido_id, incluir_eliminados=incluir))
+    cuerpo, status = success(
+        partido_service.get_acta(partido_id, incluir_eliminados=incluir)
+    )
+    # La planilla relee el acta cada pocos segundos para enterarse de lo que
+    # anota el otro planillero. Con el ETag, si nada cambió el servidor
+    # responde 304 sin cuerpo (el navegador reusa su copia) y el celular no
+    # baja 20-30 KB en cada vuelta. «no-cache» obliga a preguntar SIEMPRE: la
+    # copia nunca se usa sin revalidarla; «private», que ningún proxy la guarde.
+    cuerpo.status_code = status
+    cuerpo.headers["Cache-Control"] = "private, no-cache"
+    cuerpo.add_etag()
+    return cuerpo.make_conditional(request)
 
 
 @partidos_bp.post("/partidos/<int:partido_id>/planilleros")

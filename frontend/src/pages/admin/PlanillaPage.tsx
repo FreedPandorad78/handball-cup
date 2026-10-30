@@ -150,6 +150,16 @@ export function PlanillaPage() {
 
 /* ============ Planilla activa ============ */
 
+// Tiempos de la sincronización entre los dos celulares de la mesa. En la prueba
+// con dos celulares lo del otro tardaba entre 3 y 45 s en aparecer: el acta se
+// releía cada 8 s y un envío fallido esperaba 15 s para reintentarse.
+/** Cada cuánto se relee el acta. Si no cambió, el servidor responde 304 sin cuerpo. */
+const SYNC_MS = 3000;
+/** Cada cuánto se reintenta lo que quedó en la cola (sin señal o servidor caído). */
+const COLA_MS = 4000;
+/** Espera antes de repetir una relectura descartada por un cambio local. */
+const REINTENTO_DESCARTE_MS = 800;
+
 function PlanillaActiva({
   partidoId,
   onVolver,
@@ -223,9 +233,11 @@ function PlanillaActiva({
   // envío) los eventos recién confirmados, y quedarían invisibles.
   const actaLista = Boolean(inicial.data);
 
-  // Reintento de lo que quedó pendiente: al entrar, cuando vuelve la señal y
-  // cada 15 s. El servidor deduplica por client_event_id, así que insistir no
-  // puede duplicar un gol.
+  // Reintento de lo que quedó pendiente: al entrar, cuando vuelve la señal,
+  // cuando una relectura del acta demuestra que hay red, y cada COLA_MS. El
+  // servidor deduplica por client_event_id, así que insistir no puede
+  // duplicar un gol, y procesarCola no deja dos pasadas a la vez.
+  const vaciarColaRef = useRef<() => void>(() => {});
   useEffect(() => {
     if (!actaLista) return;
     let vivo = true;
@@ -249,18 +261,20 @@ function PlanillaActiva({
       if (vivo) setPendientes(restantes);
     };
 
+    vaciarColaRef.current = vaciar;
     vaciar();
-    const timer = window.setInterval(vaciar, 15000);
+    const timer = window.setInterval(vaciar, COLA_MS);
     window.addEventListener("online", vaciar);
     return () => {
       vivo = false;
+      vaciarColaRef.current = () => {};
       window.clearInterval(timer);
       window.removeEventListener("online", vaciar);
     };
   }, [partidoId, actaLista]);
 
   // Sincronización con el otro planillero de la mesa: el acta se relee cada
-  // 8 s (solo con la pantalla a la vista). Antes cada celular veía únicamente
+  // SYNC_MS (solo con la pantalla a la vista). Antes cada celular veía únicamente
   // lo que había anotado él, así que los dos marcadores no coincidían.
   //
   // Si mientras viajaba la respuesta se anotó algo en este celular, se
@@ -284,18 +298,21 @@ function PlanillaActiva({
           reintentoSync.current = window.setTimeout(() => {
             reintentoSync.current = null;
             if (document.visibilityState === "visible") sincronizar();
-          }, 1500);
+          }, REINTENTO_DESCARTE_MS);
         }
         return;
       }
       setEventos((prev) => fusionarConServidor(acta.eventos, prev));
       setTiemposMuertos((prev) => fusionarConServidor(acta.tiempos_muertos, prev));
       setPartido(acta.partido);
+      // Si el acta llegó, hay red: lo que esté en cola sale ya, sin esperar
+      // la próxima vuelta del reintento.
+      vaciarColaRef.current();
     } catch {
       /* sin señal: la planilla sigue con lo que tiene */
     }
   };
-  useAutoRefresco(sincronizar, { intervalo: 8000, activo: actaLista });
+  useAutoRefresco(sincronizar, { intervalo: SYNC_MS, activo: actaLista });
 
   // Estado disciplinario por jugador (derivado de los eventos).
   const estadoPorJugador = useMemo(() => {

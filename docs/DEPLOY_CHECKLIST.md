@@ -247,7 +247,9 @@ Flujo completo desde la UI (`/staff/login`):
 
 - [ ] Con el avión activado, registrar goles: quedan marcados «sin enviar» y
       aparece la franja amarilla con el contador
-- [ ] Al recuperar la señal se envían solos en menos de 15 s
+- [ ] Al recuperar la señal se envían solos en menos de 5 s
+- [ ] Con dos celulares en la misma mesa, lo que anota uno aparece en el otro
+      en menos de 5 s (pantalla encendida)
 - [ ] Registrar el mismo gol dos veces por reintento **no** lo duplica
 - [ ] La pantalla no se apaga sola mientras se planilla (wake lock)
 - [ ] La app se puede «agregar a pantalla de inicio» con su ícono
