@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { puestosConEmpate } from "../../lib/ranking";
+import { InstalarApp } from "../../components/handball/InstalarApp";
 import { partidosApi } from "../../api/partidosApi";
 import { estadisticasApi } from "../../api/estadisticasApi";
 import { galeriaApi } from "../../api/galeriaApi";
@@ -94,6 +95,9 @@ export function HomePage() {
       {/* 1–4. HERO full-bleed con foto + franja de partido destacado */}
       <Hero esVivo={esVivo} heroFoto={data.heroFoto} destacado={destacado} />
 
+      {/* Invitación a instalar la app (solo si el navegador lo permite). */}
+      <InstalarApp className="-mt-6" />
+
       {/* Fallback: si NO hay partido en vivo, presentación del torneo */}
       {!esVivo && (
         <Reveal as="section">
@@ -152,16 +156,19 @@ export function HomePage() {
         </div>
       </Reveal>
 
-      {/* Teaser de galería histórica */}
-      <Reveal as="section">
-        <SectionHead
-          eyebrow="Desde 2017"
-          titulo="Galería histórica"
-          to="/galeria"
-          cta="Ver galería completa"
-        />
-        <GaleriaTeaser fotos={data.fotos} />
-      </Reveal>
+      {/* Teaser de galería histórica. Sin fotos no se muestra: seis cuadros
+          grises vacíos en la portada se veían a sitio sin terminar. */}
+      {data.fotos.length > 0 && (
+        <Reveal as="section">
+          <SectionHead
+            eyebrow="Desde 2017"
+            titulo="Galería histórica"
+            to="/galeria"
+            cta="Ver galería completa"
+          />
+          <GaleriaTeaser fotos={data.fotos} />
+        </Reveal>
+      )}
 
       {/* El torneo en números (reemplaza el CTA genérico por datos útiles) */}
       <Reveal as="section">
@@ -453,7 +460,7 @@ function MiniStandings({
   return (
     <Card className="p-4">
       {/* Tabs de categoría (scroll horizontal en móvil) */}
-      <div className="mb-3 flex gap-1 overflow-x-auto pb-1">
+      <div className="sin-barra -mx-4 mb-3 flex gap-1 overflow-x-auto px-4 pb-1">
         {cats.map((c) => (
           <button
             key={c}
@@ -487,23 +494,31 @@ function MiniStandings({
               .slice(0, 3);
             return (
               <div key={g}>
-                <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-navy/40">
-                  Grupo {g}
-                </p>
+                {/* Encabezado con las siglas: antes los puntos salían como
+                    un número suelto y no se entendía qué era. */}
+                <div className="mb-1 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wide text-navy/50">
+                  <span className="min-w-0 flex-1">Grupo {g}</span>
+                  <span className="w-8 text-center" title="Partidos jugados">PJ</span>
+                  <span className="w-8 text-center" title="Diferencia de goles">DG</span>
+                  <span className="w-8 text-right text-gold-dark" title="Puntos">PTS</span>
+                </div>
                 <ol className="divide-y divide-navy/5">
                   {top.map((f, i) => (
                     <li
                       key={f.equipo_id}
-                      className="flex items-center gap-2 py-1.5 text-sm"
+                      className="flex items-center gap-2 py-2 text-sm"
                     >
-                      <span className="w-4 text-center font-display text-navy/40">
+                      <span className="w-4 text-center font-display text-base text-navy/40">
                         {i + 1}
                       </span>
-                      <span className="min-w-0 flex-1 truncate text-navy">
+                      <span className="min-w-0 flex-1 truncate font-medium text-navy">
                         {f.nombre_equipo}
                       </span>
-                      <span className="text-xs text-navy/40">{f.pj} PJ</span>
-                      <span className="heading w-6 text-right text-gold-dark">
+                      <span className="w-8 text-center tabular-nums text-navy/60">{f.pj}</span>
+                      <span className="w-8 text-center tabular-nums font-semibold text-navy">
+                        {f.dg > 0 ? `+${f.dg}` : f.dg}
+                      </span>
+                      <span className="heading w-8 text-right text-xl text-gold-dark">
                         {f.pts}
                       </span>
                     </li>
@@ -601,25 +616,6 @@ function StatChip({ valor, label }: { valor: number; label: string }) {
 }
 
 function GaleriaTeaser({ fotos }: { fotos: GaleriaFoto[] }) {
-  if (fotos.length === 0) {
-    return (
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
-        {Array.from({ length: 6 }).map((_, i) => (
-          <div
-            key={i}
-            className="flex aspect-square items-center justify-center rounded-xl bg-navy/5 text-navy/20"
-            aria-hidden="true"
-          >
-            <svg className="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5}>
-              <rect x="3" y="3" width="18" height="18" rx="2" />
-              <circle cx="8.5" cy="8.5" r="1.5" />
-              <path strokeLinecap="round" strokeLinejoin="round" d="M21 15l-5-5L5 21" />
-            </svg>
-          </div>
-        ))}
-      </div>
-    );
-  }
   return (
     <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
       {fotos.map((foto) => (

@@ -71,7 +71,7 @@ export function AdminLayout() {
           </div>
         </div>
         <nav className="border-t border-white/10">
-          <div className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-2 py-1">
+          <div className="sin-barra mx-auto flex max-w-5xl gap-1 overflow-x-auto px-2 py-1">
             {NAV.map((item) => (
               <NavLink
                 key={item.to}

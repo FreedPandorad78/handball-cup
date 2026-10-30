@@ -1,4 +1,5 @@
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { InstalarApp } from "../components/handball/InstalarApp";
 import { LimiteDeRuta } from "../components/ui/ErrorBoundary";
 import { useAuth } from "../hooks/useAuth";
 import { Button } from "../components/ui/Button";
@@ -65,6 +66,8 @@ export function StaffLayout() {
       </header>
 
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">
+        {/* Al planillero le sirve más que a nadie abrirla desde un ícono. */}
+        <InstalarApp className="mb-4" />
         <LimiteDeRuta>
           <Outlet />
         </LimiteDeRuta>

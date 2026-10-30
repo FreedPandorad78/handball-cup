@@ -35,6 +35,15 @@
     @apply font-display tracking-wide leading-none;
   }
 
+  /* Filas que se deslizan de lado (pestañas, chips): se sigue pudiendo
+     deslizar, pero sin la barra gris que en el celular se veía descuidada. */
+  .sin-barra {
+    scrollbar-width: none;
+  }
+  .sin-barra::-webkit-scrollbar {
+    display: none;
+  }
+
   /* Deja espacio para la barra inferior de navegación en móvil */
   .with-bottom-nav {
     padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
