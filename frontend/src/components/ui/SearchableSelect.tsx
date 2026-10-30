@@ -130,7 +130,7 @@ export function SearchableSelect({
               }}
               placeholder="Buscar…"
               aria-label={`Buscar ${label.toLowerCase()}`}
-              className="w-full border-b border-navy/10 px-3 py-2 text-sm text-navy outline-none placeholder:text-navy/40"
+              className="w-full border-b border-navy/10 px-3 py-2 text-base text-navy outline-none placeholder:text-navy/40 sm:text-sm"
             />
             <ul role="listbox" className="max-h-56 overflow-y-auto py-1">
               {filtradas.length === 0 ? (
