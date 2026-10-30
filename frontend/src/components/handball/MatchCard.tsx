@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import type { Partido } from "../../api/types";
 import { CATEGORIA_LABEL } from "../../api/types";
 import { formatFecha } from "../../lib/format";
+import { faseLabel } from "../../lib/fases";
 import { Card } from "../ui/Card";
 import { EstadoBadge } from "../ui/Badge";
 import { TeamCrest } from "./TeamCrest";
@@ -44,7 +45,7 @@ export function MatchCard({
       <div className="flex items-center justify-between gap-2 border-b border-navy/5 bg-cream/60 px-4 py-2 text-xs text-navy/60">
         <span className="min-w-0 truncate font-semibold uppercase tracking-wide">
           {CATEGORIA_LABEL[partido.categoria]}
-          {partido.fase ? ` · ${partido.fase}` : ""}
+          {partido.fase ? ` · ${faseLabel(partido.fase)}` : ""}
         </span>
         <EstadoBadge estado={partido.estado} />
       </div>

@@ -6,6 +6,7 @@ from app.models import Equipo, Evento, Jugador, Partido
 from app.models.evento import TipoEventoEnum
 from app.models.partido import EstadoPartidoEnum
 from app.utils.demo import solo_reales
+from app.utils.fases import es_fase_de_grupos
 from app.utils.constants import (
     PUNTOS_DERROTA,
     PUNTOS_EMPATE,
@@ -90,7 +91,8 @@ def posiciones(categoria=None, grupo=None):
     contra los partidos finalizados). Antes se partía de los partidos, así que
     los equipos sin jugar quedaban fuera de la tabla.
 
-    Solo se contabilizan partidos FINALIZADO; los puntos siguen siendo 2/1/0.
+    Solo se contabilizan partidos FINALIZADO de la fase de grupos (cuartos,
+    semis y final no suman); los puntos siguen siendo 2/1/0.
     """
     eq_query = solo_reales(Equipo.query, Equipo)
     if categoria:
@@ -110,6 +112,8 @@ def posiciones(categoria=None, grupo=None):
         query = query.filter(Partido.grupo == grupo)
 
     for p in query.all():
+        if not es_fase_de_grupos(p.fase):
+            continue
         local = tabla.get(p.equipo_local_id)
         visitante = tabla.get(p.equipo_visitante_id)
         # Un equipo podría no estar en la tabla si su inscripción quedó en otra

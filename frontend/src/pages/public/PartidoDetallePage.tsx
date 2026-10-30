@@ -16,6 +16,7 @@ import { LoadingState } from "../../components/ui/LoadingState";
 import { ErrorState } from "../../components/ui/ErrorState";
 import { TeamCrest } from "../../components/handball/TeamCrest";
 import { useAutoRefresco } from "../../hooks/useAutoRefresco";
+import { faseLabel } from "../../lib/fases";
 
 const ICONO_EVENTO: Record<string, string> = {
   GOL: "⚽",
@@ -89,7 +90,7 @@ export function PartidoDetallePage() {
         <div className="flex items-center gap-3">
           <span className="text-xs font-semibold uppercase tracking-widest text-navy/50">
             {CATEGORIA_LABEL[d.contexto.categoria]}
-            {d.contexto.fase ? ` · ${d.contexto.fase}` : ""}
+            {d.contexto.fase ? ` · ${faseLabel(d.contexto.fase)}` : ""}
           </span>
           <EstadoBadge estado={d.estado} />
         </div>

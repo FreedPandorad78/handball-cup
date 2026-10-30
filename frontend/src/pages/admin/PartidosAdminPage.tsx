@@ -9,6 +9,7 @@ import type { Categoria, EstadoPartido, Partido, RolMesa } from "../../api/types
 import { CATEGORIAS, CATEGORIA_LABEL, ROL_MESA_LABEL } from "../../api/types";
 import { useAsync } from "../../hooks/useAsync";
 import { formatFecha } from "../../lib/format";
+import { faseLabel, opcionesFase } from "../../lib/fases";
 import { SectionTitle } from "../../components/ui/SectionTitle";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
@@ -386,7 +387,7 @@ export function PartidosAdminPage() {
                     {formatFecha(p.fecha)} · {p.hora}
                     {p.cancha ? ` · ${p.cancha}` : ""} ·{" "}
                     {CATEGORIA_LABEL[p.categoria]}
-                    {p.fase ? ` · ${p.fase}` : ""}
+                    {p.fase ? ` · ${faseLabel(p.fase)}` : ""}
                     {p.estado === "FINALIZADO" &&
                       ` · ${p.goles_local}-${p.goles_visitante}`}
                   </p>
@@ -595,11 +596,11 @@ export function PartidosAdminPage() {
             required
           />
           <div className="w-full sm:w-64">
-            <Input
+            <Select
               label="Fase"
               value={form.fase}
               onChange={(e) => setForm({ ...form, fase: e.target.value })}
-              placeholder="GRUPOS, SEMIFINAL…"
+              options={opcionesFase(form.fase)}
               required
             />
           </div>

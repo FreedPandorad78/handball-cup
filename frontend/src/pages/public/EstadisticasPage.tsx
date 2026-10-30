@@ -95,6 +95,9 @@ export function EstadisticasPage() {
   return (
     <div className="space-y-5">
       <SectionTitle>Estadísticas</SectionTitle>
+      <p className="-mt-3 text-sm text-navy/60">
+        Las posiciones cuentan solo los partidos de la fase de grupos.
+      </p>
 
       <div className="space-y-3">
         <FilterPills<Categoria>
