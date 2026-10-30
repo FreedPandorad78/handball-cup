@@ -20,6 +20,13 @@ export function formatFecha(iso: string): string {
   return `${d} ${MESES[m - 1]} ${y}`;
 }
 
+/** "YYYY-MM-DD" → "9 ago". Para el celular, donde el año no cabe y se sobreentiende. */
+export function formatFechaSinAnio(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  if (!y || !m || !d) return iso;
+  return `${d} ${MESES[m - 1]}`;
+}
+
 /** Formatea "YYYY-MM-DD" a un encabezado legible: "Lunes 10 de agosto". */
 export function formatFechaLarga(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number);
@@ -117,4 +124,13 @@ export function textoSobre(fondo: string): string {
   const lumCrema = luminancia(CREMA) as number;
   const lumNavy = luminancia(NAVY) as number;
   return contraste(luz, lumNavy) > contraste(luz, lumCrema) ? NAVY : CREMA;
+}
+
+/**
+ * Largo de la palabra más larga de un nombre. Sirve para achicar la letra de
+ * nombres como «GIMNASIO INTERNACIONAL» en el celular, en vez de partirlos a
+ * mitad de palabra.
+ */
+export function palabraMasLarga(nombre: string): number {
+  return Math.max(0, ...nombre.split(/\s+/).map((p) => p.length));
 }

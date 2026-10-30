@@ -1,26 +1,27 @@
-import { useState } from "react";
 import type { PosicionFila } from "../../api/types";
 import { EmptyState } from "../ui/EmptyState";
 
 // Orden convencional de una tabla de posiciones: jugados, ganados, empatados,
-// perdidos. `esencial` marca lo que se ve siempre en el celular: antes la
-// tabla medía 520 px fijos y en un teléfono los PUNTOS quedaban escondidos a
-// la derecha, justo lo que más mira el público.
+// perdidos, goles y puntos.
 const COLS = [
-  { key: "pj", label: "PJ", titulo: "Partidos jugados", esencial: true },
-  { key: "pg", label: "PG", titulo: "Partidos ganados", esencial: false },
-  { key: "pe", label: "PE", titulo: "Partidos empatados", esencial: false },
-  { key: "pp", label: "PP", titulo: "Partidos perdidos", esencial: false },
-  { key: "gf", label: "GF", titulo: "Goles a favor", esencial: false },
-  { key: "gc", label: "GC", titulo: "Goles en contra", esencial: false },
-  { key: "dg", label: "DG", titulo: "Diferencia de goles", esencial: true },
-  { key: "pts", label: "PTS", titulo: "Puntos", esencial: true },
+  { key: "pj", label: "PJ", titulo: "Partidos jugados" },
+  { key: "pg", label: "PG", titulo: "Partidos ganados" },
+  { key: "pe", label: "PE", titulo: "Partidos empatados" },
+  { key: "pp", label: "PP", titulo: "Partidos perdidos" },
+  { key: "gf", label: "GF", titulo: "Goles a favor" },
+  { key: "gc", label: "GC", titulo: "Goles en contra" },
+  { key: "dg", label: "DG", titulo: "Diferencia de goles" },
+  { key: "pts", label: "PTS", titulo: "Puntos" },
 ] as const;
 
-export function StandingsTable({ filas }: { filas: PosicionFila[] }) {
-  // Solo aplica en pantallas chicas; desde `sm` la tabla siempre va completa.
-  const [completa, setCompleta] = useState(false);
+// En el celular la tabla se desliza de lado: posición y equipo quedan fijos a
+// la izquierda y los PUNTOS a la derecha, que es lo que más mira el público.
+// Desde `sm` cabe entera y nada queda fijo.
+const FIJO = "sticky z-10 bg-white sm:static";
+const SOMBRA_IZQ = "shadow-[6px_0_6px_-6px_rgba(15,23,42,0.25)] sm:shadow-none";
+const SOMBRA_DER = "shadow-[-6px_0_6px_-6px_rgba(15,23,42,0.25)] sm:shadow-none";
 
+export function StandingsTable({ filas }: { filas: PosicionFila[] }) {
   if (filas.length === 0) {
     return (
       <EmptyState
@@ -30,29 +31,24 @@ export function StandingsTable({ filas }: { filas: PosicionFila[] }) {
     );
   }
 
-  const visible = (esencial: boolean) =>
-    esencial || completa ? "" : "hidden sm:table-cell";
-  // En la vista completa del celular, posición y equipo quedan fijos al
-  // deslizar: si no, al ver los goles se pierde de qué equipo son.
-  const fijo = completa ? "sticky z-10 bg-white sm:static" : "";
+  const claseColumna = (key: string) =>
+    key === "pts" ? `${FIJO} right-0 w-12 min-w-[3rem] ${SOMBRA_DER}` : "w-10 min-w-[2.5rem]";
 
   return (
     <div>
       <div className="overflow-x-auto">
-        <table
-          className={`w-full border-collapse text-sm ${
-            completa ? "min-w-[520px]" : "sm:min-w-[520px]"
-          }`}
-        >
+        <table className="w-full border-collapse text-sm">
           <thead>
             <tr className="border-b border-navy/10 text-xs uppercase text-navy/60">
-              <th className={`${fijo} left-0 w-8 py-2 pl-2 text-left font-semibold`}>#</th>
-              <th className={`${fijo} left-8 py-2 text-left font-semibold`}>Equipo</th>
+              <th className={`${FIJO} left-0 w-8 py-2 pl-2 text-left font-semibold`}>#</th>
+              <th className={`${FIJO} left-8 py-2 text-left font-semibold ${SOMBRA_IZQ}`}>
+                Equipo
+              </th>
               {COLS.map((c) => (
                 <th
                   key={c.key}
-                  className={`${visible(c.esencial)} px-1 py-2 text-center font-semibold ${
-                    c.key === "pts" ? "w-11 text-gold-dark" : "w-9"
+                  className={`${claseColumna(c.key)} px-1 py-2 text-center font-semibold ${
+                    c.key === "pts" ? "text-gold-dark" : ""
                   }`}
                   // Las siglas no se entienden solas; `abbr` las expone al lector
                   // de pantalla y `title` al pasar el cursor.
@@ -71,20 +67,22 @@ export function StandingsTable({ filas }: { filas: PosicionFila[] }) {
                 key={fila.equipo_id}
                 className="border-b border-navy/5 last:border-0"
               >
-                <td className={`${fijo} left-0 py-2.5 pl-2 font-display text-base text-navy/40`}>
+                <td className={`${FIJO} left-0 py-2.5 pl-2 font-display text-base text-navy/40`}>
                   {i + 1}
                 </td>
                 <td
-                  className={`${fijo} left-8 py-2.5 pr-2 font-semibold leading-tight text-navy ${
-                    completa ? "max-w-[9rem] truncate" : "break-words sm:max-w-[12rem]"
-                  }`}
+                  className={`${FIJO} left-8 py-2.5 pr-2 font-semibold leading-tight text-navy ${SOMBRA_IZQ}`}
                 >
-                  {fila.nombre_equipo}
+                  {/* Ancho fijo en el celular: así quedan a la vista varias
+                      columnas y el resto se ve deslizando. */}
+                  <div className="w-[7.5rem] break-words sm:w-auto sm:max-w-[12rem]">
+                    {fila.nombre_equipo}
+                  </div>
                 </td>
                 {COLS.map((c) => (
                   <td
                     key={c.key}
-                    className={`${visible(c.esencial)} px-1 py-2.5 text-center tabular-nums ${
+                    className={`${claseColumna(c.key)} px-1 py-2.5 text-center tabular-nums ${
                       c.key === "pts"
                         ? "font-display text-xl text-gold-dark"
                         : c.key === "dg"
@@ -100,14 +98,9 @@ export function StandingsTable({ filas }: { filas: PosicionFila[] }) {
           </tbody>
         </table>
       </div>
-      <button
-        type="button"
-        onClick={() => setCompleta((v) => !v)}
-        aria-expanded={completa}
-        className="mt-1 w-full rounded-lg py-2 text-xs font-semibold text-gold-dark hover:bg-navy/5 sm:hidden"
-      >
-        {completa ? "Ver tabla resumida" : "Ver tabla completa (PG, PE, PP, GF, GC)"}
-      </button>
+      <p className="mt-2 text-center text-xs text-navy/50 sm:hidden" aria-hidden="true">
+        Desliza la tabla para ver todas las estadísticas →
+      </p>
     </div>
   );
 }

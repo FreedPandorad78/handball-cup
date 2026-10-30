@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { StandingsTable } from "./StandingsTable";
 import type { PosicionFila } from "../../api/types";
 
@@ -24,26 +23,21 @@ const fila = (over: Partial<PosicionFila>): PosicionFila =>
 const columna = (sigla: string) => screen.getByRole("columnheader", { name: sigla });
 
 describe("StandingsTable", () => {
-  it("en el celular muestra siempre PJ, DG y PTS; el resto queda para la vista completa", () => {
+  it("muestra todas las columnas, sin ocultar ninguna en el celular", () => {
     render(<StandingsTable filas={[fila({})]} />);
-    for (const sigla of ["PJ", "DG", "PTS"]) {
+    for (const sigla of ["PJ", "PG", "PE", "PP", "GF", "GC", "DG", "PTS"]) {
       expect(columna(sigla)).not.toHaveClass("hidden");
     }
-    for (const sigla of ["PG", "GF", "GC"]) {
-      expect(columna(sigla)).toHaveClass("hidden", "sm:table-cell");
-    }
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
-  it("'Ver tabla completa' muestra todas las columnas", async () => {
-    const user = userEvent.setup();
+  it("al deslizar en el celular quedan fijos el equipo y los puntos", () => {
     render(<StandingsTable filas={[fila({})]} />);
-    await user.click(screen.getByRole("button", { name: /Ver tabla completa/ }));
-    expect(columna("PG")).not.toHaveClass("hidden");
-    expect(columna("GF")).not.toHaveClass("hidden");
-    expect(screen.getByRole("button", { name: "Ver tabla resumida" })).toHaveAttribute(
-      "aria-expanded",
-      "true",
-    );
+    expect(screen.getByRole("columnheader", { name: "Equipo" })).toHaveClass("sticky", "left-8");
+    expect(columna("PTS")).toHaveClass("sticky", "right-0");
+    expect(columna("GF")).not.toHaveClass("sticky");
+    // Desde tablet la tabla cabe entera y nada queda fijo.
+    expect(columna("PTS")).toHaveClass("sm:static");
   });
 
   it("la diferencia positiva lleva signo +", () => {

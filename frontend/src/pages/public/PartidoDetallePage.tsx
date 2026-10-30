@@ -9,7 +9,7 @@ import type {
 } from "../../api/types";
 import { CATEGORIA_LABEL, TIPO_EVENTO_LABEL } from "../../api/types";
 import { useAsync } from "../../hooks/useAsync";
-import { formatFechaLarga } from "../../lib/format";
+import { formatFechaLarga, palabraMasLarga } from "../../lib/format";
 import { Card } from "../../components/ui/Card";
 import { EstadoBadge } from "../../components/ui/Badge";
 import { LoadingState } from "../../components/ui/LoadingState";
@@ -122,8 +122,8 @@ export function PartidoDetallePage() {
       </Card>
 
       {/* 3. Marcador principal */}
-      <Card className="p-6">
-        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-3">
+      <Card className="px-3 py-5 sm:p-6">
+        <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-1 sm:gap-3">
           <TeamLado
             nombre={d.equipos.local.nombre}
             logoUrl={d.equipos.local.logo_url}
@@ -133,7 +133,7 @@ export function PartidoDetallePage() {
             {d.marcador.visible && d.marcador.final ? (
               <span className="heading text-4xl leading-none text-navy sm:text-5xl">
                 {d.marcador.final.local}
-                <span className="mx-2 text-navy/30">:</span>
+                <span className="mx-1 text-navy/30 sm:mx-2">:</span>
                 {d.marcador.final.visitante}
               </span>
             ) : (
@@ -231,10 +231,23 @@ function TeamLado({
   logoUrl: string | null;
   color?: string | null;
 }) {
+  const largo = palabraMasLarga(nombre);
   return (
     <div className="flex min-w-0 flex-col items-center gap-2 text-center">
       <TeamCrest nombre={nombre} logoUrl={logoUrl} color={color} size="lg" />
-      <span className="max-w-full break-words text-sm font-semibold leading-tight text-navy">
+      {/* Palabras largas («CONQUISTADORES») con letra más chica en el celular,
+          para no partirlas a la mitad. */}
+      <span
+        className={`max-w-full break-words font-semibold leading-tight text-navy sm:text-sm ${
+          largo >= 14
+            ? "text-[10px]"
+            : largo >= 12
+              ? "text-[11px]"
+              : largo >= 10
+                ? "text-xs"
+                : "text-sm"
+        }`}
+      >
         {nombre}
       </span>
     </div>
