@@ -66,6 +66,10 @@ export function EstadisticasPage() {
     }));
   }, [data, grupo, categoria]);
 
+  // Sin ningún equipo inscrito en todo el torneo, cuatro bloques de
+  // «Sin equipos inscritos» con «0 grupos · 0 equipos» se veían a sitio roto.
+  const torneoSinEquipos = !categoria && data !== null && data.equipos.length === 0;
+
   const gruposDisponibles = useMemo(() => {
     const s = new Set((data?.equipos ?? []).map((e) => e.grupo));
     return Array.from(s).sort();
@@ -129,7 +133,7 @@ export function EstadisticasPage() {
           categorías. Va con etiqueta «Ir a» y una flecha ↓ en cada chip porque
           antes era indistinguible del filtro de arriba: dos filas de pastillas
           con los mismos nombres, una que filtra y otra que baja la página. */}
-      {!categoria && bloques.length > 1 && (
+      {!categoria && bloques.length > 1 && !torneoSinEquipos && (
         <nav
           className="sin-barra -mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1"
           aria-label="Ir a categoría"
@@ -157,7 +161,12 @@ export function EstadisticasPage() {
       ) : !data ? null : (
         <div>
           {/* Posiciones por categoría (cada una como bloque independiente) */}
-          {bloques.length === 0 ? (
+          {torneoSinEquipos ? (
+            <EmptyState
+              title="Pronto, las posiciones"
+              message="Las tablas aparecen apenas se inscriban los equipos del torneo."
+            />
+          ) : bloques.length === 0 ? (
             <EmptyState title="Sin equipos" />
           ) : (
             bloques.map((b, idx) => {

@@ -114,10 +114,22 @@ export function FixturePage() {
       ) : error ? (
         <ErrorState message={error} onRetry={reload} />
       ) : secciones.length === 0 ? (
-        <EmptyState
-          title="Sin partidos"
-          message="No hay partidos que coincidan con los filtros."
-        />
+        hayFiltros ? (
+          <EmptyState
+            title="Sin partidos"
+            message="No hay partidos que coincidan con los filtros."
+            action={
+              <Button variant="ghost" size="sm" onClick={limpiar}>
+                Limpiar filtros
+              </Button>
+            }
+          />
+        ) : (
+          <EmptyState
+            title="Pronto, el fixture"
+            message="Aquí vas a ver todos los partidos, con fecha, hora y cancha, apenas se programen."
+          />
+        )
       ) : (
         <div className="space-y-8">
           {secciones.map((cat) => (

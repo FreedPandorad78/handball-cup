@@ -127,34 +127,38 @@ export function HomePage() {
         </Reveal>
       )}
 
-      {/* Resumen rápido */}
-      <Reveal as="section">
-        <SectionHead
-          eyebrow="El pulso del torneo"
-          titulo="Resumen rápido"
-          to="/estadisticas"
-          cta="Ver estadísticas"
-        />
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <div>
-            <h3 className="heading mb-3 text-xl text-navy">Goleadores</h3>
-            <Card className="p-4">
-              {data.goleadores.length === 0 ? (
-                <EmptyState
-                  title="Todavía no hay goles"
-                  message="Aparecen cuando termine el primer partido."
-                />
-              ) : (
-                <MiniGoleadores goleadores={data.goleadores} />
-              )}
-            </Card>
+      {/* Resumen rápido y cifras: sin partidos jugados eran tarjetas vacías y
+          tres ceros, que hacían ver la portada abandonada. Aparecen con el
+          primer partido finalizado. */}
+      {data.stats.jugados > 0 && (
+        <Reveal as="section">
+          <SectionHead
+            eyebrow="El pulso del torneo"
+            titulo="Resumen rápido"
+            to="/estadisticas"
+            cta="Ver estadísticas"
+          />
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <div>
+              <h3 className="heading mb-3 text-xl text-navy">Goleadores</h3>
+              <Card className="p-4">
+                {data.goleadores.length === 0 ? (
+                  <EmptyState
+                    title="Todavía no hay goles"
+                    message="Aparecen cuando termine el primer partido."
+                  />
+                ) : (
+                  <MiniGoleadores goleadores={data.goleadores} />
+                )}
+              </Card>
+            </div>
+            <div>
+              <h3 className="heading mb-3 text-xl text-navy">Posiciones</h3>
+              <MiniStandings posiciones={data.posiciones} categorias={data.categorias} />
+            </div>
           </div>
-          <div>
-            <h3 className="heading mb-3 text-xl text-navy">Posiciones</h3>
-            <MiniStandings posiciones={data.posiciones} categorias={data.categorias} />
-          </div>
-        </div>
-      </Reveal>
+        </Reveal>
+      )}
 
       {/* Teaser de galería histórica. Sin fotos no se muestra: seis cuadros
           grises vacíos en la portada se veían a sitio sin terminar. */}
@@ -171,14 +175,16 @@ export function HomePage() {
       )}
 
       {/* El torneo en números (reemplaza el CTA genérico por datos útiles) */}
-      <Reveal as="section">
-        <SectionHead eyebrow="El torneo en números" titulo="Estadísticas del torneo" />
-        <div className="grid grid-cols-3 gap-3">
-          <StatChip valor={data.stats.equipos} label="Equipos" />
-          <StatChip valor={data.stats.jugados} label="Partidos jugados" />
-          <StatChip valor={data.stats.goles} label="Goles" />
-        </div>
-      </Reveal>
+      {data.stats.jugados > 0 && (
+        <Reveal as="section">
+          <SectionHead eyebrow="El torneo en números" titulo="Estadísticas del torneo" />
+          <div className="grid grid-cols-3 gap-3">
+            <StatChip valor={data.stats.equipos} label="Equipos" />
+            <StatChip valor={data.stats.jugados} label="Partidos jugados" />
+            <StatChip valor={data.stats.goles} label="Goles" />
+          </div>
+        </Reveal>
+      )}
     </div>
   );
 }
@@ -436,7 +442,7 @@ function SobreTorneo({
 function InfoItem({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl bg-navy/5 p-3 text-center">
-      <p className="truncate text-sm font-semibold text-navy">{value}</p>
+      <p className="break-words text-sm font-semibold leading-tight text-navy">{value}</p>
       <p className="mt-0.5 text-[10px] uppercase tracking-wide text-navy/50">
         {label}
       </p>
