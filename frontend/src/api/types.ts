@@ -254,6 +254,15 @@ export interface GaleriaFoto {
   created_at: string | null;
 }
 
+export interface Transmision {
+  id: number;
+  titulo: string;
+  youtube_id: string;
+  url: string;
+  en_vivo: boolean;
+  created_at: string | null;
+}
+
 export interface Goleador {
   jugador_id: number;
   nombre_jugador: string;

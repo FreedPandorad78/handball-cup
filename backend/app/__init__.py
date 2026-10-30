@@ -25,6 +25,7 @@ from app.routes import (
     arbitros_bp,
     agenda_bp,
     planilleros_bp,
+    transmisiones_bp,
 )
 from app.utils.errors import register_error_handlers, register_jwt_handlers
 
@@ -82,6 +83,7 @@ def create_app(env: str = None) -> Flask:
     app.register_blueprint(arbitros_bp, url_prefix=api_prefix)
     app.register_blueprint(agenda_bp, url_prefix=api_prefix)
     app.register_blueprint(planilleros_bp, url_prefix=api_prefix)
+    app.register_blueprint(transmisiones_bp, url_prefix=api_prefix)
 
     register_error_handlers(app)
     register_jwt_handlers(jwt)

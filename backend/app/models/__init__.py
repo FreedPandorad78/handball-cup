@@ -7,6 +7,7 @@ from .galeria import GaleriaFoto
 from .arbitro import Arbitro, partido_arbitros
 from .actividad import ActividadAgenda
 from .planillero import PartidoPlanillero, Planillero, RolMesaEnum
+from .transmision import Transmision
 
 __all__ = [
     "Equipo",
@@ -21,4 +22,5 @@ __all__ = [
     "Planillero",
     "PartidoPlanillero",
     "RolMesaEnum",
+    "Transmision",
 ]

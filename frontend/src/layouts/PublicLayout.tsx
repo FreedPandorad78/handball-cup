@@ -1,6 +1,7 @@
 import { Link, NavLink, Outlet } from "react-router-dom";
 import { LimiteDeRuta } from "../components/ui/ErrorBoundary";
 import { BottomNav } from "../components/handball/BottomNav";
+import { EnVivoBanner } from "../components/handball/EnVivoBanner";
 import { SiteFooter } from "../components/handball/SiteFooter";
 import { useAuth } from "../hooks/useAuth";
 import { LOGO_MHC } from "../lib/marca";
@@ -70,6 +71,8 @@ export function PublicLayout() {
           </Link>
         </div>
       </header>
+
+      <EnVivoBanner />
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">
         <LimiteDeRuta>
