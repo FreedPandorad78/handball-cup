@@ -9,6 +9,7 @@ const NAV = [
   { to: "/admin/dashboard", label: "Dashboard" },
   { to: "/admin/equipos", label: "Equipos" },
   { to: "/admin/jugadores", label: "Jugadores" },
+  { to: "/admin/importar", label: "Importar" },
   { to: "/admin/partidos", label: "Partidos" },
   { to: "/admin/planilla", label: "Planilla" },
   { to: "/admin/transmisiones", label: "Transmisiones" },
