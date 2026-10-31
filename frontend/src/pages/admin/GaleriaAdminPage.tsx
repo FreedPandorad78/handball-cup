@@ -133,7 +133,7 @@ export function GaleriaAdminPage() {
           action={<Button onClick={abrirNuevo}>+ Nueva foto</Button>}
         />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {data.map((foto) => (
             <Card key={foto.id} className="flex gap-3 p-3">
               <img

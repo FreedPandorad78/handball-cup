@@ -76,22 +76,25 @@ const ICONOS = {
  * celular salvo escribiendo la URL — justo lo que alguien busca en el coliseo
  * para saber a qué hora juega su equipo.
  */
+// Transmisiones va al centro: es de lo que más se busca durante el torneo.
+// Goleadores pasa a «Más» (también se llega desde Posiciones); con seis ítems
+// cada uno quedaba en ~60 px y «Transmisiones» no cabía.
 const PRINCIPALES: NavItem[] = [
   { to: "/", label: "Inicio", icon: ICONOS.inicio },
   { to: "/fixture", label: "Fixture", icon: ICONOS.fixture },
+  { to: "/transmisiones", label: "Transmisiones", icon: ICONOS.transmisiones },
   { to: "/estadisticas", label: "Posiciones", icon: ICONOS.stats },
-  { to: "/goleadores", label: "Goleadores", icon: ICONOS.goles },
 ];
 
 const SECUNDARIOS: NavItem[] = [
+  { to: "/goleadores", label: "Goleadores", icon: ICONOS.goles },
   { to: "/equipos", label: "Equipos", icon: ICONOS.equipos },
   { to: "/agenda", label: "Agenda", icon: ICONOS.agenda },
   { to: "/galeria", label: "Galería", icon: ICONOS.galeria },
-  { to: "/transmisiones", label: "Transmisiones", icon: ICONOS.transmisiones },
 ];
 
 const claseItem = (activo: boolean) =>
-  `flex min-h-[52px] flex-col items-center justify-center gap-0.5 px-1 text-[10px] font-medium leading-tight transition-colors ${
+  `flex min-h-[52px] flex-col items-center justify-center gap-0.5 px-0.5 text-[10px] font-medium leading-tight tracking-tight max-[339px]:text-[9px] transition-colors ${
     activo ? "text-gold" : "text-cream/60 hover:text-cream"
   }`;
 
@@ -155,9 +158,11 @@ export function BottomNav() {
           </div>
         )}
 
-        <ul className="mx-auto flex max-w-lg">
+        {/* Cinco columnas iguales: con flex, «Transmisiones» ensanchaba la suya y
+            los íconos quedaban disparejos. */}
+        <ul className="mx-auto grid max-w-lg grid-cols-5">
           {PRINCIPALES.map((item) => (
-            <li key={item.to} className="flex-1">
+            <li key={item.to} className="min-w-0">
               <NavLink
                 to={item.to}
                 end={item.to === "/"}
@@ -168,7 +173,7 @@ export function BottomNav() {
               </NavLink>
             </li>
           ))}
-          <li className="flex-1">
+          <li className="min-w-0">
             <button
               type="button"
               onClick={() => setMenuAbierto((v) => !v)}

@@ -67,10 +67,17 @@ export function GaleriaPage() {
       ) : fotosReq.error ? (
         <ErrorState message={fotosReq.error} onRetry={fotosReq.reload} />
       ) : fotos.length === 0 ? (
-        <EmptyState
-          title="Sin fotos"
-          message="Aún no hay fotos para los filtros seleccionados."
-        />
+        anio || categoria ? (
+          <EmptyState
+            title="Sin fotos"
+            message="Aún no hay fotos para los filtros seleccionados."
+          />
+        ) : (
+          <EmptyState
+            title="Pronto, las fotos"
+            message="Aquí van a estar las fotos de las ediciones del torneo."
+          />
+        )
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {fotos.map((foto, i) => (

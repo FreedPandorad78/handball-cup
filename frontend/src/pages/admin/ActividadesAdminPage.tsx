@@ -25,6 +25,7 @@ interface FormState {
   tipo: TipoActividad;
   ubicacion: string;
   descripcion: string;
+  visible: boolean;
 }
 
 const VACIO: FormState = {
@@ -35,6 +36,7 @@ const VACIO: FormState = {
   tipo: "CEREMONIA",
   ubicacion: "",
   descripcion: "",
+  visible: true,
 };
 
 export function ActividadesAdminPage() {
@@ -67,6 +69,7 @@ export function ActividadesAdminPage() {
       tipo: a.tipo,
       ubicacion: a.ubicacion ?? "",
       descripcion: a.descripcion ?? "",
+      visible: a.visible,
     });
     setFormError(null);
     setModalOpen(true);
@@ -84,6 +87,7 @@ export function ActividadesAdminPage() {
       tipo: form.tipo,
       ubicacion: form.ubicacion.trim() || null,
       descripcion: form.descripcion.trim() || null,
+      visible: form.visible,
     };
     try {
       if (editando) {
@@ -99,6 +103,26 @@ export function ActividadesAdminPage() {
       setFormError(getErrorMessage(err));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const [cambiandoVisible, setCambiandoVisible] = useState<number | null>(null);
+
+  const alternarVisible = async (a: ActividadAgenda) => {
+    setCambiandoVisible(a.id);
+    try {
+      await agendaApi.update(a.id, { visible: !a.visible });
+      setAlert({
+        tone: "success",
+        message: a.visible
+          ? `«${a.titulo}» quedó oculta al público.`
+          : `«${a.titulo}» ya se ve en la agenda pública.`,
+      });
+      reload();
+    } catch (err) {
+      setAlert({ tone: "error", message: getErrorMessage(err) });
+    } finally {
+      setCambiandoVisible(null);
     }
   };
 
@@ -147,7 +171,14 @@ export function ActividadesAdminPage() {
               className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center"
             >
               <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold text-navy">{a.titulo}</p>
+                <p className="flex items-center gap-2 font-semibold text-navy">
+                  <span className="truncate">{a.titulo}</span>
+                  {!a.visible && (
+                    <span className="shrink-0 rounded-full bg-slate-600 px-2 py-0.5 text-[11px] font-semibold text-white">
+                      Oculta al público
+                    </span>
+                  )}
+                </p>
                 <p className="text-xs text-navy/60">
                   {formatFecha(a.fecha)} · {a.hora_inicio}
                   {a.hora_fin ? `–${a.hora_fin}` : ""} ·{" "}
@@ -156,6 +187,20 @@ export function ActividadesAdminPage() {
                 </p>
               </div>
               <div className="flex justify-end gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  loading={cambiandoVisible === a.id}
+                  onClick={() => alternarVisible(a)}
+                  aria-pressed={a.visible}
+                  title={
+                    a.visible
+                      ? "Deja de mostrarla en la agenda pública"
+                      : "Muéstrala en la agenda pública"
+                  }
+                >
+                  {a.visible ? "Ocultar" : "Mostrar"}
+                </Button>
                 <Button variant="ghost" size="sm" onClick={() => abrirEdicion(a)}>
                   Editar
                 </Button>
@@ -230,6 +275,15 @@ export function ActividadesAdminPage() {
             value={form.descripcion}
             onChange={(e) => setForm({ ...form, descripcion: e.target.value })}
           />
+          <label className="flex items-center gap-2 text-sm text-navy">
+            <input
+              type="checkbox"
+              checked={form.visible}
+              onChange={(e) => setForm({ ...form, visible: e.target.checked })}
+              className="h-5 w-5 accent-gold"
+            />
+            Visible en la agenda pública
+          </label>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setModalOpen(false)}>
               Cancelar

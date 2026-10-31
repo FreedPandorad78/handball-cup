@@ -62,7 +62,7 @@ def exigir_acceso_al_partido(partido):
     if claims.get("planillero_id") not in asignados:
         raise APIError(
             "No estás asignado a la mesa de este partido. "
-            "Pedile al organizador que te asigne para poder planillarlo.",
+            "Pídele al organizador que te asigne para poder planillarlo.",
             status_code=403,
             code="FORBIDDEN",
         )

@@ -89,7 +89,7 @@ export function GuiaPlanilleroPage() {
           Guía del planillero
         </h1>
         <p className="mt-2 text-sm text-navy/70">
-          Todo lo que necesitás para llevar el acta en cancha, en orden.
+          Todo lo que necesitas para llevar el acta en cancha, en orden.
         </p>
         <Link
           to={rutas.planilla}
@@ -111,7 +111,7 @@ export function GuiaPlanilleroPage() {
             </p>
             {esAdmin ? (
               <p>
-                Como organizador asignás la mesa desde{" "}
+                Como organizador asignas la mesa desde{" "}
                 <Link to="/admin/partidos" className="font-semibold text-gold-dark hover:underline">
                   Partidos
                 </Link>{" "}
@@ -122,27 +122,27 @@ export function GuiaPlanilleroPage() {
               <p>
                 En la planilla{" "}
                 <strong>solo vas a ver los partidos de tu mesa</strong>. Si el
-                partido que te toca no aparece, pedile al organizador que te
+                partido que te toca no aparece, pídele al organizador que te
                 asigne.
               </p>
             )}
           </Paso>
-          <Paso numero={2} titulo="Verificá que es el partido correcto">
+          <Paso numero={2} titulo="Verifica que es el partido correcto">
             <p>
-              En la lista elegí el partido por <strong>categoría, hora y cancha</strong>.
+              En la lista elige el partido por <strong>categoría, hora y cancha</strong>.
               Hay equipos con el mismo nombre en distintas categorías, así que no
               te guíes solo por el nombre.
             </p>
           </Paso>
-          <Paso numero={3} titulo="Revisá los planteles y dorsales">
+          <Paso numero={3} titulo="Revisa los planteles y dorsales">
             <p>
-              Confirmá que los jugadores en pantalla coinciden con los que están
+              Confirma que los jugadores en pantalla coinciden con los que están
               en cancha. Si falta alguien o un dorsal no cuadra,{" "}
-              <strong>avisá al organizador</strong>: los jugadores solo los puede
+              <strong>avisa al organizador</strong>: los jugadores solo los puede
               crear o corregir un admin.
             </p>
           </Paso>
-          <Paso numero={4} titulo="Iniciá el partido">
+          <Paso numero={4} titulo="Inicia el partido">
             <p>
               El botón <Tecla>Iniciar</Tecla> pasa el partido de{" "}
               <Tecla>PROGRAMADO</Tecla> a <Tecla>EN CURSO</Tecla>. Hasta que no lo
@@ -154,22 +154,22 @@ export function GuiaPlanilleroPage() {
 
       <Seccion eyebrow="Paso 2" titulo="Durante el partido">
         <ol className="space-y-4">
-          <Paso numero={1} titulo="Ajustá el minuto ANTES de tocar al jugador">
+          <Paso numero={1} titulo="Ajusta el minuto ANTES de tocar al jugador">
             <p>
               El minuto es global: el que esté en pantalla es el que se guarda.
-              Usá <Tecla>−</Tecla> y <Tecla>+</Tecla> (mantené presionado para ir
+              Usa <Tecla>−</Tecla> y <Tecla>+</Tecla> (mantén presionado para ir
               rápido) o escribilo directo.
             </p>
           </Paso>
           <Paso numero={2} titulo="Registrá un gol">
             <p>
-              Con el modo en <Tecla>Gol</Tecla>, tocá al jugador que anotó. El
+              Con el modo en <Tecla>Gol</Tecla>, toca al jugador que anotó. El
               marcador se actualiza solo.
             </p>
           </Paso>
           <Paso numero={3} titulo="Registrá una sanción">
             <p>
-              Cambiá el modo a <Tecla>Sanción</Tecla> y tocá al jugador: se abre el
+              Cambia el modo a <Tecla>Sanción</Tecla> y toca al jugador: se abre el
               menú con <strong>Amonestación</strong> (🟨),{" "}
               <strong>Exclusión 2 min</strong> (⏱️) y{" "}
               <strong>Descalificación</strong> (🟥).
@@ -181,14 +181,14 @@ export function GuiaPlanilleroPage() {
               llegar al tercero.
             </p>
           </Paso>
-          <Paso numero={5} titulo="¿Te equivocaste? Deshacé enseguida">
+          <Paso numero={5} titulo="¿Te equivocaste? Deshaz enseguida">
             <p>
-              <Tecla>Deshacer</Tecla> borra el <strong>último evento registrado</strong>.
-              Usalo en el momento: si registrás otras cosas encima, tendrás que
+              <Tecla>Deshacer</Tecla> borra el <strong>último evento que registraste tú</strong>
+              (no toca lo que anotó el otro planillero de la mesa). Usalo en el momento: si registrás otras cosas encima, tendrás que
               deshacerlas también para llegar al error.
             </p>
           </Paso>
-          <Paso numero={6} titulo="Si se cae la señal, seguí registrando">
+          <Paso numero={6} titulo="Si se cae la señal, sigue registrando">
             <p>
               Lo que no se pueda enviar queda <strong>guardado en el celular</strong>{" "}
               y se reintenta solo cuando vuelve la conexión. Vas a ver una franja
@@ -205,9 +205,9 @@ export function GuiaPlanilleroPage() {
 
       <Seccion eyebrow="Paso 3" titulo="Entre tiempos">
         <ol className="space-y-4">
-          <Paso numero={1} titulo="Finalizá el 1er tiempo">
+          <Paso numero={1} titulo="Finaliza el 1er tiempo">
             <p>
-              Al terminar la primera mitad tocá{" "}
+              Al terminar la primera mitad toca{" "}
               <Tecla>Finalizar 1er tiempo</Tecla>. El marcador de esa mitad queda{" "}
               <strong>congelado</strong> y después aparece en el acta como
               parcial.
@@ -215,13 +215,13 @@ export function GuiaPlanilleroPage() {
           </Paso>
           <Paso numero={2} titulo="En el descanso no se registra nada">
             <p>
-              La planilla se bloquea a propósito. Si intentás registrar un evento,
+              La planilla se bloquea a propósito. Si intentas registrar un evento,
               el sistema lo rechaza.
             </p>
           </Paso>
-          <Paso numero={3} titulo="Iniciá el 2do tiempo">
+          <Paso numero={3} titulo="Inicia el 2do tiempo">
             <p>
-              Tocá <Tecla>Iniciar 2do tiempo</Tecla> cuando arranque la segunda
+              Toca <Tecla>Iniciar 2do tiempo</Tecla> cuando arranque la segunda
               mitad. Ahí se reactivan los botones.
             </p>
           </Paso>
@@ -230,15 +230,15 @@ export function GuiaPlanilleroPage() {
 
       <Seccion eyebrow="Paso 4" titulo="Cierre del acta">
         <ol className="space-y-4">
-          <Paso numero={1} titulo="Revisá la línea de tiempo">
+          <Paso numero={1} titulo="Revisa la línea de tiempo">
             <p>
-              Antes de cerrar, repasá los eventos registrados. Una vez
-              finalizado, <strong>vos ya no podés corregirlo</strong>: el acta
+              Antes de cerrar, repasa los eventos registrados. Una vez
+              finalizado, <strong>tú ya no puedes corregirlo</strong>: el acta
               cerrada solo la reabre un organizador, y queda constancia del
               motivo en las observaciones.
             </p>
           </Paso>
-          <Paso numero={2} titulo="Completá los datos obligatorios">
+          <Paso numero={2} titulo="Completa los datos obligatorios">
             <p>
               El sistema exige <strong>exactamente 2 árbitros</strong>. La firma
               del acta sale sola de la mesa asignada; solo se pide escribir un
@@ -249,10 +249,10 @@ export function GuiaPlanilleroPage() {
             <p>
               Si la franja amarilla muestra pendientes, el cierre se bloquea:
               publicar el acta con goles sin enviar daría un marcador
-              equivocado. Tocá <Tecla>Reintentar</Tecla> hasta que quede en cero.
+              equivocado. Toca <Tecla>Reintentar</Tecla> hasta que quede en cero.
             </p>
           </Paso>
-          <Paso numero={4} titulo="Finalizá el partido">
+          <Paso numero={4} titulo="Finaliza el partido">
             <p>
               Al finalizar, el marcador y las estadísticas se publican al público.
               Antes de eso nadie ve el resultado.
@@ -305,19 +305,19 @@ export function GuiaPlanilleroPage() {
       <Seccion eyebrow="Consejos" titulo="Buenas prácticas en cancha">
         <ul className="space-y-2 text-sm text-navy/75">
           <li>
-            ✅ <strong>Confirmá el minuto antes de tocar al jugador.</strong> Es el
+            ✅ <strong>Confirma el minuto antes de tocar al jugador.</strong> Es el
             error más común: registrar con el minuto anterior.
           </li>
           <li>
-            ✅ <strong>Usá Deshacer de inmediato.</strong> Corregir después cuesta
+            ✅ <strong>Usa Deshacer de inmediato.</strong> Corregir después cuesta
             más.
           </li>
           <li>
-            ✅ <strong>Verificá el encabezado del partido</strong> cada vez que
-            volvés a la planilla, sobre todo si hay varios en la misma cancha.
+            ✅ <strong>Verifica el encabezado del partido</strong> cada vez que
+            vuelves a la planilla, sobre todo si hay varios en la misma cancha.
           </li>
           <li>
-            ✅ <strong>Cargá los árbitros al inicio</strong>, no al final: así el
+            ✅ <strong>Carga los árbitros al inicio</strong>, no al final: así el
             cierre es rápido.
           </li>
           <li>
@@ -332,27 +332,27 @@ export function GuiaPlanilleroPage() {
           <Faq pregunta="No aparece el botón para crear un partido, ¿está roto?">
             No. Los partidos los crea el organizador (rol Admin). Tu rol es operar
             el partido: iniciarlo, planillarlo y cerrarlo. Si falta un partido en
-            la lista, pedile al organizador que lo cree.
+            la lista, pídele al organizador que lo cree.
           </Faq>
           <Faq pregunta="Registré un gol al jugador equivocado, ¿qué hago?">
-            Tocá <strong>Deshacer</strong> enseguida: elimina el último evento y el
+            Toca <strong>Deshacer</strong> enseguida: elimina el último evento que registraste y el
             marcador se recalcula solo. Si ya registraste más eventos encima, tendrás
             que deshacer hacia atrás hasta llegar al error.
           </Faq>
           <Faq pregunta="El sistema no me deja registrar, ¿por qué?">
-            Casi siempre es el estado del partido. Revisá que esté{" "}
+            Casi siempre es el estado del partido. Revisa que esté{" "}
             <strong>EN CURSO</strong> y que no estés en el descanso. Si el jugador
             está descalificado, tampoco lo dejará.
           </Faq>
           <Faq pregunta="¿Puedo cambiar la hora, la cancha o los equipos?">
             No. Esos son datos estructurales del partido y solo los edita un admin.
-            Si algo está mal, avisá antes de iniciar.
+            Si algo está mal, avisa antes de iniciar.
           </Faq>
           <Faq pregunta="Cerré el partido por error, ¿se puede reabrir?">
             Desde la planilla no: las transiciones van en un solo sentido
-            (PROGRAMADO → EN CURSO → FINALIZADO). Contactá al organizador, que
+            (PROGRAMADO → EN CURSO → FINALIZADO). Contacta al organizador, que
             sí puede reabrir el acta indicando el motivo; el partido vuelve a EN
-            CURSO, deja de verse al público y podés corregir los eventos. Después
+            CURSO, deja de verse al público y puedes corregir los eventos. Después
             hay que finalizarlo de nuevo.
           </Faq>
           <Faq pregunta="¿Se pierde lo registrado si se me va el internet?">
@@ -370,7 +370,7 @@ export function GuiaPlanilleroPage() {
         <p className="text-sm text-navy/70">
           Son dos canales distintos. Elegir bien te ahorra tiempo.
         </p>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="rounded-xl border border-navy/10 p-4">
             <p className="text-[11px] font-bold uppercase tracking-wider text-gold-dark">
               Datos del torneo
@@ -378,7 +378,7 @@ export function GuiaPlanilleroPage() {
             <h3 className="mt-1 font-bold text-navy">Organizador</h3>
             <p className="mt-2 text-sm text-navy/70">
               Falta un partido o un jugador, un dorsal está mal, hay que reabrir
-              un acta, necesitás permisos.
+              un acta, necesitas permisos.
             </p>
             {CONTACTO.email ? (
               <div className="mt-3 space-y-2">
@@ -428,7 +428,7 @@ export function GuiaPlanilleroPage() {
                       </a>
                     </p>
                     <p className="text-xs text-navy/50">
-                      Contá en qué pantalla estabas y qué hiciste justo antes.
+                      Cuenta en qué pantalla estabas y qué hiciste justo antes.
                     </p>
                   </>
                 )}

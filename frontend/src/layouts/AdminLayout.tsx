@@ -9,8 +9,10 @@ const NAV = [
   { to: "/admin/dashboard", label: "Dashboard" },
   { to: "/admin/equipos", label: "Equipos" },
   { to: "/admin/jugadores", label: "Jugadores" },
+  { to: "/admin/importar", label: "Importar" },
   { to: "/admin/partidos", label: "Partidos" },
   { to: "/admin/planilla", label: "Planilla" },
+  { to: "/admin/transmisiones", label: "Transmisiones" },
   { to: "/admin/galeria", label: "Galería" },
   { to: "/admin/agenda", label: "Agenda" },
   { to: "/admin/planilleros", label: "Planilleros" },
@@ -71,7 +73,7 @@ export function AdminLayout() {
           </div>
         </div>
         <nav className="border-t border-white/10">
-          <div className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-2 py-1">
+          <div className="sin-barra mx-auto flex max-w-5xl gap-1 overflow-x-auto px-2 py-1">
             {NAV.map((item) => (
               <NavLink
                 key={item.to}

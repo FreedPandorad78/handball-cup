@@ -71,6 +71,17 @@ def update_jugador(jugador_id, data):
 
 
 def delete_jugador(jugador_id):
+    """Borra un jugador sin eventos en ningún acta.
+
+    Si tiene goles o sanciones registrados, borrarlo dejaba esos eventos con
+    jugador_id NULL: el gol seguía en el marcador pero desaparecía de la tabla
+    de goleadores y del detalle del partido.
+    """
     jugador = get_jugador_or_404(jugador_id)
+    if jugador.eventos.count() > 0:
+        raise ConflictError(
+            f"«{jugador.nombre}» tiene goles o sanciones registrados en actas: "
+            "no se puede eliminar sin alterar esos resultados."
+        )
     db.session.delete(jugador)
     db.session.commit()

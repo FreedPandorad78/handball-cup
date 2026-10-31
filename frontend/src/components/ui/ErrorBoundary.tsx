@@ -88,13 +88,13 @@ export class ErrorBoundary extends Component<Props, State> {
 
         <h1 className="heading text-3xl text-navy">Algo se rompió</h1>
         <p className="mt-2 max-w-md text-sm text-navy/70">
-          No es culpa tuya: falló la aplicación. Podés reintentar acá mismo o
+          No es culpa tuya: falló la aplicación. Puedes reintentar acá mismo o
           volver al inicio.
         </p>
 
         {pendientes > 0 && (
           <p className="mt-4 max-w-md rounded-xl border border-gold/40 bg-gold/10 px-4 py-3 text-sm font-medium text-navy">
-            Tenés {pendientes} registro{pendientes === 1 ? "" : "s"} sin
+            Tienes {pendientes} registro{pendientes === 1 ? "" : "s"} sin
             confirmar, pero {pendientes === 1 ? "quedó guardado" : "quedaron guardados"}{" "}
             en este dispositivo. No se {pendientes === 1 ? "perdió" : "perdieron"}: se
             {pendientes === 1 ? " enviará" : " enviarán"} solos al volver a la planilla.

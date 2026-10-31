@@ -5,7 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from app.extensions import db
 from app.models import Evento, Jugador
 from app.models.evento import TipoEventoEnum
-from app.models.partido import EstadoPartidoEnum
+from app.models.partido import EstadoPartidoEnum, TiempoEnum
 from app.services.partido_service import get_partido_or_404
 from app.utils.auth import actor_actual
 from app.utils.constants import (
@@ -46,6 +46,29 @@ def _recalcular_marcador(partido):
         equipo_id=partido.equipo_visitante_id,
         tipo=TipoEventoEnum.GOL,
     ).count()
+
+    # El marcador al descanso también se deriva de los eventos una vez cerrado
+    # el 1er tiempo. Antes quedaba congelado: si después se borraba o se
+    # agregaba un gol del 1T (corrección en el 2T o acta reabierta), el 1T
+    # seguía mostrando el valor viejo y el 2T —que es final menos 1T— podía
+    # salir negativo.
+    if partido.fin_t1 is not None:
+        # Sin `tiempo` (actas anteriores a esa columna) cuenta como 1T, igual
+        # que en partido_service.get_detalle.
+        goles_t1 = Evento.vigentes().filter(
+            Evento.partido_id == partido.id,
+            Evento.tipo == TipoEventoEnum.GOL,
+            db.or_(
+                Evento.tiempo.is_(None),
+                Evento.tiempo != TiempoEnum.SEGUNDO_TIEMPO.value,
+            ),
+        )
+        partido.goles_local_t1 = goles_t1.filter_by(
+            equipo_id=partido.equipo_local_id
+        ).count()
+        partido.goles_visita_t1 = goles_t1.filter_by(
+            equipo_id=partido.equipo_visitante_id
+        ).count()
 
 
 def _resecuenciar_goles(partido_id, equipo_id):
@@ -118,7 +141,16 @@ def create_evento(data):
     if partido.estado != EstadoPartidoEnum.EN_CURSO:
         raise ConflictError("Solo se pueden registrar eventos en partidos EN_CURSO")
 
-    if partido.etapa() == "DESCANSO":
+    tipo = data["tipo"]
+    minuto = data["minuto"]
+
+    # En el descanso solo entra lo que pertenece al 1er tiempo: un registro que
+    # quedó en la cola del celular sin señal y llega después de que se cerró la
+    # mitad. Antes se rechazaba con 409, la cola lo marcaba como rechazado y el
+    # gol se perdía del acta. Registrar algo NUEVO en el descanso sigue
+    # bloqueado (la planilla tampoco lo permite).
+    en_descanso = partido.etapa() == "DESCANSO"
+    if en_descanso and minuto > partido.duracion_tiempo:
         raise ConflictError(
             "El partido está en descanso. Inicia el segundo tiempo para continuar."
         )
@@ -129,8 +161,6 @@ def create_evento(data):
             details={"equipo_id": "El equipo no participa en este partido"}
         )
 
-    tipo = data["tipo"]
-    minuto = data["minuto"]
     limite_minuto = partido.minuto_maximo()
     if minuto > limite_minuto:
         etapa = "el 1er tiempo" if partido.etapa() == "PRIMER_TIEMPO" else "el partido"
@@ -191,6 +221,14 @@ def create_evento(data):
             )
         orden = goles_equipo + 1
 
+    # La mitad del evento. En el descanso solo llegan registros atrasados del
+    # 1er tiempo (ver arriba), y tiempo_de_evento devuelve None en esa etapa.
+    tiempo = (
+        TiempoEnum.PRIMER_TIEMPO.value
+        if en_descanso
+        else partido.tiempo_de_evento(minuto)
+    )
+
     usuario, rol = actor_actual()
     evento = Evento(
         partido_id=partido.id,
@@ -198,7 +236,7 @@ def create_evento(data):
         equipo_id=equipo_id,
         tipo=tipo,
         minuto=minuto,
-        tiempo=partido.tiempo_de_evento(minuto),
+        tiempo=tiempo,
         orden_en_equipo=orden,
         client_event_id=data.get("client_event_id"),
         registrado_por=usuario,
@@ -219,7 +257,7 @@ def create_evento(data):
                     equipo_id=equipo_id,
                     tipo=TipoEventoEnum.TARJETA_ROJA.value,
                     minuto=minuto,
-                    tiempo=partido.tiempo_de_evento(minuto),
+                    tiempo=tiempo,
                     # La roja la pone el sistema, pero como consecuencia de la
                     # exclusión que registró esta persona: se le atribuye a
                     # ella, no a nadie.
@@ -299,16 +337,21 @@ def delete_evento(evento_id):
 
 
 def deshacer_ultimo_evento(partido_id):
-    """Elimina el evento más reciente del partido (deshacer del planillero)."""
+    """Elimina el evento más reciente que registró QUIEN PIDE deshacer.
+
+    La mesa tiene dos planilleros anotando a la vez. Con "el último evento del
+    partido" el botón Deshacer de uno podía borrar lo que acababa de anotar el
+    otro. Sin usuario identificable (llamadas internas, tests sin token) se
+    mantiene el comportamiento anterior.
+    """
     partido = get_partido_or_404(partido_id)
     if partido.estado != EstadoPartidoEnum.EN_CURSO:
         raise ConflictError("Solo se puede deshacer en partidos EN_CURSO")
-    ultimo = (
-        Evento.vigentes()
-        .filter_by(partido_id=partido_id)
-        .order_by(Evento.id.desc())
-        .first()
-    )
+    consulta = Evento.vigentes().filter_by(partido_id=partido_id)
+    usuario, _rol = actor_actual()
+    if usuario is not None:
+        consulta = consulta.filter(Evento.registrado_por == usuario)
+    ultimo = consulta.order_by(Evento.id.desc()).first()
     if ultimo is None:
-        raise NotFoundError("No hay eventos para deshacer")
+        raise NotFoundError("No hay eventos registrados por ti para deshacer")
     return delete_evento(ultimo.id)

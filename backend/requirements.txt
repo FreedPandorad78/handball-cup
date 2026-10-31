@@ -1,14 +1,43 @@
-Flask==3.0.3
+Flask==3.1.3
 Flask-SQLAlchemy==3.1.1
 Flask-Migrate==4.0.7
-Flask-JWT-Extended==4.6.0
-Flask-Cors==4.0.1
+Flask-JWT-Extended==4.7.1
+Flask-Cors==6.0.5
 psycopg2-binary==2.9.9
-python-dotenv==1.0.1
-Werkzeug==3.0.3
+# Dos versiones porque la 1.2.4 ya no soporta Python 3.9 (algunos entornos
+# locales). El servidor usa 3.12 y toma la 1.2.4.
+python-dotenv==1.2.4 ; python_version >= "3.10"
+python-dotenv==1.2.1 ; python_version < "3.10"
+Werkzeug==3.1.9
 gunicorn==23.0.0
 # Llega como dependencia de Flask-Migrate, pero app/routes/health.py la importa
 # DIRECTAMENTE (ScriptDirectory, para comparar la revisión aplicada con la
 # esperada). Se declara para que una versión futura de Flask-Migrate no la
 # cambie por debajo y rompa el health check sin aviso.
 alembic==1.13.2
+# Importación de equipos y jugadores desde Excel (/importar). defusedxml hace
+# que openpyxl lea el XML del archivo sin expandir entidades: protege contra
+# archivos .xlsx armados para colgar el servidor.
+openpyxl==3.1.5
+defusedxml==0.7.1
+
+# --- Dependencias indirectas, fijadas ---
+# Llegan a través de Flask, Flask-SQLAlchemy, Flask-JWT-Extended, alembic y
+# gunicorn. Sin fijarlas, cada deploy instala la última versión publicada ese
+# día y el servidor termina corriendo librerías distintas a las de los tests.
+# Son exactamente las del entorno donde pasa la suite (Python 3.12.13).
+blinker==1.9.0
+# click se queda en 8.1.x a propósito: la 8.2 cambió el manejo de flags de la
+# CLI (`limpiar-demo --confirmar`) y su único aviso de seguridad es en
+# click.edit(), que esta app no usa.
+click==8.1.8
+# Llega con openpyxl.
+et-xmlfile==2.0.0
+itsdangerous==2.2.0
+Jinja2==3.1.6
+Mako==1.3.12
+MarkupSafe==3.0.3
+packaging==26.2
+PyJWT==2.15.1
+SQLAlchemy==2.0.51
+typing_extensions==4.16.0

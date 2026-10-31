@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  formatFecha,
-  formatFechaHora,
-  iniciales,
-  inicialesEquipo,
-  textoSobre,
-} from "./format";
+import { formatFecha, formatFechaHora, iniciales, inicialesEquipo, textoSobre, palabraMasLarga, formatFechaSinAnio } from "./format";
 
 describe("formatFecha", () => {
   it("formatea sin correr el día por zona horaria", () => {
@@ -136,5 +130,20 @@ describe("textoSobre", () => {
 
   it("cae a texto claro si el color no es hex de 6 dígitos", () => {
     expect(textoSobre("rojo")).toBe("#f5f4f0");
+  });
+});
+
+describe("palabraMasLarga", () => {
+  it("mide la palabra más larga del nombre", () => {
+    expect(palabraMasLarga("GIMNASIO INTERNACIONAL")).toBe(13);
+    expect(palabraMasLarga("  CLUB  ITAGUI ")).toBe(6);
+    expect(palabraMasLarga("")).toBe(0);
+  });
+});
+
+describe("formatFechaSinAnio", () => {
+  it("deja día y mes", () => {
+    expect(formatFechaSinAnio("2026-08-09")).toBe("9 ago");
+    expect(formatFechaSinAnio("mal")).toBe("mal");
   });
 });

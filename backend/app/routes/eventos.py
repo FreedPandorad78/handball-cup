@@ -1,11 +1,11 @@
 from flask import Blueprint, request
-from flask_jwt_extended import get_jwt_identity, jwt_required
+from flask_jwt_extended import jwt_required
 
 from app.schemas import evento_schema
 from app.services import evento_service, partido_service
 from app.models.partido import EstadoPartidoEnum
 from app.utils.errors import ValidationError
-from app.utils.auth import ROL_ADMIN, ROL_PLANILLERO, role_required
+from app.utils.auth import ROL_ADMIN, ROL_PLANILLERO, current_role, role_required
 from app.utils.responses import success
 
 eventos_bp = Blueprint("eventos", __name__)
@@ -25,7 +25,8 @@ def listar_eventos():
         raise ValidationError(details={"partido_id": "Debe ser un entero"})
 
     # Regla del acta: el público solo ve los eventos cuando el partido finalizó.
-    es_admin = get_jwt_identity() is not None
+    # El planillero cuenta como público aquí; su planilla lee el acta.
+    es_admin = current_role() == ROL_ADMIN
     partido = partido_service.get_partido_or_404(partido_id)
     if not es_admin and partido.estado != EstadoPartidoEnum.FINALIZADO:
         return success([])

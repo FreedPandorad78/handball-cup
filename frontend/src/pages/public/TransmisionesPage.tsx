@@ -1,24 +1,72 @@
 import { SectionTitle } from "../../components/ui/SectionTitle";
 import { Card } from "../../components/ui/Card";
+import { LoadingState } from "../../components/ui/LoadingState";
+import { ErrorState } from "../../components/ui/ErrorState";
+import { EmptyState } from "../../components/ui/EmptyState";
+import { transmisionesApi } from "../../api/transmisionesApi";
+import type { Transmision } from "../../api/types";
+import { useAsync } from "../../hooks/useAsync";
+import { useAutoRefresco } from "../../hooks/useAutoRefresco";
+import { urlEmbed } from "../../lib/youtube";
 import { SocialLinks } from "../../components/handball/SocialLinks";
 import { CONTACTO } from "../../lib/social";
 
 const YT_CHANNEL = import.meta.env.VITE_YOUTUBE_URL ?? "https://www.youtube.com";
 
-// Videos del torneo. El `id` es el parámetro v= de la URL de YouTube:
-//   https://www.youtube.com/watch?v=rhUEX9iYZOQ  ->  rhUEX9iYZOQ
-const VIDEOS: { id: string; titulo: string }[] = [
-  { id: "u3lc4-hHX4A", titulo: "Resumen edición anterior" },
-  { id: "RjIOr_wV95I", titulo: "Mejores jugadas" },
-];
-
+function Reproductor({ t }: { t: Transmision }) {
+  return (
+    <div className="aspect-video w-full bg-navy">
+      <iframe
+        className="h-full w-full"
+        src={urlEmbed(t.youtube_id)}
+        title={t.titulo}
+        loading="lazy"
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+        allowFullScreen
+      />
+    </div>
+  );
+}
 
 export function TransmisionesPage() {
+  // Los videos los carga el admin (/admin/transmisiones). El refresco va en
+  // segundo plano: no toca los reproductores, así no se corta lo que se ve.
+  const { data, loading, error, reload, refrescar } = useAsync(
+    () => transmisionesApi.list(),
+    [],
+  );
+  useAutoRefresco(refrescar, { intervalo: 60_000 });
+
+  const enVivo = data?.filter((t) => t.en_vivo) ?? [];
+  const videos = data?.filter((t) => !t.en_vivo) ?? [];
+
   return (
     <div className="space-y-10">
       <SectionTitle>Transmisiones</SectionTitle>
 
-      {/* 1. Transmisiones / últimos videos */}
+      {/* 1. En vivo ahora */}
+      {enVivo.length > 0 && (
+        <section aria-labelledby="titulo-en-vivo" className="space-y-4">
+          <h2
+            id="titulo-en-vivo"
+            className="heading flex items-center gap-2 text-2xl text-red-600"
+          >
+            <span className="relative flex h-3 w-3" aria-hidden="true">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-red-500 opacity-75 motion-reduce:hidden" />
+              <span className="relative inline-flex h-3 w-3 rounded-full bg-red-600" />
+            </span>
+            En vivo ahora
+          </h2>
+          {enVivo.map((t) => (
+            <Card key={t.id} className="overflow-hidden ring-2 ring-red-500">
+              <Reproductor t={t} />
+              <p className="break-words px-4 py-3 font-semibold text-navy">{t.titulo}</p>
+            </Card>
+          ))}
+        </section>
+      )}
+
+      {/* 2. Últimas transmisiones */}
       <section>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 className="heading text-2xl text-navy">Últimas transmisiones</h2>
@@ -34,31 +82,36 @@ export function TransmisionesPage() {
             Ir al canal
           </a>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {VIDEOS.map((v) => (
-            <Card key={v.id} className="overflow-hidden">
-              <div className="aspect-video w-full">
-                <iframe
-                  className="h-full w-full"
-                  src={`https://www.youtube.com/embed/${v.id}`}
-                  title={v.titulo}
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                />
-              </div>
-              <p className="px-4 py-3 text-sm font-semibold text-navy">{v.titulo}</p>
-            </Card>
-          ))}
-        </div>
+        {loading ? (
+          <LoadingState />
+        ) : error ? (
+          <ErrorState message={error} onRetry={reload} />
+        ) : videos.length === 0 ? (
+          <EmptyState
+            title={enVivo.length ? "Sin videos anteriores" : "Pronto, las transmisiones"}
+            message="Aquí van a estar los partidos transmitidos. Mientras tanto, sigue el canal de YouTube."
+          />
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {videos.map((t) => (
+              <Card key={t.id} className="overflow-hidden">
+                <Reproductor t={t} />
+                <p className="break-words px-4 py-3 text-sm font-semibold text-navy">
+                  {t.titulo}
+                </p>
+              </Card>
+            ))}
+          </div>
+        )}
       </section>
 
-      {/* 2. Redes sociales */}
+      {/* 3. Redes sociales */}
       <section>
         <h2 className="heading mb-4 text-2xl text-navy">Síguenos en redes</h2>
         <SocialLinks />
       </section>
 
-      {/* 3. Contacto rápido */}
+      {/* 4. Contacto rápido */}
       <section>
         <h2 className="heading mb-4 text-2xl text-navy">Contacto</h2>
         <Card className="flex flex-col gap-3 p-5 text-sm sm:flex-row sm:flex-wrap sm:gap-6">

@@ -11,6 +11,8 @@ from .galeria import galeria_bp
 from .arbitros import arbitros_bp
 from .agenda import agenda_bp
 from .planilleros import planilleros_bp
+from .transmisiones import transmisiones_bp
+from .importacion import importacion_bp
 
 __all__ = [
     "auth_bp",
@@ -26,4 +28,6 @@ __all__ = [
     "arbitros_bp",
     "agenda_bp",
     "planilleros_bp",
+    "transmisiones_bp",
+    "importacion_bp",
 ]

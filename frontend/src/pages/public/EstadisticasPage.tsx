@@ -66,6 +66,10 @@ export function EstadisticasPage() {
     }));
   }, [data, grupo, categoria]);
 
+  // Sin ningún equipo inscrito en todo el torneo, cuatro bloques de
+  // «Sin equipos inscritos» con «0 grupos · 0 equipos» se veían a sitio roto.
+  const torneoSinEquipos = !categoria && data !== null && data.equipos.length === 0;
+
   const gruposDisponibles = useMemo(() => {
     const s = new Set((data?.equipos ?? []).map((e) => e.grupo));
     return Array.from(s).sort();
@@ -95,6 +99,9 @@ export function EstadisticasPage() {
   return (
     <div className="space-y-5">
       <SectionTitle>Estadísticas</SectionTitle>
+      <p className="-mt-3 text-sm text-navy/60">
+        Las posiciones cuentan solo los partidos de la fase de grupos.
+      </p>
 
       <div className="space-y-3">
         <FilterPills<Categoria>
@@ -126,9 +133,9 @@ export function EstadisticasPage() {
           categorías. Va con etiqueta «Ir a» y una flecha ↓ en cada chip porque
           antes era indistinguible del filtro de arriba: dos filas de pastillas
           con los mismos nombres, una que filtra y otra que baja la página. */}
-      {!categoria && bloques.length > 1 && (
+      {!categoria && bloques.length > 1 && !torneoSinEquipos && (
         <nav
-          className="-mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1"
+          className="sin-barra -mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1"
           aria-label="Ir a categoría"
         >
           <span className="shrink-0 text-xs font-semibold uppercase text-navy/40">
@@ -154,7 +161,12 @@ export function EstadisticasPage() {
       ) : !data ? null : (
         <div>
           {/* Posiciones por categoría (cada una como bloque independiente) */}
-          {bloques.length === 0 ? (
+          {torneoSinEquipos ? (
+            <EmptyState
+              title="Pronto, las posiciones"
+              message="Las tablas aparecen apenas se inscriban los equipos del torneo."
+            />
+          ) : bloques.length === 0 ? (
             <EmptyState title="Sin equipos" />
           ) : (
             bloques.map((b, idx) => {
@@ -167,11 +179,13 @@ export function EstadisticasPage() {
                 >
                   {/* Header de categoría (sticky para orientación al scrollear) */}
                   <div className="sticky top-16 z-20 -mx-4 mb-4 bg-cream/95 px-4 py-2 backdrop-blur">
-                    <div className="flex items-end justify-between gap-3 border-b-2 border-gold pb-2">
-                      <h2 className="heading text-3xl leading-none text-navy sm:text-4xl">
+                    {/* En el celular: título en una línea y datos debajo, para
+                        que el encabezado fijo no se coma media pantalla. */}
+                    <div className="flex flex-col gap-1 border-b-2 border-gold pb-2 sm:flex-row sm:items-end sm:justify-between sm:gap-3">
+                      <h2 className="heading text-2xl leading-none text-navy sm:text-4xl">
                         {CATEGORIA_LABEL[b.categoria]}
                       </h2>
-                      <p className="pb-0.5 text-[11px] font-medium uppercase tracking-wide text-navy/50 sm:text-xs">
+                      <p className="text-[11px] font-medium uppercase tracking-wide text-navy/50 sm:pb-0.5 sm:text-xs">
                         {meta.grupos} {meta.grupos === 1 ? "grupo" : "grupos"} ·{" "}
                         {meta.equipos} equipos · {meta.partidos}{" "}
                         {meta.partidos === 1 ? "partido" : "partidos"}

@@ -88,13 +88,13 @@ def asignar_planilleros(partido_id, asignaciones):
     if partido.estado == EstadoPartidoEnum.FINALIZADO:
         raise ConflictError(
             "El acta ya está cerrada: no se puede cambiar la mesa. "
-            "Reabrí el acta si necesitás corregirla."
+            "Reabre el acta si necesitas corregirla."
         )
 
     if not isinstance(asignaciones, list) or len(asignaciones) != 2:
         raise ValidationError(
             details={
-                "planilleros": "Debés asignar exactamente 2 planilleros "
+                "planilleros": "Debes asignar exactamente 2 planilleros "
                 "(un anotador y un cronometrista)"
             }
         )

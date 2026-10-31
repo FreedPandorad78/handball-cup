@@ -69,7 +69,7 @@ def health_db():
                     "database": "ok",
                     "dialect": dialecto,
                     "migraciones": "sin aplicar",
-                    "detail": "La base no tiene esquema. Corré: flask db upgrade",
+                    "detail": "La base no tiene esquema. Corre: flask db upgrade",
                 }
             ),
             503,
@@ -90,7 +90,7 @@ def health_db():
                     "migraciones": "pendientes",
                     "revision_aplicada": aplicada,
                     "revision_esperada": esperada,
-                    "detail": "Faltan migraciones. Corré: flask db upgrade",
+                    "detail": "Faltan migraciones. Corre: flask db upgrade",
                 }
             ),
             503,

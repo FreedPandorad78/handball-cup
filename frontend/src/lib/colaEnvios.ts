@@ -10,7 +10,7 @@ import type { Evento, TiempoMuerto } from "../api/types";
  * toast rojo y el gol se perdía: no quedaba en ningún lado y el planillero
  * tenía que acordarse de volver a anotarlo. Ahora lo que no se pudo enviar
  * queda guardado en localStorage y se reintenta solo — al volver la conexión,
- * cada 15 s, o cuando el planillero toca "Reintentar".
+ * cada pocos segundos, o cuando el planillero toca "Reintentar".
  *
  * Cada envío lleva un `client_event_id` propio, así que reintentar es seguro:
  * si el servidor ya lo había recibido (la respuesta fue la que se perdió),
@@ -156,7 +156,7 @@ async function enviarUno(envio: Envio): Promise<ResultadoEnvio> {
 /**
  * Partidos cuya cola se está vaciando ahora mismo.
  *
- * A `procesarCola` la llaman tres cosas a la vez: el intervalo de 15 s, el
+ * A `procesarCola` la llaman varias cosas a la vez: el intervalo de reintento, el
  * evento `online` del navegador y el botón "Reintentar". Cuando la señal
  * vuelve, las tres se disparan casi juntas y cada una leía la MISMA cola y
  * reenviaba los mismos goles. No se duplicaban —el `client_event_id` lo impide

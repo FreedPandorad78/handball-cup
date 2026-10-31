@@ -162,9 +162,9 @@ def create_partido(data):
         categoria=data["categoria"],
         grupo=data["grupo"],
         fase=data["fase"],
-        estado=data.get("estado", "PROGRAMADO"),
-        goles_local=data.get("goles_local", 0),
-        goles_visitante=data.get("goles_visitante", 0),
+        estado=EstadoPartidoEnum.PROGRAMADO,
+        goles_local=0,
+        goles_visitante=0,
     )
     db.session.add(partido)
     db.session.commit()
@@ -195,9 +195,11 @@ def update_partido(partido_id, data):
     if "goles_local" in data or "goles_visitante" in data:
         raise ConflictError(
             "El marcador no se edita directamente: se calcula desde los goles "
-            "registrados en la planilla. Para corregirlo, reabrí el acta "
-            "(POST /partidos/<id>/reabrir) y ajustá los eventos."
+            "registrados en la planilla. Para corregirlo, reabre el acta "
+            "(POST /partidos/<id>/reabrir) y ajusta los eventos."
         )
+
+    _validar_cambio_de_cruce(partido, data)
 
     if "estado" in data:
         # Finalizar requiere planillero y árbitros: se hace por /finalizar.
@@ -213,6 +215,54 @@ def update_partido(partido_id, data):
     return partido.to_dict()
 
 
+CAMPOS_DE_CRUCE = ("equipo_local_id", "equipo_visitante_id", "categoria", "grupo")
+
+
+def _validar_cambio_de_cruce(partido, data):
+    """Equipos, categoría y grupo definen QUIÉN juega el partido.
+
+    Solo se pueden cambiar mientras el partido esté PROGRAMADO y sin acta:
+    después, los goles y sanciones quedarían colgando de un equipo que ya no
+    juega ese partido. Y al cambiarlos se revalida la inscripción igual que al
+    crear (antes el PUT dejaba poner un equipo de otra categoría).
+
+    Los campos que llegan con el mismo valor no cuentan como cambio: el
+    formulario del admin manda todo junto.
+    """
+    actual = {
+        "equipo_local_id": partido.equipo_local_id,
+        "equipo_visitante_id": partido.equipo_visitante_id,
+        "categoria": partido.categoria,
+        "grupo": partido.grupo,
+    }
+    cambiados = [
+        c for c in CAMPOS_DE_CRUCE
+        if c in data and _valor(data[c]) != _valor(actual[c])
+    ]
+    if not cambiados:
+        return
+
+    estado = _valor(partido.estado)
+    con_acta = (
+        Evento.query.filter_by(partido_id=partido.id).count()
+        or TiempoMuerto.query.filter_by(partido_id=partido.id).count()
+    )
+    if estado != EstadoPartidoEnum.PROGRAMADO.value or con_acta:
+        raise ConflictError(
+            "No se pueden cambiar los equipos, la categoría ni el grupo de un "
+            "partido que ya empezó o tiene acta. Solo se pueden cambiar fecha, "
+            "hora, cancha y fase."
+        )
+
+    nuevo = {**actual, **{c: data[c] for c in cambiados}}
+    validar_inscripcion_equipos(
+        get_equipo_or_404(nuevo["equipo_local_id"]),
+        get_equipo_or_404(nuevo["equipo_visitante_id"]),
+        nuevo["categoria"],
+        nuevo["grupo"],
+    )
+
+
 def _validar_transicion_estado(partido, nuevo_estado):
     """Bloquea transiciones de estado no permitidas (ej: FINALIZADO -> EN_CURSO)."""
     actual = getattr(partido.estado, "value", partido.estado)
@@ -226,7 +276,22 @@ def _validar_transicion_estado(partido, nuevo_estado):
 
 
 def delete_partido(partido_id):
+    """Borra un partido que todavía no tiene acta.
+
+    Si ya tiene eventos (incluso eliminados) o tiempos muertos, no se borra:
+    antes reventaba con 500 (la FK de eventos no admite NULL) y, de haber
+    funcionado, se habría llevado el rastro de auditoría con él. Un partido
+    jugado se corrige reabriendo el acta, no borrándolo.
+    """
     partido = get_partido_or_404(partido_id)
+    con_eventos = Evento.query.filter_by(partido_id=partido.id).count()
+    con_tm = TiempoMuerto.query.filter_by(partido_id=partido.id).count()
+    if con_eventos or con_tm:
+        raise ConflictError(
+            "No se puede eliminar un partido con acta registrada "
+            f"({con_eventos} evento(s), {con_tm} tiempo(s) muerto(s)). "
+            "Si hay que corregirlo, reabre el acta."
+        )
     db.session.delete(partido)
     db.session.commit()
 
@@ -342,7 +407,7 @@ def reabrir_partido(partido_id, motivo):
         )
     if not motivo or not motivo.strip():
         raise ValidationError(
-            details={"motivo": "Indicá por qué se reabre el acta (queda registrado)"}
+            details={"motivo": "Indica por qué se reabre el acta (queda registrado)"}
         )
 
     partido.estado = EstadoPartidoEnum.EN_CURSO
@@ -378,8 +443,8 @@ def finalizar_partido(partido_id, planillero_nombre, observaciones=None):
             raise ValidationError(
                 details={
                     "planillero_nombre": (
-                        "Este partido no tiene mesa asignada: escribí quién "
-                        "diligenció el acta, o pedile al organizador que asigne "
+                        "Este partido no tiene mesa asignada: escribe quién "
+                        "diligenció el acta, o pídele al organizador que asigne "
                         "los 2 planilleros."
                     )
                 }

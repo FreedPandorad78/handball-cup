@@ -6,6 +6,9 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   error?: string;
 }
 
+// Los campos van con 16 px en el celular (text-base) y 14 px desde `sm`: con
+// menos de 16 px, Safari del iPhone amplía la página al tocar el campo y la deja
+// ampliada (pasaba al entrar por el login). Lo mismo en Select y SearchableSelect.
 export function Input({ label, error, className = "", ...rest }: InputProps) {
   const id = useId();
   return (
@@ -15,7 +18,7 @@ export function Input({ label, error, className = "", ...rest }: InputProps) {
       </label>
       <input
         id={id}
-        className={`rounded-lg border bg-white px-3 py-2 text-sm text-navy outline-none transition-colors focus:border-gold focus:ring-2 focus:ring-gold/30 ${
+        className={`rounded-lg border bg-white px-3 py-2 text-base text-navy outline-none sm:text-sm transition-colors focus:border-gold focus:ring-2 focus:ring-gold/30 ${
           error ? "border-red-400" : "border-navy/15"
         } ${className}`}
         aria-invalid={Boolean(error)}

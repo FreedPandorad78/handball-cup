@@ -1,5 +1,6 @@
 import type { Goleador } from "../../api/types";
 import { iniciales } from "../../lib/format";
+import { puestosConEmpate } from "../../lib/ranking";
 import { EmptyState } from "../ui/EmptyState";
 
 // Oro, plata y bronce para el podio. El resto queda en gris: antes los diez
@@ -16,6 +17,9 @@ export function TopScorersTable({ goleadores }: { goleadores: Goleador[] }) {
     return <EmptyState title="Sin goles registrados" />;
   }
 
+  // Empatados comparten puesto y color de podio.
+  const puestos = puestosConEmpate(goleadores, (g) => g.goles);
+
   return (
     <ol className="divide-y divide-navy/5">
       {goleadores.map((g, i) => (
@@ -25,10 +29,11 @@ export function TopScorersTable({ goleadores }: { goleadores: Goleador[] }) {
         >
           <span
             className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-center font-display text-sm ${
-              PODIO[i] ?? "text-navy/40"
+              PODIO[puestos[i] - 1] ?? "text-navy/40"
             }`}
+            aria-label={`Puesto ${puestos[i]}`}
           >
-            {i + 1}
+            {puestos[i]}
           </span>
           {g.foto_url ? (
             <img

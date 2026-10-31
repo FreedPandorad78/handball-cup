@@ -1,0 +1,192 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import type { Equipo, Partido } from "../../api/types";
+
+const equipo = (id: number, nombre: string, categoria: Equipo["categoria"]): Equipo => ({
+  id,
+  nombre,
+  logo_url: null,
+  categoria,
+  grupo: "A",
+  anio_edicion: null,
+  created_at: null,
+  updated_at: null,
+});
+
+const EQUIPOS = [
+  equipo(1, "Tigres", "CADETE_MASCULINO"),
+  equipo(2, "Leones", "CADETE_MASCULINO"),
+  equipo(3, "Águilas", "CADETE_MASCULINO"),
+  equipo(4, "Panteras", "INFANTIL_FEMENINO"),
+  equipo(5, "Gacelas", "INFANTIL_FEMENINO"),
+];
+
+const partido = (over: Partial<Partido>): Partido =>
+  ({
+    id: 10,
+    equipo_local_id: 4,
+    equipo_visitante_id: 5,
+    equipo_local: EQUIPOS[3],
+    equipo_visitante: EQUIPOS[4],
+    fecha: "2026-12-05",
+    hora: "09:00:00",
+    cancha: "Coliseo",
+    estado: "PROGRAMADO",
+    goles_local: 0,
+    goles_visitante: 0,
+    marcador_visible: true,
+    goles_local_t1: null,
+    goles_visitante_t1: null,
+    categoria: "INFANTIL_FEMENINO",
+    grupo: "A",
+    fase: "GRUPOS",
+    duracion_tiempo: 30,
+    tiempo_actual: null,
+    etapa: "PRIMER_TIEMPO",
+    minuto_maximo: 30,
+    planillero_nombre: null,
+    planilleros: [],
+    observaciones: null,
+    arbitros: [],
+    created_at: null,
+    updated_at: null,
+    ...over,
+  }) as Partido;
+
+const api = vi.hoisted(() => ({
+  partidos: [] as Partido[],
+  update: vi.fn(),
+}));
+
+vi.mock("../../api/partidosApi", () => ({
+  partidosApi: {
+    list: vi.fn(async () => api.partidos),
+    update: api.update,
+    create: vi.fn(),
+    remove: vi.fn(),
+    iniciar: vi.fn(),
+    reabrir: vi.fn(),
+    acta: vi.fn(),
+  },
+}));
+
+vi.mock("../../api/equiposApi", () => ({
+  equiposApi: {
+    list: vi.fn(async () => EQUIPOS),
+    // Respuesta con retardo: es justo la ventana en la que antes se perdían
+    // los equipos al abrir "Editar".
+    elegibles: vi.fn(
+      (categoria: string) =>
+        new Promise((r) =>
+          setTimeout(() => r(EQUIPOS.filter((e) => e.categoria === categoria)), 30),
+        ),
+    ),
+  },
+}));
+
+vi.mock("../../api/planillerosApi", () => ({
+  planillerosApi: { list: vi.fn(async () => []), asignarMesa: vi.fn() },
+}));
+vi.mock("../../api/jugadoresApi", () => ({
+  jugadoresApi: { list: vi.fn(async () => []) },
+}));
+
+import { PartidosAdminPage } from "./PartidosAdminPage";
+
+const pagina = () =>
+  render(
+    <MemoryRouter>
+      <PartidosAdminPage />
+    </MemoryRouter>,
+  );
+
+beforeEach(() => {
+  api.update.mockReset();
+  api.update.mockImplementation(async (_id: number, input: Partial<Partido>) => ({
+    ...api.partidos[0],
+    ...input,
+  }));
+});
+
+describe("PartidosAdminPage · editar", () => {
+  it("al editar un partido de otra categoría, los equipos no se borran solos", async () => {
+    api.partidos = [partido({})];
+    const user = userEvent.setup();
+    pagina();
+    await user.click(await screen.findByRole("button", { name: "Editar" }));
+    const dialogo = screen.getByRole("dialog", { name: "Editar partido" });
+
+    // Esperar a que lleguen los equipos elegibles de Infantil Femenino.
+    await waitFor(() =>
+      expect(within(dialogo).getByText(/2 equipos inscritos/)).toBeInTheDocument(),
+    );
+    expect(within(dialogo).getByText("Panteras")).toBeInTheDocument();
+    expect(within(dialogo).getByText("Gacelas")).toBeInTheDocument();
+
+    await user.click(within(dialogo).getByRole("button", { name: "Guardar cambios" }));
+    await waitFor(() => expect(api.update).toHaveBeenCalledTimes(1));
+    expect(api.update).toHaveBeenCalledWith(
+      10,
+      expect.objectContaining({
+        equipo_local_id: 4,
+        equipo_visitante_id: 5,
+        hora: "09:00",
+        categoria: "INFANTIL_FEMENINO",
+      }),
+    );
+  });
+
+  it("con el partido en curso solo envía fecha, hora, cancha y fase", async () => {
+    api.partidos = [partido({ estado: "EN_CURSO" })];
+    const user = userEvent.setup();
+    pagina();
+    await user.click(await screen.findByRole("button", { name: "Editar" }));
+    const dialogo = screen.getByRole("dialog", { name: "Editar partido" });
+    expect(within(dialogo).getByText(/ya empezó/)).toBeInTheDocument();
+    expect(within(dialogo).getByLabelText("Categoría")).toBeDisabled();
+
+    const cancha = within(dialogo).getByLabelText("Cancha");
+    await user.clear(cancha);
+    await user.type(cancha, "Cancha 2");
+    await user.click(within(dialogo).getByRole("button", { name: "Guardar cambios" }));
+
+    await waitFor(() => expect(api.update).toHaveBeenCalledTimes(1));
+    expect(api.update.mock.calls[0][1]).toEqual({
+      fecha: "2026-12-05",
+      hora: "09:00",
+      cancha: "Cancha 2",
+      fase: "GRUPOS",
+    });
+  });
+});
+
+describe("PartidosAdminPage · filtros", () => {
+  it("filtra por estado y por búsqueda sin tildes", async () => {
+    api.partidos = [
+      partido({ id: 1, estado: "FINALIZADO" }),
+      partido({
+        id: 2,
+        equipo_local_id: 1,
+        equipo_visitante_id: 3,
+        categoria: "CADETE_MASCULINO",
+      }),
+    ];
+    const user = userEvent.setup();
+    pagina();
+    expect(await screen.findByText(/2 partidos/)).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("Estado"), "PROGRAMADO");
+    expect(screen.getByText("Mostrando 1 de 2 partidos")).toBeInTheDocument();
+    expect(screen.getByText(/Tigres/)).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText("Estado"), "");
+    await user.type(screen.getByLabelText("Buscar equipo o cancha"), "aguilas");
+    expect(screen.getByText("Mostrando 1 de 2 partidos")).toBeInTheDocument();
+
+    await user.clear(screen.getByLabelText("Buscar equipo o cancha"));
+    await user.type(screen.getByLabelText("Buscar equipo o cancha"), "zzz");
+    expect(screen.getByText("Ningún partido coincide")).toBeInTheDocument();
+  });
+});

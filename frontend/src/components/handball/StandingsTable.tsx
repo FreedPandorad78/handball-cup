@@ -2,7 +2,7 @@ import type { PosicionFila } from "../../api/types";
 import { EmptyState } from "../ui/EmptyState";
 
 // Orden convencional de una tabla de posiciones: jugados, ganados, empatados,
-// perdidos. Estaba PG-PP-PE, con los empates al final.
+// perdidos, goles y puntos.
 const COLS = [
   { key: "pj", label: "PJ", titulo: "Partidos jugados" },
   { key: "pg", label: "PG", titulo: "Partidos ganados" },
@@ -14,6 +14,13 @@ const COLS = [
   { key: "pts", label: "PTS", titulo: "Puntos" },
 ] as const;
 
+// En el celular la tabla se desliza de lado: posición y equipo quedan fijos a
+// la izquierda y los PUNTOS a la derecha, que es lo que más mira el público.
+// Desde `sm` cabe entera y nada queda fijo.
+const FIJO = "sticky z-10 bg-white sm:static";
+const SOMBRA_IZQ = "shadow-[6px_0_6px_-6px_rgba(15,23,42,0.25)] sm:shadow-none";
+const SOMBRA_DER = "shadow-[-6px_0_6px_-6px_rgba(15,23,42,0.25)] sm:shadow-none";
+
 export function StandingsTable({ filas }: { filas: PosicionFila[] }) {
   if (filas.length === 0) {
     return (
@@ -24,56 +31,76 @@ export function StandingsTable({ filas }: { filas: PosicionFila[] }) {
     );
   }
 
+  const claseColumna = (key: string) =>
+    key === "pts" ? `${FIJO} right-0 w-12 min-w-[3rem] ${SOMBRA_DER}` : "w-10 min-w-[2.5rem]";
+
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[520px] border-collapse text-sm">
-        <thead>
-          <tr className="border-b border-navy/10 text-xs uppercase text-navy/60">
-            <th className="w-8 py-2 pl-2 text-left font-semibold">#</th>
-            <th className="py-2 text-left font-semibold">Equipo</th>
-            {COLS.map((c) => (
-              <th
-                key={c.key}
-                className="w-9 px-1 py-2 text-center font-semibold"
-                // Las siglas no se entienden solas; `abbr` las expone al lector
-                // de pantalla y `title` al pasar el cursor.
-                abbr={c.titulo}
-                title={c.titulo}
-                scope="col"
-              >
-                {c.label}
+    <div>
+      <div className="overflow-x-auto">
+        <table className="w-full border-collapse text-sm">
+          <thead>
+            <tr className="border-b border-navy/10 text-xs uppercase text-navy/60">
+              <th className={`${FIJO} left-0 w-8 py-2 pl-2 text-left font-semibold`}>#</th>
+              <th className={`${FIJO} left-8 py-2 text-left font-semibold ${SOMBRA_IZQ}`}>
+                Equipo
               </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {filas.map((fila, i) => (
-            <tr
-              key={fila.equipo_id}
-              className="border-b border-navy/5 last:border-0"
-            >
-              <td className="py-2 pl-2 font-display text-navy/40">{i + 1}</td>
-              <td className="max-w-[9rem] truncate py-2 pr-2 font-semibold text-navy">
-                {fila.nombre_equipo}
-              </td>
               {COLS.map((c) => (
-                <td
+                <th
                   key={c.key}
-                  className={`px-1 py-2 text-center ${
-                    c.key === "pts"
-                      ? "font-display text-lg text-gold-dark"
-                      : c.key === "dg"
-                        ? "font-semibold text-navy"
-                        : "text-navy/70"
+                  className={`${claseColumna(c.key)} px-1 py-2 text-center font-semibold ${
+                    c.key === "pts" ? "text-gold-dark" : ""
                   }`}
+                  // Las siglas no se entienden solas; `abbr` las expone al lector
+                  // de pantalla y `title` al pasar el cursor.
+                  abbr={c.titulo}
+                  title={c.titulo}
+                  scope="col"
                 >
-                  {c.key === "dg" && fila.dg > 0 ? `+${fila.dg}` : fila[c.key]}
-                </td>
+                  {c.label}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {filas.map((fila, i) => (
+              <tr
+                key={fila.equipo_id}
+                className="border-b border-navy/5 last:border-0"
+              >
+                <td className={`${FIJO} left-0 py-2.5 pl-2 font-display text-base text-navy/40`}>
+                  {i + 1}
+                </td>
+                <td
+                  className={`${FIJO} left-8 py-2.5 pr-2 font-semibold leading-tight text-navy ${SOMBRA_IZQ}`}
+                >
+                  {/* Ancho fijo en el celular: así quedan a la vista varias
+                      columnas y el resto se ve deslizando. */}
+                  <div className="w-[7.5rem] break-words sm:w-auto sm:max-w-[12rem]">
+                    {fila.nombre_equipo}
+                  </div>
+                </td>
+                {COLS.map((c) => (
+                  <td
+                    key={c.key}
+                    className={`${claseColumna(c.key)} px-1 py-2.5 text-center tabular-nums ${
+                      c.key === "pts"
+                        ? "font-display text-xl text-gold-dark"
+                        : c.key === "dg"
+                          ? "font-semibold text-navy"
+                          : "text-navy/70"
+                    }`}
+                  >
+                    {c.key === "dg" && fila.dg > 0 ? `+${fila.dg}` : fila[c.key]}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-2 text-center text-xs text-navy/50 sm:hidden" aria-hidden="true">
+        Desliza la tabla para ver todas las estadísticas →
+      </p>
     </div>
   );
 }

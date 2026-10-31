@@ -1,5 +1,5 @@
 from flask import Blueprint, request
-from flask_jwt_extended import get_jwt_identity, jwt_required
+from flask_jwt_extended import jwt_required
 
 from app.schemas import partido_schema
 from app.schemas.partido_schema import (
@@ -22,8 +22,12 @@ partidos_bp = Blueprint("partidos", __name__)
 
 
 def _es_admin():
-    """True si la petición trae un JWT válido (admin). El público no lo trae."""
-    return get_jwt_identity() is not None
+    """True solo con un token de ADMIN.
+
+    Antes bastaba con cualquier token, así que un planillero veía en la parte
+    pública los marcadores en vivo de todos los partidos.
+    """
+    return current_role() == ROL_ADMIN
 
 
 @partidos_bp.get("/partidos")
@@ -46,6 +50,7 @@ def listar_partidos():
             details={"estado": f"Valores permitidos: {ESTADOS_VALIDOS}"}
         )
     fecha = parse_filtro_fecha(fecha_raw) if fecha_raw else None
+    planillero_id = planillero_actual_id() if solo_mios else None
 
     return success(
         partido_service.list_partidos(
@@ -53,8 +58,9 @@ def listar_partidos():
             estado=estado,
             fecha=fecha,
             grupo=grupo,
-            public=not _es_admin(),
-            planillero_id=planillero_actual_id() if solo_mios else None,
+            # El planillero sí ve el marcador de los partidos de su planilla.
+            public=not (_es_admin() or planillero_id is not None),
+            planillero_id=planillero_id,
         )
     )
 
@@ -143,7 +149,18 @@ def acta(partido_id):
         request.args.get("incluir_eliminados") in ("1", "true", "True")
         and current_role() == ROL_ADMIN
     )
-    return success(partido_service.get_acta(partido_id, incluir_eliminados=incluir))
+    cuerpo, status = success(
+        partido_service.get_acta(partido_id, incluir_eliminados=incluir)
+    )
+    # La planilla relee el acta cada pocos segundos para enterarse de lo que
+    # anota el otro planillero. Con el ETag, si nada cambió el servidor
+    # responde 304 sin cuerpo (el navegador reusa su copia) y el celular no
+    # baja 20-30 KB en cada vuelta. «no-cache» obliga a preguntar SIEMPRE: la
+    # copia nunca se usa sin revalidarla; «private», que ningún proxy la guarde.
+    cuerpo.status_code = status
+    cuerpo.headers["Cache-Control"] = "private, no-cache"
+    cuerpo.add_etag()
+    return cuerpo.make_conditional(request)
 
 
 @partidos_bp.post("/partidos/<int:partido_id>/planilleros")

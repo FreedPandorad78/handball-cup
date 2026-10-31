@@ -106,7 +106,7 @@ export function GoleadoresPage() {
         <Card className="p-4">
           <EmptyState
             title="Todavía no hay goles"
-            message="Esta tabla se arma con los partidos ya finalizados. Mientras tanto, mirá cuándo juega tu equipo."
+            message="Esta tabla se arma con los partidos ya finalizados. Mientras tanto, mira cuándo juega tu equipo."
             action={
               <Link
                 to="/fixture"

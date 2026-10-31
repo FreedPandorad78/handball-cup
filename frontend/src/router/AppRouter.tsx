@@ -50,6 +50,16 @@ const GuiaPlanilleroPage = lazy(() =>
     default: m.GuiaPlanilleroPage,
   })),
 );
+const ImportarAdminPage = lazy(() =>
+  import("../pages/admin/ImportarAdminPage").then((m) => ({
+    default: m.ImportarAdminPage,
+  })),
+);
+const TransmisionesAdminPage = lazy(() =>
+  import("../pages/admin/TransmisionesAdminPage").then((m) => ({
+    default: m.TransmisionesAdminPage,
+  })),
+);
 const GaleriaAdminPage = lazy(() =>
   import("../pages/admin/GaleriaAdminPage").then((m) => ({ default: m.GaleriaAdminPage })),
 );
@@ -118,8 +128,10 @@ export function AppRouter() {
             <Route path="dashboard" element={<DashboardPage />} />
             <Route path="equipos" element={<EquiposAdminPage />} />
             <Route path="jugadores" element={<JugadoresAdminPage />} />
+            <Route path="importar" element={<ImportarAdminPage />} />
             <Route path="partidos" element={<PartidosAdminPage />} />
             <Route path="planilla" element={<PlanillaPage />} />
+            <Route path="transmisiones" element={<TransmisionesAdminPage />} />
             <Route path="galeria" element={<GaleriaAdminPage />} />
             <Route path="agenda" element={<ActividadesAdminPage />} />
             <Route path="planilleros" element={<PlanillerosAdminPage />} />

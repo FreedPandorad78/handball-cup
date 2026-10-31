@@ -6,6 +6,7 @@ import type { Evento, Jugador, Partido, TiempoMuerto } from "../../api/types";
 import { CATEGORIA_LABEL, TIPO_EVENTO_LABEL } from "../../api/types";
 import { useAsync } from "../../hooks/useAsync";
 import { formatFechaLarga } from "../../lib/format";
+import { faseLabel } from "../../lib/fases";
 import { Button } from "../../components/ui/Button";
 import { LoadingState } from "../../components/ui/LoadingState";
 import { ErrorState } from "../../components/ui/ErrorState";
@@ -73,7 +74,7 @@ export function ActaImprimiblePage() {
       <Encabezado partido={partido} />
       <Marcador partido={partido} />
 
-      <div className="mt-6 grid gap-6 sm:grid-cols-2">
+      <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2">
         <Plantel
           titulo={partido.equipo_local?.nombre ?? "Local"}
           jugadores={plantelLocal}
@@ -145,7 +146,7 @@ function Encabezado({ partido }: { partido: Partido }) {
         />
         <Dato
           etiqueta="Grupo / Fase"
-          valor={[partido.grupo, partido.fase].filter(Boolean).join(" · ") || "—"}
+          valor={[partido.grupo, faseLabel(partido.fase)].filter(Boolean).join(" · ") || "—"}
         />
         <Dato etiqueta="Fecha" valor={formatFechaLarga(partido.fecha)} />
         <Dato
@@ -295,7 +296,9 @@ function Cronologia({
                 <tr key={e.id} className="border-t border-navy/10">
                   <td className="py-1 font-semibold">{e.minuto}'</td>
                   <td className="py-1 text-navy/60">
-                    {e.tiempo === "PRIMER_TIEMPO" ? "1.º" : "2.º"}
+                    {/* Misma regla que el marcador por tiempos del backend:
+                        sin tiempo registrado (actas viejas) cuenta como 1.º. */}
+                    {e.tiempo === "SEGUNDO_TIEMPO" ? "2.º" : "1.º"}
                   </td>
                   <td className="py-1">
                     {esLocal
@@ -332,7 +335,7 @@ function TiemposMuertos({
 
   return (
     <Seccion titulo="Tiempos muertos">
-      <dl className="grid gap-2 text-xs sm:grid-cols-2">
+      <dl className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
         <div className="flex gap-2">
           <dt className="text-navy/50">{partido.equipo_local?.nombre}:</dt>
           <dd className="font-semibold">{de(partido.equipo_local_id)}</dd>
@@ -379,7 +382,7 @@ function Cierre({ partido }: { partido: Partido }) {
       </Seccion>
 
       <Seccion titulo="Firmas">
-        <div className="grid gap-x-8 gap-y-6 pt-2 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-x-8 gap-y-6 pt-2 sm:grid-cols-2">
           {partido.arbitros.map((a, i) => (
             <LineaFirma key={a.id} rol={`Árbitro ${i + 1}`} nombre={a.nombre} />
           ))}

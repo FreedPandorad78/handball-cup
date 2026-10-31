@@ -120,11 +120,17 @@ export function SearchableSelect({
               value={busqueda}
               onChange={(e) => setBusqueda(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === "Escape") setAbierto(false);
+                if (e.key === "Escape") {
+                  // Solo cierra la lista: sin esto, dentro de un formulario
+                  // Escape cerraba también la ventana y se perdía lo escrito.
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setAbierto(false);
+                }
               }}
               placeholder="Buscar…"
               aria-label={`Buscar ${label.toLowerCase()}`}
-              className="w-full border-b border-navy/10 px-3 py-2 text-sm text-navy outline-none placeholder:text-navy/40"
+              className="w-full border-b border-navy/10 px-3 py-2 text-base text-navy outline-none placeholder:text-navy/40 sm:text-sm"
             />
             <ul role="listbox" className="max-h-56 overflow-y-auto py-1">
               {filtradas.length === 0 ? (
