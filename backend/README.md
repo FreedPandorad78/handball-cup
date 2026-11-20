@@ -274,7 +274,25 @@ Las contraseñas de planillero exigen al menos
 `MIN_PASSWORD_PLANILLERO` (8) caracteres, solo al crearlas o cambiarlas: las que
 ya existen siguen funcionando.
 
-### Revocar la sesión de un planillero
+## Roles y cuentas
+
+| Rol | De dónde sale | Puede |
+| --- | --- | --- |
+| `ADMIN` | variables `ADMIN_USERNAME` / `ADMIN_PASSWORD` | todo |
+| `ORGANIZADOR` | tabla `usuarios` (la crea el ADMIN en `/admin/cuentas`) | todo lo del ADMIN **menos** manejar cuentas (`/usuarios`, crear/editar/borrar planilleros) y reabrir actas |
+| `PLANILLERO` | tabla `planilleros` | la planilla de los partidos de su mesa |
+| `DELEGADO` | tabla `usuarios` | (entrenador) por ahora solo entra; inscribirá sus equipos |
+| `ESTADISTICAS` | tabla `usuarios` | por ahora solo entra; descargará actas y estadísticas |
+
+Los grupos viven en `app/utils/auth.py`: `ROLES_GESTION` (ADMIN, ORGANIZADOR)
+y `ROLES_PLANILLA` (ADMIN, ORGANIZADOR, PLANILLERO). Para ver lo que el público
+no ve (marcador en vivo, actividades ocultas) se usa `es_gestion()`.
+
+El login prueba en orden admin → planillero → cuenta, así que el usuario es
+**único entre las tres fuentes** (`usuario_service.validar_username_libre`).
+Las cuentas de `usuarios` se guardan y se comparan en minúscula.
+
+### Revocar la sesión de un planillero o de una cuenta
 
 `activo` se revisa en **cada petición**, no solo al hacer login
 (`register_jwt_handlers` en `app/utils/errors.py`). Desactivar o borrar a un
@@ -285,6 +303,10 @@ Importa porque la sesión dura 12 horas: sin esto, un celular perdido a media
 mañana seguía pudiendo modificar actas hasta la noche. Cuesta una lectura por
 clave primaria en cada petición autenticada de un planillero; los ADMIN no la
 pagan, porque su usuario vive en variables de entorno y no en la base.
+
+Con las cuentas de `usuarios` pasa lo mismo y además se compara el **rol**: si
+el ADMIN cambia a un organizador a delegado, el token viejo deja de servir y
+tiene que volver a entrar con su rol nuevo.
 
 ### Concurrencia: un worker con hilos
 

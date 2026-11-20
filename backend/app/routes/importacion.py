@@ -2,7 +2,7 @@ from flask import Blueprint, request, send_file
 import io
 
 from app.services import importacion_service
-from app.utils.auth import ROL_ADMIN, role_required
+from app.utils.auth import ROLES_GESTION, role_required
 from app.utils.errors import ValidationError
 from app.utils.responses import success
 
@@ -12,7 +12,7 @@ _XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
 @importacion_bp.get("/importar/plantilla")
-@role_required(ROL_ADMIN)
+@role_required(*ROLES_GESTION)
 def descargar_plantilla():
     return send_file(
         io.BytesIO(importacion_service.generar_plantilla()),
@@ -23,7 +23,7 @@ def descargar_plantilla():
 
 
 @importacion_bp.post("/importar")
-@role_required(ROL_ADMIN)
+@role_required(*ROLES_GESTION)
 def importar():
     """Sin `confirmar` solo revisa el archivo; con `confirmar=1` lo guarda."""
     # Se corta antes de leer el cuerpo: no tiene sentido recibir 50 MB para

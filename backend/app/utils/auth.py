@@ -6,6 +6,17 @@ from app.utils.errors import APIError
 
 ROL_ADMIN = "ADMIN"
 ROL_PLANILLERO = "PLANILLERO"
+# Cuentas de la tabla `usuarios` (las crea el ADMIN desde el panel).
+ROL_ORGANIZADOR = "ORGANIZADOR"
+ROL_DELEGADO = "DELEGADO"
+ROL_ESTADISTICAS = "ESTADISTICAS"
+
+# Quienes administran el torneo. El ORGANIZADOR puede todo lo del ADMIN menos
+# manejar cuentas (usuarios y planilleros) y reabrir actas: esas rutas siguen
+# con `role_required(ROL_ADMIN)` a secas.
+ROLES_GESTION = (ROL_ADMIN, ROL_ORGANIZADOR)
+# Quienes pueden operar la planilla de un partido.
+ROLES_PLANILLA = (ROL_ADMIN, ROL_ORGANIZADOR, ROL_PLANILLERO)
 
 
 def role_required(*roles):
@@ -52,7 +63,7 @@ def exigir_acceso_al_partido(partido):
     y bloquearlos a todos dejaría el torneo sin poder planillar.
     """
     claims = get_jwt()
-    if claims.get("role") == ROL_ADMIN:
+    if claims.get("role") in ROLES_GESTION:
         return
 
     asignados = {a.planillero_id for a in partido.planilleros_asignados}
@@ -90,3 +101,13 @@ def current_role():
         return get_jwt().get("role")
     except Exception:
         return None
+
+
+def es_gestion():
+    """True si el token actual es de ADMIN u ORGANIZADOR.
+
+    Es la vara para ver lo que el público no ve (marcadores en vivo,
+    actividades ocultas, eventos borrados). El planillero, el delegado y el de
+    estadísticas cuentan como público para estas lecturas.
+    """
+    return current_role() in ROLES_GESTION

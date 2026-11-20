@@ -3,7 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { PublicLayout } from "../layouts/PublicLayout";
 import { AdminLayout } from "../layouts/AdminLayout";
 import { StaffLayout } from "../layouts/StaffLayout";
-import { AdminRoute, StaffRoute } from "./ProtectedRoute";
+import { AdminRoute, SesionRoute, SoloAdminRoute, StaffRoute } from "./ProtectedRoute";
 import { LimiteDeRuta } from "../components/ui/ErrorBoundary";
 
 import { HomePage } from "../pages/public/HomePage";
@@ -73,6 +73,16 @@ const PlanillerosAdminPage = lazy(() =>
     default: m.PlanillerosAdminPage,
   })),
 );
+const CuentasAdminPage = lazy(() =>
+  import("../pages/admin/CuentasAdminPage").then((m) => ({
+    default: m.CuentasAdminPage,
+  })),
+);
+const CuentaPendientePage = lazy(() =>
+  import("../pages/admin/CuentaPendientePage").then((m) => ({
+    default: m.CuentaPendientePage,
+  })),
+);
 const ActaImprimiblePage = lazy(() =>
   import("../pages/admin/ActaImprimiblePage").then((m) => ({
     default: m.ActaImprimiblePage,
@@ -100,7 +110,7 @@ export function AppRouter() {
         {/* Alias retrocompatible */}
         <Route path="/admin/login" element={<Navigate to="/staff/login" replace />} />
 
-        {/* Panel del planillero (cualquier rol autenticado) */}
+        {/* Panel del planillero (admin, organizador y planillero) */}
         <Route path="/staff" element={<StaffRoute />}>
           <Route element={<StaffLayout />}>
             <Route index element={<Navigate to="/staff/planilla" replace />} />
@@ -109,7 +119,20 @@ export function AppRouter() {
           </Route>
         </Route>
 
-        {/* Panel admin (solo rol ADMIN) */}
+        {/* Inicio de las cuentas que todavía no tienen panel propio
+            (entrenador y estadísticas). */}
+        <Route path="/cuenta" element={<SesionRoute />}>
+          <Route
+            index
+            element={
+              <LimiteDeRuta>
+                <CuentaPendientePage />
+              </LimiteDeRuta>
+            }
+          />
+        </Route>
+
+        {/* Panel de gestión (ADMIN y ORGANIZADOR) */}
         <Route path="/admin" element={<AdminRoute />}>
           {/* El acta imprimible va FUERA de AdminLayout: su cabecera y su
               navegación no tienen por qué salir en el papel. Lleva su propio
@@ -134,7 +157,11 @@ export function AppRouter() {
             <Route path="transmisiones" element={<TransmisionesAdminPage />} />
             <Route path="galeria" element={<GaleriaAdminPage />} />
             <Route path="agenda" element={<ActividadesAdminPage />} />
-            <Route path="planilleros" element={<PlanillerosAdminPage />} />
+            {/* Manejar cuentas: solo ADMIN, no el organizador. */}
+            <Route element={<SoloAdminRoute />}>
+              <Route path="planilleros" element={<PlanillerosAdminPage />} />
+              <Route path="cuentas" element={<CuentasAdminPage />} />
+            </Route>
             {/* La guía también vive acá para que el admin no salga de su panel. */}
             <Route path="guia-planillero" element={<GuiaPlanilleroPage />} />
           </Route>

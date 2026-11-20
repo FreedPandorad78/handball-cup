@@ -113,9 +113,18 @@ def register_jwt_handlers(jwt):
     def verificar_token(jwt_header, jwt_data):
         # Se ejecuta en cada verify_jwt_in_request(), así que cubre todas las
         # rutas protegidas sin tener que acordarse de agregarlo una por una.
-        if jwt_data.get("role") != "PLANILLERO":
-            return True
-        return _planillero_sigue_habilitado(jwt_data)
+        from app.models.usuario import RolUsuarioEnum
+
+        rol = jwt_data.get("role")
+        if rol == "PLANILLERO":
+            return _planillero_sigue_habilitado(jwt_data)
+        if rol in {r.value for r in RolUsuarioEnum}:
+            # Cuentas de la tabla `usuarios` (organizador, delegado, estadísticas).
+            from app.services.usuario_service import usuario_sigue_habilitado
+
+            return usuario_sigue_habilitado(jwt_data.get("usuario_id"), rol)
+        # ADMIN: su usuario vive en variables de entorno, no en la base.
+        return True
 
     @jwt.token_verification_failed_loader
     def token_revocado(jwt_header, jwt_data):

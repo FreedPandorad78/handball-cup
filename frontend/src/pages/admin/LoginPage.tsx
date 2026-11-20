@@ -5,14 +5,14 @@ import { getErrorMessage } from "../../api/client";
 import { Button } from "../../components/ui/Button";
 import { Input } from "../../components/ui/Input";
 import { LOGO_MHC } from "../../lib/marca";
-
+import { destinoTrasLogin } from "../../lib/roles";
 
 interface LocationState {
   from?: { pathname: string };
 }
 
 export function LoginPage() {
-  const { login, isAuthenticated, isAdmin, initializing } = useAuth();
+  const { login, isAuthenticated, role, initializing } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [username, setUsername] = useState("");
@@ -24,7 +24,7 @@ export function LoginPage() {
 
   // Ya autenticado: redirige según rol.
   if (!initializing && isAuthenticated) {
-    return <Navigate to={isAdmin ? from ?? "/admin/dashboard" : "/staff/planilla"} replace />;
+    return <Navigate to={destinoTrasLogin(role, from)} replace />;
   }
 
   const handleSubmit = async (e: FormEvent) => {
@@ -33,10 +33,7 @@ export function LoginPage() {
     setSubmitting(true);
     try {
       const rol = await login(username.trim(), password);
-      // ADMIN -> dashboard (o destino previo); PLANILLERO -> su planilla.
-      const destino =
-        rol === "ADMIN" ? from ?? "/admin/dashboard" : "/staff/planilla";
-      navigate(destino, { replace: true });
+      navigate(destinoTrasLogin(rol, from), { replace: true });
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {

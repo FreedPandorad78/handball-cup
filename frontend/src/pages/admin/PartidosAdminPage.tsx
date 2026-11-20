@@ -8,6 +8,7 @@ import { getErrorMessage } from "../../api/client";
 import type { Categoria, EstadoPartido, Partido, RolMesa } from "../../api/types";
 import { CATEGORIAS, CATEGORIA_LABEL, ROL_MESA_LABEL } from "../../api/types";
 import { useAsync } from "../../hooks/useAsync";
+import { useAuth } from "../../hooks/useAuth";
 import { formatFecha } from "../../lib/format";
 import { faseLabel, opcionesFase } from "../../lib/fases";
 import { SectionTitle } from "../../components/ui/SectionTitle";
@@ -73,6 +74,8 @@ export function PartidosAdminPage() {
   const [mesaDe, setMesaDe] = useState<Partido | null>(null);
   const [auditoriaDe, setAuditoriaDe] = useState<Partido | null>(null);
   const { confirmar, pedirTexto, dialogo } = useDialogo();
+  // Reabrir un acta cerrada es solo del ADMIN (el organizador no puede).
+  const { isAdmin } = useAuth();
 
   // El grupo se usa como clave de los equipos elegibles: normalizado siempre.
   const grupoNormalizado = form.grupo.trim().toUpperCase();
@@ -467,14 +470,16 @@ export function PartidosAdminPage() {
                     >
                       Ver detalle
                     </Link>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => reabrir(p)}
-                      title="Vuelve el partido a EN CURSO para corregir el acta"
-                    >
-                      Reabrir acta
-                    </Button>
+                    {isAdmin && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => reabrir(p)}
+                        title="Vuelve el partido a EN CURSO para corregir el acta"
+                      >
+                        Reabrir acta
+                      </Button>
+                    )}
                   </>
                 )}
                 <Button variant="danger" size="sm" onClick={() => eliminar(p)}>

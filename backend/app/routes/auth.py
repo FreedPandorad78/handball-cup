@@ -4,6 +4,7 @@ from flask import Blueprint, request, jsonify, current_app
 from flask_jwt_extended import create_access_token
 
 from app.models import Planillero
+from app.services import usuario_service
 from app.utils import rate_limit
 from app.utils.auth import ROL_ADMIN, ROL_PLANILLERO
 
@@ -101,6 +102,17 @@ def login():
         return jsonify(
             {"access_token": token, "token_type": "bearer", "role": ROL_PLANILLERO}
         ), 200
+
+    # 3) Cuentas del panel: organizador, delegado o estadísticas.
+    usuario = usuario_service.buscar_para_login(username)
+    if usuario and usuario.check_password(password):
+        rate_limit.limpiar(clave)
+        rol = usuario.rol.value
+        token = create_access_token(
+            identity=usuario.username,
+            additional_claims={"role": rol, "usuario_id": usuario.id},
+        )
+        return jsonify({"access_token": token, "token_type": "bearer", "role": rol}), 200
 
     rate_limit.registrar_fallo(clave)
     return jsonify({"error": "Credenciales inválidas"}), 401

@@ -9,8 +9,8 @@ import { useAuth } from "./useAuth";
  * como planillero. Con esto cada rol se queda en su propio panel.
  */
 export function usePanelRutas() {
-  const { isAdmin } = useAuth();
-  const base = isAdmin ? "/admin" : "/staff";
+  const { puedeGestionar } = useAuth();
+  const base = puedeGestionar ? "/admin" : "/staff";
   return {
     base,
     planilla: `${base}/planilla`,

@@ -689,8 +689,8 @@ function PlanillaActiva({
             <strong>
               {marcador.local} – {marcador.visitante}
             </strong>{" "}
-            y las estadísticas quedan visibles al público. Después solo un
-            organizador puede reabrir el acta.
+            y las estadísticas quedan visibles al público. Después solo el
+            administrador del torneo puede reabrir el acta.
           </>
         ),
         confirmar: "Finalizar y publicar",

@@ -2,6 +2,7 @@ from app.extensions import db
 from app.models import PartidoPlanillero, Planillero, RolMesaEnum
 from app.models.partido import EstadoPartidoEnum
 from app.services.partido_service import get_partido_or_404
+from app.services.usuario_service import validar_username_libre
 from app.utils.constants import MIN_PASSWORD_PLANILLERO
 from app.utils.errors import ConflictError, NotFoundError, ValidationError
 
@@ -21,8 +22,7 @@ def get_planillero_or_404(planillero_id):
 
 
 def create_planillero(data):
-    if Planillero.query.filter_by(username=data["username"]).first():
-        raise ConflictError("Ya existe un planillero con ese usuario")
+    validar_username_libre(data["username"])
     p = Planillero(
         nombre=data["nombre"],
         username=data["username"],
@@ -41,9 +41,7 @@ def update_planillero(planillero_id, data):
     if "activo" in data:
         p.activo = data["activo"]
     if "username" in data:
-        existente = Planillero.query.filter_by(username=data["username"]).first()
-        if existente and existente.id != p.id:
-            raise ConflictError("Ya existe un planillero con ese usuario")
+        validar_username_libre(data["username"], planillero_id=p.id)
         p.username = data["username"]
     if data.get("password"):
         if len(data["password"]) < MIN_PASSWORD_PLANILLERO:

@@ -1,0 +1,100 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import type { Rol } from "../api/authApi";
+import { puedeGestionar } from "../lib/roles";
+
+const sesion = vi.hoisted(() => ({ role: null as Rol | null }));
+
+vi.mock("../hooks/useAuth", () => ({
+  useAuth: () => ({
+    username: "alguien",
+    role: sesion.role,
+    isAuthenticated: sesion.role !== null,
+    isAdmin: sesion.role === "ADMIN",
+    puedeGestionar: puedeGestionar(sesion.role),
+    initializing: false,
+  }),
+}));
+
+import { AdminRoute, SesionRoute, SoloAdminRoute, StaffRoute } from "./ProtectedRoute";
+
+function app(ruta: string) {
+  return render(
+    <MemoryRouter initialEntries={[ruta]}>
+      <Routes>
+        <Route path="/staff/login" element={<p>LOGIN</p>} />
+        <Route path="/staff" element={<StaffRoute />}>
+          <Route path="planilla" element={<p>PLANILLA</p>} />
+        </Route>
+        <Route path="/admin" element={<AdminRoute />}>
+          <Route path="partidos" element={<p>PARTIDOS</p>} />
+          <Route element={<SoloAdminRoute />}>
+            <Route path="cuentas" element={<p>CUENTAS</p>} />
+          </Route>
+        </Route>
+        <Route path="/cuenta" element={<SesionRoute />}>
+          <Route index element={<p>CUENTA</p>} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+const SIN_PERMISO = "Sección sin acceso";
+
+beforeEach(() => {
+  sesion.role = null;
+});
+
+describe("rutas protegidas por rol", () => {
+  it("sin sesión manda al login", () => {
+    app("/admin/partidos");
+    expect(screen.getByText("LOGIN")).toBeInTheDocument();
+  });
+
+  it("el organizador entra a la gestión", () => {
+    sesion.role = "ORGANIZADOR";
+    app("/admin/partidos");
+    expect(screen.getByText("PARTIDOS")).toBeInTheDocument();
+  });
+
+  it("el organizador no entra a cuentas", () => {
+    sesion.role = "ORGANIZADOR";
+    app("/admin/cuentas");
+    expect(screen.getByText(SIN_PERMISO)).toBeInTheDocument();
+  });
+
+  it("el organizador entra a la planilla", () => {
+    sesion.role = "ORGANIZADOR";
+    app("/staff/planilla");
+    expect(screen.getByText("PLANILLA")).toBeInTheDocument();
+  });
+
+  it("el admin entra a cuentas", () => {
+    sesion.role = "ADMIN";
+    app("/admin/cuentas");
+    expect(screen.getByText("CUENTAS")).toBeInTheDocument();
+  });
+
+  it("el planillero no entra a la gestión", () => {
+    sesion.role = "PLANILLERO";
+    app("/admin/partidos");
+    expect(screen.getByText(SIN_PERMISO)).toBeInTheDocument();
+  });
+
+  it.each(["DELEGADO", "ESTADISTICAS"] as const)(
+    "%s no entra a la planilla ni a la gestión, sí a su inicio",
+    (rol) => {
+      sesion.role = rol;
+      const { unmount } = app("/staff/planilla");
+      expect(screen.getByText(SIN_PERMISO)).toBeInTheDocument();
+      unmount();
+      const otra = app("/admin/partidos");
+      expect(screen.getByText(SIN_PERMISO)).toBeInTheDocument();
+      otra.unmount();
+      app("/cuenta");
+      expect(screen.getByText("CUENTA")).toBeInTheDocument();
+    },
+  );
+});

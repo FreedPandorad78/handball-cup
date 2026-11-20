@@ -8,13 +8,17 @@ import {
 } from "react";
 import { authApi, type Rol } from "../api/authApi";
 import { EVENTO_SESION_CAIDA, TOKEN_KEY } from "../api/client";
+import { puedeGestionar } from "../lib/roles";
 
 export interface AuthContextValue {
   token: string | null;
   username: string | null;
   role: Rol | null;
   isAuthenticated: boolean;
+  /** Solo el ADMIN: maneja cuentas y reabre actas. */
   isAdmin: boolean;
+  /** ADMIN u ORGANIZADOR: entra al panel de gestión del torneo. */
+  puedeGestionar: boolean;
   initializing: boolean;
   /** Devuelve el rol autenticado (para redirigir según corresponda). */
   login: (username: string, password: string) => Promise<Rol>;
@@ -99,6 +103,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       role,
       isAuthenticated: Boolean(token),
       isAdmin: role === "ADMIN",
+      puedeGestionar: puedeGestionar(role),
       initializing,
       login,
       logout,

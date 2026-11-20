@@ -4,7 +4,7 @@ from app.schemas import galeria_schema
 from app.schemas.galeria_schema import parse_filtro_anio
 from app.schemas.equipo_schema import CATEGORIAS_VALIDAS
 from app.services import galeria_service
-from app.utils.auth import ROL_ADMIN, role_required
+from app.utils.auth import ROLES_GESTION, role_required
 from app.utils.errors import ValidationError
 from app.utils.responses import success
 
@@ -30,21 +30,21 @@ def listar_anios():
 
 
 @galeria_bp.post("/galeria")
-@role_required(ROL_ADMIN)
+@role_required(*ROLES_GESTION)
 def crear_foto():
     data = galeria_schema.validate_create(request.get_json(silent=True))
     return success(galeria_service.create_foto(data), status_code=201)
 
 
 @galeria_bp.put("/galeria/<int:foto_id>")
-@role_required(ROL_ADMIN)
+@role_required(*ROLES_GESTION)
 def actualizar_foto(foto_id):
     data = galeria_schema.validate_update(request.get_json(silent=True))
     return success(galeria_service.update_foto(foto_id, data))
 
 
 @galeria_bp.delete("/galeria/<int:foto_id>")
-@role_required(ROL_ADMIN)
+@role_required(*ROLES_GESTION)
 def eliminar_foto(foto_id):
     galeria_service.delete_foto(foto_id)
     return success({"deleted": foto_id})

@@ -58,6 +58,12 @@ const partido = (over: Partial<Partido>): Partido =>
 const api = vi.hoisted(() => ({
   partidos: [] as Partido[],
   update: vi.fn(),
+  // Sesión simulada: ADMIN por defecto; un test la cambia a ORGANIZADOR.
+  isAdmin: true,
+}));
+
+vi.mock("../../hooks/useAuth", () => ({
+  useAuth: () => ({ isAdmin: api.isAdmin }),
 }));
 
 vi.mock("../../api/partidosApi", () => ({
@@ -103,6 +109,7 @@ const pagina = () =>
   );
 
 beforeEach(() => {
+  api.isAdmin = true;
   api.update.mockReset();
   api.update.mockImplementation(async (_id: number, input: Partial<Partido>) => ({
     ...api.partidos[0],
@@ -188,5 +195,21 @@ describe("PartidosAdminPage · filtros", () => {
     await user.clear(screen.getByLabelText("Buscar equipo o cancha"));
     await user.type(screen.getByLabelText("Buscar equipo o cancha"), "zzz");
     expect(screen.getByText("Ningún partido coincide")).toBeInTheDocument();
+  });
+});
+
+describe("PartidosAdminPage · permisos", () => {
+  it("el admin ve «Reabrir acta» en un partido finalizado", async () => {
+    api.partidos = [partido({ estado: "FINALIZADO" })];
+    pagina();
+    expect(await screen.findByRole("button", { name: "Reabrir acta" })).toBeInTheDocument();
+  });
+
+  it("el organizador no ve «Reabrir acta» (es solo del admin)", async () => {
+    api.isAdmin = false;
+    api.partidos = [partido({ estado: "FINALIZADO" })];
+    pagina();
+    expect(await screen.findByRole("link", { name: "Ver detalle" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reabrir acta" })).not.toBeInTheDocument();
   });
 });

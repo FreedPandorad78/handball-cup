@@ -10,8 +10,9 @@ from app.schemas.partido_schema import (
 from app.services import partido_service, planillero_service
 from app.utils.auth import (
     ROL_ADMIN,
-    ROL_PLANILLERO,
-    current_role,
+    ROLES_GESTION,
+    ROLES_PLANILLA,
+    es_gestion,
     planillero_actual_id,
     role_required,
 )
@@ -19,15 +20,6 @@ from app.utils.errors import ValidationError
 from app.utils.responses import success
 
 partidos_bp = Blueprint("partidos", __name__)
-
-
-def _es_admin():
-    """True solo con un token de ADMIN.
-
-    Antes bastaba con cualquier token, así que un planillero veía en la parte
-    pública los marcadores en vivo de todos los partidos.
-    """
-    return current_role() == ROL_ADMIN
 
 
 @partidos_bp.get("/partidos")
@@ -59,7 +51,7 @@ def listar_partidos():
             fecha=fecha,
             grupo=grupo,
             # El planillero sí ve el marcador de los partidos de su planilla.
-            public=not (_es_admin() or planillero_id is not None),
+            public=not (es_gestion() or planillero_id is not None),
             planillero_id=planillero_id,
         )
     )
@@ -68,25 +60,25 @@ def listar_partidos():
 @partidos_bp.get("/partidos/<int:partido_id>")
 @jwt_required(optional=True)
 def obtener_partido(partido_id):
-    return success(partido_service.get_partido(partido_id, public=not _es_admin()))
+    return success(partido_service.get_partido(partido_id, public=not es_gestion()))
 
 
 @partidos_bp.post("/partidos")
-@role_required(ROL_ADMIN)
+@role_required(*ROLES_GESTION)
 def crear_partido():
     data = partido_schema.validate_create(request.get_json(silent=True))
     return success(partido_service.create_partido(data), status_code=201)
 
 
 @partidos_bp.put("/partidos/<int:partido_id>")
-@role_required(ROL_ADMIN)
+@role_required(*ROLES_GESTION)
 def actualizar_partido(partido_id):
     data = partido_schema.validate_update(request.get_json(silent=True))
     return success(partido_service.update_partido(partido_id, data))
 
 
 @partidos_bp.delete("/partidos/<int:partido_id>")
-@role_required(ROL_ADMIN)
+@role_required(*ROLES_GESTION)
 def eliminar_partido(partido_id):
     partido_service.delete_partido(partido_id)
     return success({"deleted": partido_id})
@@ -95,28 +87,28 @@ def eliminar_partido(partido_id):
 # --- Flujo de estado / cronómetro (privado) ------------------------------
 
 @partidos_bp.post("/partidos/<int:partido_id>/iniciar")
-@role_required(ROL_ADMIN, ROL_PLANILLERO)
+@role_required(*ROLES_PLANILLA)
 def iniciar(partido_id):
     partido_service.get_partido_autorizado(partido_id)
     return success(partido_service.iniciar_partido(partido_id))
 
 
 @partidos_bp.post("/partidos/<int:partido_id>/fin-primer-tiempo")
-@role_required(ROL_ADMIN, ROL_PLANILLERO)
+@role_required(*ROLES_PLANILLA)
 def fin_primer_tiempo(partido_id):
     partido_service.get_partido_autorizado(partido_id)
     return success(partido_service.fin_primer_tiempo(partido_id))
 
 
 @partidos_bp.post("/partidos/<int:partido_id>/iniciar-segundo-tiempo")
-@role_required(ROL_ADMIN, ROL_PLANILLERO)
+@role_required(*ROLES_PLANILLA)
 def iniciar_segundo_tiempo(partido_id):
     partido_service.get_partido_autorizado(partido_id)
     return success(partido_service.iniciar_segundo_tiempo(partido_id))
 
 
 @partidos_bp.post("/partidos/<int:partido_id>/finalizar")
-@role_required(ROL_ADMIN, ROL_PLANILLERO)
+@role_required(*ROLES_PLANILLA)
 def finalizar(partido_id):
     partido_service.get_partido_autorizado(partido_id)
     data = request.get_json(silent=True) or {}
@@ -138,7 +130,7 @@ def reabrir(partido_id):
 
 
 @partidos_bp.get("/partidos/<int:partido_id>/acta")
-@role_required(ROL_ADMIN, ROL_PLANILLERO)
+@role_required(*ROLES_PLANILLA)
 def acta(partido_id):
     partido_service.get_partido_autorizado(partido_id)
     # ?incluir_eliminados=1 agrega los eventos borrados con su rastro (quién y
@@ -147,7 +139,7 @@ def acta(partido_id):
     # solo lo confunde.
     incluir = (
         request.args.get("incluir_eliminados") in ("1", "true", "True")
-        and current_role() == ROL_ADMIN
+        and es_gestion()
     )
     cuerpo, status = success(
         partido_service.get_acta(partido_id, incluir_eliminados=incluir)
@@ -164,9 +156,9 @@ def acta(partido_id):
 
 
 @partidos_bp.post("/partidos/<int:partido_id>/planilleros")
-@role_required(ROL_ADMIN)
+@role_required(*ROLES_GESTION)
 def asignar_planilleros(partido_id):
-    """Define la mesa del partido: 1 anotador + 1 cronometrista. Solo ADMIN."""
+    """Define la mesa del partido: 1 anotador + 1 cronometrista."""
     data = request.get_json(silent=True) or {}
     return success(
         planillero_service.asignar_planilleros(partido_id, data.get("planilleros"))
@@ -177,5 +169,5 @@ def asignar_planilleros(partido_id):
 @jwt_required(optional=True)
 def detalle(partido_id):
     return success(
-        partido_service.get_detalle(partido_id, public=not _es_admin())
+        partido_service.get_detalle(partido_id, public=not es_gestion())
     )

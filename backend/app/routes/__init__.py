@@ -13,6 +13,7 @@ from .agenda import agenda_bp
 from .planilleros import planilleros_bp
 from .transmisiones import transmisiones_bp
 from .importacion import importacion_bp
+from .usuarios import usuarios_bp
 
 __all__ = [
     "auth_bp",
@@ -30,4 +31,5 @@ __all__ = [
     "planilleros_bp",
     "transmisiones_bp",
     "importacion_bp",
+    "usuarios_bp",
 ]

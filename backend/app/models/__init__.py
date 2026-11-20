@@ -8,6 +8,7 @@ from .arbitro import Arbitro, partido_arbitros
 from .actividad import ActividadAgenda
 from .planillero import PartidoPlanillero, Planillero, RolMesaEnum
 from .transmision import Transmision
+from .usuario import RolUsuarioEnum, Usuario
 
 __all__ = [
     "Equipo",
@@ -23,4 +24,6 @@ __all__ = [
     "PartidoPlanillero",
     "RolMesaEnum",
     "Transmision",
+    "Usuario",
+    "RolUsuarioEnum",
 ]

@@ -3,8 +3,11 @@ import { LimiteDeRuta } from "../components/ui/ErrorBoundary";
 import { useAuth } from "../hooks/useAuth";
 import { Button } from "../components/ui/Button";
 import { LOGO_MHC } from "../lib/marca";
+import { ROL_LABEL } from "../lib/roles";
 
 
+// `soloAdmin`: manejar cuentas (planilleros y cuentas del panel) es lo único
+// que el organizador no puede hacer. El backend también lo bloquea.
 const NAV = [
   { to: "/admin/dashboard", label: "Dashboard" },
   { to: "/admin/equipos", label: "Equipos" },
@@ -15,12 +18,14 @@ const NAV = [
   { to: "/admin/transmisiones", label: "Transmisiones" },
   { to: "/admin/galeria", label: "Galería" },
   { to: "/admin/agenda", label: "Agenda" },
-  { to: "/admin/planilleros", label: "Planilleros" },
+  { to: "/admin/planilleros", label: "Planilleros", soloAdmin: true },
+  { to: "/admin/cuentas", label: "Cuentas", soloAdmin: true },
   { to: "/admin/guia-planillero", label: "Guía" },
 ];
 
 export function AdminLayout() {
-  const { username, logout } = useAuth();
+  const { username, role, isAdmin, logout } = useAuth();
+  const nav = NAV.filter((item) => isAdmin || !item.soloAdmin);
   const navigate = useNavigate();
 
   const handleLogout = () => {
@@ -45,6 +50,7 @@ export function AdminLayout() {
           <div className="flex items-center gap-3">
             <span className="hidden text-xs text-cream/70 sm:inline">
               {username}
+              {role ? ` · ${ROL_LABEL[role]}` : ""}
             </span>
             <Button
               variant="outline"
@@ -74,7 +80,7 @@ export function AdminLayout() {
         </div>
         <nav className="border-t border-white/10">
           <div className="sin-barra mx-auto flex max-w-5xl gap-1 overflow-x-auto px-2 py-1">
-            {NAV.map((item) => (
+            {nav.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}

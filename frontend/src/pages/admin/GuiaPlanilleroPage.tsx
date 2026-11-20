@@ -80,7 +80,7 @@ const Tecla = ({ children }: { children: ReactNode }) => (
 
 export function GuiaPlanilleroPage() {
   const rutas = usePanelRutas();
-  const { isAdmin: esAdmin } = useAuth();
+  const { puedeGestionar } = useAuth();
 
   return (
     <div className="space-y-8 pb-4">
@@ -109,7 +109,7 @@ export function GuiaPlanilleroPage() {
               exclusiones). El acta se firma con los dos nombres, así que no hace
               falta escribir ninguno al cerrarla.
             </p>
-            {esAdmin ? (
+            {puedeGestionar ? (
               <p>
                 Como organizador asignas la mesa desde{" "}
                 <Link to="/admin/partidos" className="font-semibold text-gold-dark hover:underline">
@@ -350,8 +350,8 @@ export function GuiaPlanilleroPage() {
           </Faq>
           <Faq pregunta="Cerré el partido por error, ¿se puede reabrir?">
             Desde la planilla no: las transiciones van en un solo sentido
-            (PROGRAMADO → EN CURSO → FINALIZADO). Contacta al organizador, que
-            sí puede reabrir el acta indicando el motivo; el partido vuelve a EN
+            (PROGRAMADO → EN CURSO → FINALIZADO). Contacta a la organización: el
+            administrador del torneo puede reabrir el acta indicando el motivo; el partido vuelve a EN
             CURSO, deja de verse al público y puedes corregir los eventos. Después
             hay que finalizarlo de nuevo.
           </Faq>

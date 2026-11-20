@@ -5,6 +5,7 @@ import { EnVivoBanner } from "../components/handball/EnVivoBanner";
 import { SiteFooter } from "../components/handball/SiteFooter";
 import { useAuth } from "../hooks/useAuth";
 import { LOGO_MHC } from "../lib/marca";
+import { panelInicial } from "../lib/roles";
 
 
 const NAV = [
@@ -22,17 +23,13 @@ export function PublicLayout() {
   // Con sesión abierta el botón lleva de vuelta al panel que corresponde al
   // rol. Antes decía siempre "Ingreso staff" y mandaba al login, que confundía
   // a quien ya estaba dentro y llegaba acá desde el panel.
-  const { isAuthenticated, isAdmin } = useAuth();
-  const staffHref = !isAuthenticated
-    ? "/staff/login"
-    : isAdmin
-      ? "/admin/dashboard"
-      : "/staff/planilla";
+  const { isAuthenticated, role } = useAuth();
+  const staffHref = isAuthenticated ? panelInicial(role) : "/staff/login";
   const staffLabel = !isAuthenticated
     ? "Ingreso staff"
-    : isAdmin
-      ? "Ir al panel"
-      : "Ir a la planilla";
+    : role === "PLANILLERO"
+      ? "Ir a la planilla"
+      : "Ir al panel";
 
   return (
     <div className="flex min-h-screen flex-col bg-cream">
