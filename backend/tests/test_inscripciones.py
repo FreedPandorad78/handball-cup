@@ -699,6 +699,23 @@ def test_supabase_caido_es_503_y_no_encontrado_es_404(app, monkeypatch):
             cliente.leer(clave)
 
 
+@pytest.mark.parametrize(
+    "pegada",
+    [
+        "https://abc.supabase.co",
+        " https://abc.supabase.co/ ",
+        "https://abc.supabase.co/storage/v1",
+        "https://abc.supabase.co/rest/v1/",
+    ],
+)
+def test_url_de_supabase_se_limpia(pegada):
+    from app.services.almacen import AlmacenSupabase
+
+    cliente = AlmacenSupabase(pegada, "k", "b")
+    assert cliente.url == "https://abc.supabase.co"
+    assert cliente.host == "abc.supabase.co"
+
+
 def test_claves_de_archivo_raras_se_rechazan(app):
     from app.services.almacen import AlmacenLocal
 

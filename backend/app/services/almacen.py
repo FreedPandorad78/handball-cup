@@ -94,9 +94,10 @@ class AlmacenSupabase:
     """
 
     def __init__(self, url, llave, bucket):
-        self.url = url.rstrip("/")
+        self.url = normalizar_url_supabase(url)
         self.llave = llave
         self.bucket = bucket
+        self.host = urllib.parse.urlparse(self.url).hostname or "?"
 
     def _headers(self):
         # Las llaves secretas nuevas («sb_secret_…») no son JWT: van SOLO en
@@ -125,7 +126,11 @@ class AlmacenSupabase:
             current_app.logger.error("Storage %s %s -> %s %s", metodo, ruta, e.code, detalle)
             raise AlmacenNoDisponible() from e
         except (urllib.error.URLError, TimeoutError, OSError) as e:
-            current_app.logger.error("Storage %s %s sin respuesta: %s", metodo, ruta, e)
+            # El host no es secreto y es lo primero que hay que revisar cuando
+            # falla el DNS («Name or service not known» = SUPABASE_URL mal).
+            current_app.logger.error(
+                "Storage %s %s sin respuesta de %s: %s", metodo, ruta, self.host, e
+            )
             raise AlmacenNoDisponible() from e
 
     def _objeto(self, clave):
@@ -148,6 +153,16 @@ class AlmacenSupabase:
         self._pedir(
             "DELETE", f"object/{urllib.parse.quote(self.bucket)}", cuerpo, "application/json"
         )
+
+
+def normalizar_url_supabase(url):
+    """Corrige los errores de copia más comunes al pegar la URL del proyecto:
+    espacios, barra final y la ruta de una API pegada al final."""
+    limpia = (url or "").strip().rstrip("/")
+    for sufijo in ("/storage/v1", "/rest/v1", "/auth/v1"):
+        if limpia.endswith(sufijo):
+            limpia = limpia[: -len(sufijo)]
+    return limpia
 
 
 def crear_almacen(config):
