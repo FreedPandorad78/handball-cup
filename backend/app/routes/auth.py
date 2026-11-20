@@ -6,7 +6,7 @@ from flask_jwt_extended import create_access_token
 from app.models import Planillero
 from app.services import usuario_service
 from app.utils import rate_limit
-from app.utils.auth import ROL_ADMIN, ROL_PLANILLERO
+from app.utils.auth import ROL_ADMIN, ROL_PLANILLERO, ip_cliente, respuesta_token_usuario
 
 auth_bp = Blueprint("auth", __name__)
 
@@ -18,22 +18,7 @@ def _clave_intento(username):
     cupo y se bloquean entre ellos. Por usuario solo, cualquiera puede dejar
     afuera al organizador fallando a propósito con su usuario.
     """
-    return f"{_ip_cliente()}|{username.lower()}"
-
-
-def _ip_cliente():
-    """IP real del cliente, sin confiar en nada que él pueda escribir.
-
-    Antes se tomaba el primer valor de X-Forwarded-For, que lo controla el
-    cliente: mandando uno distinto en cada intento, el freno nunca se activaba.
-    Ver CLIENT_IP_HEADER en config.py.
-    """
-    header = current_app.config.get("CLIENT_IP_HEADER")
-    if header:
-        valor = (request.headers.get(header) or "").strip()
-        if valor:
-            return valor
-    return request.remote_addr or "?"
+    return f"{ip_cliente()}|{username.lower()}"
 
 
 def _claves_iguales(a: str, b: str) -> bool:
@@ -107,12 +92,7 @@ def login():
     usuario = usuario_service.buscar_para_login(username)
     if usuario and usuario.check_password(password):
         rate_limit.limpiar(clave)
-        rol = usuario.rol.value
-        token = create_access_token(
-            identity=usuario.username,
-            additional_claims={"role": rol, "usuario_id": usuario.id},
-        )
-        return jsonify({"access_token": token, "token_type": "bearer", "role": rol}), 200
+        return jsonify(respuesta_token_usuario(usuario)), 200
 
     rate_limit.registrar_fallo(clave)
     return jsonify({"error": "Credenciales inválidas"}), 401

@@ -9,6 +9,9 @@ os.environ["ADMIN_USERNAME"] = "admin"
 os.environ["ADMIN_PASSWORD"] = "secret-password-123456789012345"
 os.environ["JWT_SECRET_KEY"] = "test-jwt-secret-key-con-longitud-adecuada-123"
 os.environ["SECRET_KEY"] = "test-secret"
+# Fotos de la inscripción en una carpeta temporal propia de la corrida.
+os.environ["STORAGE_BACKEND"] = "local"
+os.environ["LOCAL_STORAGE_DIR"] = tempfile.mkdtemp(prefix="mhc-archivos-")
 
 
 # DB de pruebas fija para toda la sesión (el engine de Flask-SQLAlchemy se

@@ -1,6 +1,12 @@
 from functools import wraps
 
-from flask_jwt_extended import get_jwt, get_jwt_identity, verify_jwt_in_request
+from flask import current_app, request
+from flask_jwt_extended import (
+    create_access_token,
+    get_jwt,
+    get_jwt_identity,
+    verify_jwt_in_request,
+)
 
 from app.utils.errors import APIError
 
@@ -111,3 +117,38 @@ def es_gestion():
     estadísticas cuentan como público para estas lecturas.
     """
     return current_role() in ROLES_GESTION
+
+
+def usuario_actual_id():
+    """ID de la cuenta (tabla `usuarios`) del token, o None (admin, planillero)."""
+    try:
+        return get_jwt().get("usuario_id")
+    except Exception:
+        return None
+
+
+def respuesta_token_usuario(usuario):
+    """Respuesta de login para una cuenta de `usuarios` (mismo formato que el
+    resto del login). La usa también el registro del entrenador, que entra
+    directo sin pasar por la pantalla de login."""
+    rol = usuario.rol.value if hasattr(usuario.rol, "value") else usuario.rol
+    token = create_access_token(
+        identity=usuario.username,
+        additional_claims={"role": rol, "usuario_id": usuario.id},
+    )
+    return {"access_token": token, "token_type": "bearer", "role": rol}
+
+
+def ip_cliente():
+    """IP real del cliente, sin confiar en nada que él pueda escribir.
+
+    Antes se tomaba el primer valor de X-Forwarded-For, que lo controla el
+    cliente: mandando uno distinto en cada intento, el freno nunca se activaba.
+    Ver CLIENT_IP_HEADER en config.py.
+    """
+    header = current_app.config.get("CLIENT_IP_HEADER")
+    if header:
+        valor = (request.headers.get(header) or "").strip()
+        if valor:
+            return valor
+    return request.remote_addr or "?"

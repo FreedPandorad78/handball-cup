@@ -1,0 +1,717 @@
+"""Inscripción de equipos por los entrenadores (fase B).
+
+Cubre: abrir/cerrar con código, registro del entrenador, quién ve qué,
+reglas del equipo (16 jugadores, 2 asistentes, 1 entrenador, camiseta y
+documento únicos), fotos privadas y el envío.
+"""
+
+import io
+import json
+from datetime import date, timedelta
+
+import pytest
+from PIL import Image
+
+from app.utils import rate_limit
+
+CLAVE = "clave-segura-1"
+CODIGO = "MHC2026"
+API = "/api/v1"
+
+
+@pytest.fixture(autouse=True)
+def _sin_freno():
+    rate_limit.reiniciar()
+    yield
+    rate_limit.reiniciar()
+
+
+@pytest.fixture(autouse=True)
+def _carpeta_propia(app, tmp_path):
+    """Cada test con su carpeta de fotos: los ids se reinician en cada test y
+    sin esto los archivos de uno aparecían en la carpeta del siguiente."""
+    from app.services.almacen import AlmacenLocal
+
+    app.extensions["almacen"] = AlmacenLocal(tmp_path / "archivos")
+
+
+def _bearer(token):
+    return {"Authorization": f"Bearer {token}"}
+
+
+def _abrir(client, auth, codigo=CODIGO):
+    r = client.put(f"{API}/inscripcion/config", headers=auth, json={"abiertas": True, "codigo": codigo})
+    assert r.status_code == 200, r.get_json()
+
+
+def _registro(client, correo="profe@gmail.com", **cambios):
+    payload = {
+        "nombre": "Luis Pérez",
+        "telefono": "300 123 4567",
+        "correo": correo,
+        "password": CLAVE,
+        "codigo": CODIGO,
+        "acepta_politica": True,
+    }
+    payload.update(cambios)
+    return client.post(f"{API}/inscripcion/registro", json=payload)
+
+
+def _entrenador(client, correo="profe@gmail.com"):
+    r = _registro(client, correo=correo)
+    assert r.status_code == 201, r.get_json()
+    return _bearer(r.get_json()["data"]["access_token"])
+
+
+def _foto(ancho=1200, alto=900, formato="JPEG", color=(30, 90, 160), exif=None):
+    buf = io.BytesIO()
+    imagen = Image.new("RGBA" if formato == "PNG" else "RGB", (ancho, alto), color)
+    kwargs = {"exif": exif} if exif is not None else {}
+    imagen.save(buf, format=formato, **kwargs)
+    return buf.getvalue()
+
+
+def _subir(client, h, iid, pid, tipo="cara", contenido=None):
+    return client.put(
+        f"{API}/inscripciones/{iid}/personas/{pid}/fotos/{tipo}",
+        headers=h,
+        data={"foto": (io.BytesIO(contenido or _foto()), "foto.jpg")},
+        content_type="multipart/form-data",
+    )
+
+
+def _persona(numero, tipo="JUGADOR", **cambios):
+    data = {
+        "tipo": tipo,
+        "nombre": f"Jugador {numero}",
+        "tipo_documento": "TI",
+        "numero_documento": f"10{numero:06d}",
+        "fecha_nacimiento": "2011-05-20",
+    }
+    if tipo == "JUGADOR":
+        data["numero_camiseta"] = numero
+    data.update(cambios)
+    return data
+
+
+def _crear(client, h, nombre="Corazonista A", categoria="CADETE_MASCULINO"):
+    r = client.post(f"{API}/inscripciones", headers=h, json={"nombre_equipo": nombre, "categoria": categoria})
+    assert r.status_code == 201, r.get_json()
+    return r.get_json()["data"]["id"]
+
+
+def _agregar(client, h, iid, data):
+    return client.post(f"{API}/inscripciones/{iid}/personas", headers=h, json=data)
+
+
+def _equipo_completo(client, h, iid, jugadores=7):
+    """Inscripción lista para enviar: N jugadores + entrenador, con fotos."""
+    personas = [_persona(n) for n in range(1, jugadores + 1)]
+    personas.append(_persona(99, tipo="ENTRENADOR", nombre="Luis Pérez", tipo_documento="CC"))
+    for data in personas:
+        r = _agregar(client, h, iid, data)
+        assert r.status_code == 201, r.get_json()
+        pid = r.get_json()["data"]["id"]
+        assert _subir(client, h, iid, pid, "cara").status_code == 200
+        assert _subir(client, h, iid, pid, "documento").status_code == 200
+
+
+@pytest.fixture()
+def abiertas(client, auth):
+    _abrir(client, auth)
+
+
+@pytest.fixture()
+def profe(client, abiertas):
+    return _entrenador(client)
+
+
+@pytest.fixture()
+def almacen(app):
+    return app.extensions["almacen"]
+
+
+# --- Configuración y estado público ------------------------------------------
+
+
+def test_cerradas_por_defecto_y_sin_exponer_el_codigo(client, auth):
+    assert client.get(f"{API}/inscripcion/estado").get_json()["data"]["abiertas"] is False
+    _abrir(client, auth)
+    publico = client.get(f"{API}/inscripcion/estado").get_json()["data"]
+    assert publico["abiertas"] is True
+    assert "codigo" not in publico
+    assert client.get(f"{API}/inscripcion/config", headers=auth).get_json()["data"]["codigo"] == CODIGO
+
+
+def test_no_se_abre_sin_codigo(client, auth):
+    r = client.put(f"{API}/inscripcion/config", headers=auth, json={"abiertas": True})
+    assert r.status_code == 422
+    assert "codigo" in r.get_json()["error"]["details"]
+
+
+def test_solo_la_gestion_maneja_la_configuracion(client, auth, profe):
+    assert client.get(f"{API}/inscripcion/config").status_code == 401
+    assert client.put(f"{API}/inscripcion/config", headers=profe, json={"abiertas": False}).status_code == 403
+    client.post(f"{API}/usuarios", headers=auth, json={"nombre": "Orga", "username": "orga", "password": CLAVE, "rol": "ORGANIZADOR"})
+    orga = _bearer(client.post(f"{API}/auth/login", json={"username": "orga", "password": CLAVE}).get_json()["access_token"])
+    assert client.put(f"{API}/inscripcion/config", headers=orga, json={"abiertas": False}).status_code == 200
+
+
+# --- Registro del entrenador ----------------------------------------------------
+
+
+def test_registro_con_inscripciones_cerradas(client):
+    assert _registro(client).status_code == 409
+
+
+def test_registro_con_codigo_incorrecto(client, abiertas):
+    r = _registro(client, codigo="OTRO")
+    assert r.status_code == 422
+    assert "codigo" in r.get_json()["error"]["details"]
+
+
+def test_registro_acepta_el_codigo_sin_importar_mayusculas(client, abiertas):
+    assert _registro(client, codigo=" mhc2026 ").status_code == 201
+
+
+def test_registro_crea_entrenador_y_entra_directo(client, abiertas, auth):
+    r = _registro(client, correo="Profe@Gmail.com")
+    assert r.status_code == 201
+    data = r.get_json()["data"]
+    assert data["role"] == "DELEGADO"
+    me = client.get(f"{API}/protected/me", headers=_bearer(data["access_token"])).get_json()
+    assert me == {"identity": "profe@gmail.com", "role": "DELEGADO"}
+
+    # Después entra con su correo, escrito como sea.
+    login = client.post(f"{API}/auth/login", json={"username": "PROFE@gmail.com", "password": CLAVE})
+    assert login.status_code == 200 and login.get_json()["role"] == "DELEGADO"
+
+    cuenta = client.get(f"{API}/usuarios?rol=DELEGADO", headers=auth).get_json()["data"][0]
+    assert cuenta["telefono"] == "3001234567"
+
+
+def test_registro_guarda_la_aceptacion_de_la_politica(client, abiertas, app):
+    _registro(client)
+    from app.models import Usuario
+    from app.utils.constants import VERSION_POLITICA_PRIVACIDAD
+
+    with app.app_context():
+        u = Usuario.query.filter_by(username="profe@gmail.com").one()
+        assert u.politica_version == VERSION_POLITICA_PRIVACIDAD
+        assert u.politica_aceptada_at is not None
+
+
+def test_registro_correo_repetido(client, abiertas):
+    _registro(client)
+    r = _registro(client, correo="PROFE@gmail.com")
+    assert r.status_code == 409
+    assert "Ya hay una cuenta con ese correo" in r.get_json()["error"]["message"]
+
+
+@pytest.mark.parametrize(
+    "cambios, campo",
+    [
+        ({"telefono": "abc"}, "telefono"),
+        ({"telefono": "123"}, "telefono"),
+        ({"correo": "no-es-correo"}, "correo"),
+        ({"password": "corta"}, "password"),
+        ({"nombre": "Al"}, "nombre"),
+        ({"acepta_politica": False}, "acepta_politica"),
+        ({"codigo": ""}, "codigo"),
+    ],
+)
+def test_registro_validaciones(client, abiertas, cambios, campo):
+    r = _registro(client, **cambios)
+    assert r.status_code == 422
+    assert campo in r.get_json()["error"]["details"]
+
+
+def test_registro_tiene_freno_por_ip(client, abiertas):
+    for i in range(rate_limit.MAX_INTENTOS):
+        _registro(client, correo=f"p{i}@gmail.com")
+    r = _registro(client, correo="otro@gmail.com")
+    assert r.status_code == 429
+
+
+# --- Inscripciones: crear y quién ve qué --------------------------------------
+
+
+def test_entrenador_crea_inscripcion_en_borrador(client, profe):
+    r = client.post(f"{API}/inscripciones", headers=profe, json={"nombre_equipo": " Corazonista   A ", "categoria": "CADETE_MASCULINO"})
+    assert r.status_code == 201
+    data = r.get_json()["data"]
+    assert data["nombre_equipo"] == "Corazonista A"
+    assert data["estado"] == "BORRADOR" and data["editable"] is True
+    assert data["personas"] == []
+    assert any("al menos 7 jugadores" in f for f in data["faltantes"])
+
+
+def test_no_se_crea_con_inscripciones_cerradas(client, auth, profe):
+    client.put(f"{API}/inscripcion/config", headers=auth, json={"abiertas": False})
+    r = client.post(f"{API}/inscripciones", headers=profe, json={"nombre_equipo": "Equipo X", "categoria": "CADETE_MASCULINO"})
+    assert r.status_code == 409
+    assert r.get_json()["error"]["code"] == "INSCRIPCIONES_CERRADAS"
+
+
+def test_nombre_repetido_en_la_misma_categoria(client, profe):
+    _crear(client, profe, "Corazonista A")
+    otro = _entrenador(client, "otro@gmail.com")
+    r = client.post(f"{API}/inscripciones", headers=otro, json={"nombre_equipo": "corazonísta a", "categoria": "CADETE_MASCULINO"})
+    assert r.status_code == 409
+    # En otra categoría sí puede llamarse igual.
+    r = client.post(f"{API}/inscripciones", headers=otro, json={"nombre_equipo": "Corazonista A", "categoria": "INFANTIL_FEMENINO"})
+    assert r.status_code == 201
+
+
+def test_tope_de_equipos_por_cuenta(client, profe, monkeypatch):
+    from app.services import inscripcion_service
+
+    monkeypatch.setattr(inscripcion_service, "MAX_INSCRIPCIONES_POR_DELEGADO", 2)
+    _crear(client, profe, "Uno")
+    _crear(client, profe, "Dos")
+    r = client.post(f"{API}/inscripciones", headers=profe, json={"nombre_equipo": "Tres", "categoria": "CADETE_MASCULINO"})
+    assert r.status_code == 409
+
+
+def test_entrenador_solo_ve_las_suyas(client, profe):
+    mia = _crear(client, profe, "Mía")
+    otro = _entrenador(client, "otro@gmail.com")
+    ajena = _crear(client, otro, "Ajena")
+
+    nombres = [i["nombre_equipo"] for i in client.get(f"{API}/inscripciones", headers=profe).get_json()["data"]]
+    assert nombres == ["Mía"]
+    # La ajena da 404 en todo: ni confirma que existe.
+    assert client.get(f"{API}/inscripciones/{ajena}", headers=profe).status_code == 404
+    assert client.put(f"{API}/inscripciones/{ajena}", headers=profe, json={"nombre_equipo": "Robada"}).status_code == 404
+    assert client.delete(f"{API}/inscripciones/{ajena}", headers=profe).status_code == 404
+    assert _agregar(client, profe, ajena, _persona(1)).status_code == 404
+    assert client.get(f"{API}/inscripciones/{mia}", headers=profe).status_code == 200
+
+
+def test_la_gestion_ve_todas_pero_no_abre_inscripciones(client, auth, profe):
+    _crear(client, profe, "Mía")
+    todas = client.get(f"{API}/inscripciones", headers=auth).get_json()["data"]
+    assert [i["nombre_equipo"] for i in todas] == ["Mía"]
+    assert todas[0]["delegado_nombre"] == "Luis Pérez"
+    r = client.post(f"{API}/inscripciones", headers=auth, json={"nombre_equipo": "X", "categoria": "CADETE_MASCULINO"})
+    assert r.status_code == 403
+
+
+@pytest.mark.parametrize("rol", ["PLANILLERO", "ESTADISTICAS"])
+def test_otros_roles_no_entran(client, auth, profe, rol):
+    _crear(client, profe)
+    if rol == "PLANILLERO":
+        client.post(f"{API}/planilleros", headers=auth, json={"nombre": "P", "username": "plan1", "password": CLAVE})
+    else:
+        client.post(f"{API}/usuarios", headers=auth, json={"nombre": "E", "username": "plan1", "password": CLAVE, "rol": rol})
+    h = _bearer(client.post(f"{API}/auth/login", json={"username": "plan1", "password": CLAVE}).get_json()["access_token"])
+    assert client.get(f"{API}/inscripciones", headers=h).status_code == 403
+
+
+def test_no_se_borra_la_cuenta_de_un_entrenador_con_equipos(client, auth, profe):
+    _crear(client, profe)
+    cuenta = client.get(f"{API}/usuarios?rol=DELEGADO", headers=auth).get_json()["data"][0]
+    r = client.delete(f"{API}/usuarios/{cuenta['id']}", headers=auth)
+    assert r.status_code == 409
+    assert "Desactiva" in r.get_json()["error"]["message"]
+
+
+# --- Personas: reglas del equipo ----------------------------------------------
+
+
+def test_agregar_jugador_normaliza_el_documento(client, profe):
+    iid = _crear(client, profe)
+    r = _agregar(client, profe, iid, _persona(7, numero_documento="1.020.345-6", nombre="  Ana   Gómez "))
+    assert r.status_code == 201
+    p = r.get_json()["data"]
+    assert p["numero_documento"] == "10203456"
+    assert p["nombre"] == "Ana Gómez"
+    assert p["edad"] >= 14
+    assert p["tiene_foto_cara"] is False
+
+
+def test_camiseta_repetida(client, profe):
+    iid = _crear(client, profe)
+    _agregar(client, profe, iid, _persona(7))
+    r = _agregar(client, profe, iid, _persona(8, numero_camiseta=7))
+    assert r.status_code == 409
+    assert "camiseta 7" in r.get_json()["error"]["message"]
+
+
+def test_documento_repetido_aunque_se_escriba_distinto(client, profe):
+    iid = _crear(client, profe)
+    _agregar(client, profe, iid, _persona(1, numero_documento="1020345"))
+    r = _agregar(client, profe, iid, _persona(2, numero_documento="1.020.345"))
+    assert r.status_code == 409
+    assert "documento" in r.get_json()["error"]["message"]
+
+
+def test_maximo_16_jugadores(client, profe):
+    iid = _crear(client, profe)
+    for n in range(1, 17):
+        assert _agregar(client, profe, iid, _persona(n)).status_code == 201
+    r = _agregar(client, profe, iid, _persona(17))
+    assert r.status_code == 409
+    assert "16 jugadores" in r.get_json()["error"]["message"]
+
+
+def test_maximo_2_asistentes_y_1_entrenador(client, profe):
+    iid = _crear(client, profe)
+    for n in (91, 92):
+        assert _agregar(client, profe, iid, _persona(n, tipo="ASISTENTE")).status_code == 201
+    assert _agregar(client, profe, iid, _persona(93, tipo="ASISTENTE")).status_code == 409
+    assert _agregar(client, profe, iid, _persona(94, tipo="ENTRENADOR")).status_code == 201
+    r = _agregar(client, profe, iid, _persona(95, tipo="ENTRENADOR"))
+    assert r.status_code == 409
+    assert "entrenador ya está registrado" in r.get_json()["error"]["message"]
+
+
+@pytest.mark.parametrize(
+    "data, campo",
+    [
+        (_persona(1, numero_camiseta=None), "numero_camiseta"),
+        (_persona(1, numero_camiseta=100), "numero_camiseta"),
+        (_persona(91, tipo="ASISTENTE", numero_camiseta=5), "numero_camiseta"),
+        (_persona(1, fecha_nacimiento=(date.today() + timedelta(days=1)).isoformat()), "fecha_nacimiento"),
+        (_persona(1, fecha_nacimiento="1900-01-01"), "fecha_nacimiento"),
+        (_persona(1, fecha_nacimiento="20-05-2011"), "fecha_nacimiento"),
+        (_persona(1, tipo_documento="DNI"), "tipo_documento"),
+        (_persona(1, numero_documento="12"), "numero_documento"),
+        (_persona(1, tipo="CAPITAN"), "tipo"),
+    ],
+)
+def test_validaciones_de_persona(client, profe, data, campo):
+    iid = _crear(client, profe)
+    r = _agregar(client, profe, iid, data)
+    assert r.status_code == 422
+    assert campo in r.get_json()["error"]["details"]
+
+
+def test_editar_persona(client, profe):
+    iid = _crear(client, profe)
+    _agregar(client, profe, iid, _persona(7))
+    pid = _agregar(client, profe, iid, _persona(8)).get_json()["data"]["id"]
+    url = f"{API}/inscripciones/{iid}/personas/{pid}"
+
+    assert client.put(url, headers=profe, json={"numero_camiseta": 7}).status_code == 409
+    r = client.put(url, headers=profe, json={"numero_camiseta": 10, "nombre": "Nuevo Nombre"})
+    assert r.status_code == 200
+    assert r.get_json()["data"]["numero_camiseta"] == 10
+    # Conservar su propia camiseta no choca consigo mismo.
+    assert client.put(url, headers=profe, json={"numero_camiseta": 10}).status_code == 200
+
+
+def test_a_un_asistente_no_se_le_pone_camiseta(client, profe):
+    iid = _crear(client, profe)
+    pid = _agregar(client, profe, iid, _persona(91, tipo="ASISTENTE")).get_json()["data"]["id"]
+    r = client.put(f"{API}/inscripciones/{iid}/personas/{pid}", headers=profe, json={"numero_camiseta": 5})
+    assert r.status_code == 422
+
+
+# --- Fotos ----------------------------------------------------------------------
+
+
+def test_subir_y_ver_foto(client, profe, almacen):
+    iid = _crear(client, profe)
+    pid = _agregar(client, profe, iid, _persona(1)).get_json()["data"]["id"]
+    r = _subir(client, profe, iid, pid, "cara", _foto(3000, 4000))
+    assert r.status_code == 200
+    assert r.get_json()["data"]["tiene_foto_cara"] is True
+
+    foto = client.get(f"{API}/inscripciones/{iid}/personas/{pid}/fotos/cara", headers=profe)
+    assert foto.status_code == 200
+    assert foto.mimetype == "image/jpeg"
+    assert "no-store" in foto.headers["Cache-Control"]
+    imagen = Image.open(io.BytesIO(foto.data))
+    assert imagen.format == "JPEG"
+    assert max(imagen.size) == 800  # achicada
+
+
+def test_la_foto_pierde_los_metadatos_y_el_gps(client, profe):
+    exif = Image.Exif()
+    exif[0x010F] = "MarcaCelular"  # Make
+    exif[0x8825] = {1: "N", 2: (6.0, 15.0, 0.0)}  # GPSInfo
+    iid = _crear(client, profe)
+    pid = _agregar(client, profe, iid, _persona(1)).get_json()["data"]["id"]
+    assert _subir(client, profe, iid, pid, "documento", _foto(exif=exif)).status_code == 200
+
+    foto = client.get(f"{API}/inscripciones/{iid}/personas/{pid}/fotos/documento", headers=profe)
+    assert len(Image.open(io.BytesIO(foto.data)).getexif()) == 0
+
+
+def test_png_con_transparencia_se_acepta(client, profe):
+    iid = _crear(client, profe)
+    pid = _agregar(client, profe, iid, _persona(1)).get_json()["data"]["id"]
+    assert _subir(client, profe, iid, pid, "cara", _foto(formato="PNG", color=(0, 0, 0, 0))).status_code == 200
+
+
+@pytest.mark.parametrize(
+    "contenido, texto",
+    [
+        (b"esto no es una imagen", "No pudimos leer la foto"),
+        (_foto(120, 120), "muy pequeña"),
+        (b"", "No llegó ninguna foto"),
+    ],
+)
+def test_fotos_que_no_sirven(client, profe, contenido, texto):
+    iid = _crear(client, profe)
+    pid = _agregar(client, profe, iid, _persona(1)).get_json()["data"]["id"]
+    r = client.put(
+        f"{API}/inscripciones/{iid}/personas/{pid}/fotos/cara",
+        headers=profe,
+        data={"foto": (io.BytesIO(contenido), "x.jpg")},
+        content_type="multipart/form-data",
+    )
+    assert r.status_code == 422
+    assert texto in r.get_json()["error"]["details"]["archivo"]
+
+
+def test_tipo_de_foto_invalido(client, profe):
+    iid = _crear(client, profe)
+    pid = _agregar(client, profe, iid, _persona(1)).get_json()["data"]["id"]
+    assert _subir(client, profe, iid, pid, "selfie").status_code == 422
+
+
+def test_reemplazar_foto_borra_la_anterior(client, profe, almacen, app):
+    from app.models import InscripcionPersona
+    from app.extensions import db
+
+    iid = _crear(client, profe)
+    pid = _agregar(client, profe, iid, _persona(1)).get_json()["data"]["id"]
+    _subir(client, profe, iid, pid)
+    with app.app_context():
+        primera = db.session.get(InscripcionPersona, pid).foto_cara_key
+    _subir(client, profe, iid, pid)
+    with app.app_context():
+        segunda = db.session.get(InscripcionPersona, pid).foto_cara_key
+    assert primera != segunda
+    assert not (almacen.base / primera).exists()
+    assert (almacen.base / segunda).exists()
+
+
+def test_borrar_persona_e_inscripcion_borra_sus_fotos(client, profe, almacen):
+    iid = _crear(client, profe)
+    p1 = _agregar(client, profe, iid, _persona(1)).get_json()["data"]["id"]
+    p2 = _agregar(client, profe, iid, _persona(2)).get_json()["data"]["id"]
+    for pid in (p1, p2):
+        _subir(client, profe, iid, pid, "cara")
+    carpeta = almacen.base / str(iid)
+    assert len(list(carpeta.iterdir())) == 2
+
+    assert client.delete(f"{API}/inscripciones/{iid}/personas/{p1}", headers=profe).status_code == 200
+    assert len(list(carpeta.iterdir())) == 1
+    assert client.delete(f"{API}/inscripciones/{iid}", headers=profe).status_code == 200
+    assert list(carpeta.iterdir()) == []
+
+
+def test_foto_ajena_da_404(client, profe):
+    iid = _crear(client, profe)
+    pid = _agregar(client, profe, iid, _persona(1)).get_json()["data"]["id"]
+    _subir(client, profe, iid, pid)
+    otro = _entrenador(client, "otro@gmail.com")
+    assert client.get(f"{API}/inscripciones/{iid}/personas/{pid}/fotos/cara", headers=otro).status_code == 404
+    assert _subir(client, otro, iid, pid).status_code == 404
+
+
+def test_la_gestion_puede_ver_las_fotos(client, auth, profe):
+    iid = _crear(client, profe)
+    pid = _agregar(client, profe, iid, _persona(1)).get_json()["data"]["id"]
+    _subir(client, profe, iid, pid, "documento")
+    r = client.get(f"{API}/inscripciones/{iid}/personas/{pid}/fotos/documento", headers=auth)
+    assert r.status_code == 200
+
+
+def test_sin_almacen_configurado_responde_503(client, profe, app):
+    iid = _crear(client, profe)
+    pid = _agregar(client, profe, iid, _persona(1)).get_json()["data"]["id"]
+    app.extensions["almacen"] = None
+    r = _subir(client, profe, iid, pid)
+    assert r.status_code == 503
+    assert r.get_json()["error"]["code"] == "STORAGE_UNAVAILABLE"
+    # Los datos sin foto siguen funcionando.
+    assert _agregar(client, profe, iid, _persona(2)).status_code == 201
+
+
+# --- Envío ----------------------------------------------------------------------
+
+
+def test_enviar_incompleta_dice_que_falta(client, profe):
+    iid = _crear(client, profe)
+    pid = _agregar(client, profe, iid, _persona(1)).get_json()["data"]["id"]
+    _subir(client, profe, iid, pid, "cara")
+    r = client.post(f"{API}/inscripciones/{iid}/enviar", headers=profe, json={"acepta_politica": True})
+    assert r.status_code == 422
+    faltan = r.get_json()["error"]["details"]["faltantes"]
+    assert any("al menos 7 jugadores" in f for f in faltan)
+    assert any("entrenador" in f for f in faltan)
+    assert "Jugador 1: falta la foto del documento" in faltan
+
+
+def test_enviar_exige_autorizar_los_datos(client, profe):
+    iid = _crear(client, profe)
+    _equipo_completo(client, profe, iid)
+    r = client.post(f"{API}/inscripciones/{iid}/enviar", headers=profe, json={})
+    assert r.status_code == 422
+    assert "acepta_politica" in r.get_json()["error"]["details"]
+
+
+def test_enviar_y_queda_congelada(client, profe):
+    iid = _crear(client, profe)
+    _equipo_completo(client, profe, iid)
+    r = client.post(f"{API}/inscripciones/{iid}/enviar", headers=profe, json={"acepta_politica": True})
+    assert r.status_code == 200
+    data = r.get_json()["data"]
+    assert data["estado"] == "ENVIADA" and data["editable"] is False
+    assert data["politica_version"] and data["enviada_at"]
+    assert data["faltantes"] == [] and data["fotos_pendientes"] == 0
+
+    pid = data["personas"][0]["id"]
+    assert _agregar(client, profe, iid, _persona(20)).status_code == 409
+    assert client.put(f"{API}/inscripciones/{iid}/personas/{pid}", headers=profe, json={"nombre": "Otro"}).status_code == 409
+    assert _subir(client, profe, iid, pid).status_code == 409
+    assert client.delete(f"{API}/inscripciones/{iid}", headers=profe).status_code == 409
+    # Pero puede seguir viendo sus fotos.
+    assert client.get(f"{API}/inscripciones/{iid}/personas/{pid}/fotos/cara", headers=profe).status_code == 200
+
+
+def test_no_se_envia_un_borrador_con_inscripciones_cerradas(client, auth, profe):
+    iid = _crear(client, profe)
+    _equipo_completo(client, profe, iid)
+    client.put(f"{API}/inscripcion/config", headers=auth, json={"abiertas": False})
+    r = client.post(f"{API}/inscripciones/{iid}/enviar", headers=profe, json={"acepta_politica": True})
+    assert r.status_code == 409
+
+
+def test_una_observada_se_corrige_y_reenvia_aunque_hayan_cerrado(client, auth, profe, app):
+    from app.extensions import db
+    from app.models import Inscripcion
+
+    iid = _crear(client, profe)
+    _equipo_completo(client, profe, iid)
+    client.post(f"{API}/inscripciones/{iid}/enviar", headers=profe, json={"acepta_politica": True})
+    # La revisión es de la fase D: acá se simula que el organizador la observó.
+    with app.app_context():
+        insc = db.session.get(Inscripcion, iid)
+        insc.estado = "OBSERVADA"
+        insc.observacion = "La foto del documento del 3 no se lee"
+        db.session.commit()
+    client.put(f"{API}/inscripcion/config", headers=auth, json={"abiertas": False})
+
+    data = client.get(f"{API}/inscripciones/{iid}", headers=profe).get_json()["data"]
+    assert data["editable"] is True
+    assert data["observacion"] == "La foto del documento del 3 no se lee"
+    pid = data["personas"][2]["id"]
+    assert _subir(client, profe, iid, pid, "documento").status_code == 200
+    r = client.post(f"{API}/inscripciones/{iid}/enviar", headers=profe, json={"acepta_politica": True})
+    assert r.status_code == 200
+    assert r.get_json()["data"]["estado"] == "ENVIADA"
+
+
+def test_los_datos_privados_no_salen_por_las_rutas_publicas(client, profe):
+    iid = _crear(client, profe)
+    _equipo_completo(client, profe, iid)
+    for ruta in ("/equipos", "/jugadores"):
+        cuerpo = json.dumps(client.get(f"{API}{ruta}").get_json())
+        assert "10000001" not in cuerpo and "2011-05-20" not in cuerpo
+
+
+# --- Cliente de Supabase Storage (sin red) -------------------------------------
+
+
+class _Respuesta:
+    def __init__(self, cuerpo=b"ok"):
+        self.cuerpo = cuerpo
+
+    def read(self):
+        return self.cuerpo
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def test_supabase_arma_bien_las_peticiones(app, monkeypatch):
+    from app.services import almacen as mod
+
+    pedidas = []
+
+    def falso_urlopen(req, timeout):
+        pedidas.append(req)
+        return _Respuesta(b"bytes-de-la-foto")
+
+    monkeypatch.setattr(mod.urllib.request, "urlopen", falso_urlopen)
+    cliente = mod.AlmacenSupabase("https://abc.supabase.co/", "llave-secreta", "inscripciones")
+    clave = "12/" + "a" * 32 + ".jpg"
+
+    with app.app_context():
+        cliente.guardar(clave, b"jpeg")
+        assert cliente.leer(clave) == b"bytes-de-la-foto"
+        cliente.borrar([clave])
+
+    subir, leer, borrar = pedidas
+    assert subir.get_method() == "POST"
+    assert subir.full_url == f"https://abc.supabase.co/storage/v1/object/inscripciones/{clave}"
+    assert subir.get_header("Authorization") == "Bearer llave-secreta"
+    assert subir.get_header("Content-type") == "image/jpeg"
+    assert leer.full_url.endswith(f"/storage/v1/object/authenticated/inscripciones/{clave}")
+    assert borrar.get_method() == "DELETE"
+    assert json.loads(borrar.data) == {"prefixes": [clave]}
+
+
+@pytest.mark.parametrize(
+    "llave, con_bearer",
+    [("sb_secret_abc123", False), ("eyJhbGciOiJIUzI1NiJ9.x.y", True)],
+)
+def test_supabase_llave_nueva_solo_en_apikey(app, monkeypatch, llave, con_bearer):
+    """La llave secreta nueva no es un JWT: mandarla como Bearer la rompe."""
+    from app.services import almacen as mod
+
+    pedidas = []
+    monkeypatch.setattr(mod.urllib.request, "urlopen", lambda req, timeout: pedidas.append(req) or _Respuesta())
+    with app.app_context():
+        mod.AlmacenSupabase("https://abc.supabase.co", llave, "b").guardar("1/" + "c" * 32 + ".jpg", b"x")
+    assert pedidas[0].get_header("Apikey") == llave
+    assert (pedidas[0].get_header("Authorization") is not None) is con_bearer
+
+
+def test_supabase_caido_es_503_y_no_encontrado_es_404(app, monkeypatch):
+    import urllib.error
+
+    from app.services import almacen as mod
+
+    cliente = mod.AlmacenSupabase("https://abc.supabase.co", "k", "b")
+    clave = "1/" + "b" * 32 + ".jpg"
+
+    def caido(req, timeout):
+        raise urllib.error.URLError("sin red")
+
+    def no_existe(req, timeout):
+        raise urllib.error.HTTPError(req.full_url, 400, "x", {}, io.BytesIO(b'{"error":"not_found"}'))
+
+    with app.app_context():
+        monkeypatch.setattr(mod.urllib.request, "urlopen", caido)
+        with pytest.raises(mod.AlmacenNoDisponible):
+            cliente.leer(clave)
+        monkeypatch.setattr(mod.urllib.request, "urlopen", no_existe)
+        with pytest.raises(mod.ArchivoNoEncontrado):
+            cliente.leer(clave)
+
+
+def test_claves_de_archivo_raras_se_rechazan(app):
+    from app.services.almacen import AlmacenLocal
+
+    local = AlmacenLocal(app.config["LOCAL_STORAGE_DIR"])
+    for clave in ("../../etc/passwd", "1/../../x.jpg", "abc.jpg", "1/ABC.jpg"):
+        with pytest.raises(ValueError):
+            local.leer(clave)
+
+
+def test_foto_girada_por_el_celular_se_endereza():
+    from app.services.imagenes import procesar_foto
+
+    exif = Image.Exif()
+    exif[0x0112] = 6  # Orientation: rotada 90° (foto vertical guardada acostada)
+    resultado = Image.open(io.BytesIO(procesar_foto(_foto(1200, 900, exif=exif), "documento")))
+    assert resultado.size == (900, 1200)

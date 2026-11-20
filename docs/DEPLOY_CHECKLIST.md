@@ -57,6 +57,19 @@ TEST_DATABASE_URL="postgresql://postgres:TU_PASSWORD@localhost:5432/handball_cup
       todas las tablas. **Toda tabla nueva** necesita en su migración un
       `ALTER TABLE public.<tabla> ENABLE ROW LEVEL SECURITY` (solo en Postgres).
 
+### 1.1 Bucket de fotos de la inscripción (Storage)
+
+- [ ] En cada proyecto: **Storage → New bucket**, nombre `inscripciones`,
+      **Public bucket APAGADO** (privado). Guarda fotos de documentos de
+      menores: nunca público.
+- [ ] Límite de tamaño del bucket: 2 MB (las fotos llegan ya achicadas a
+      ~50-300 KB) y tipos permitidos `image/jpeg`.
+- [ ] En Render: `SUPABASE_URL` (`https://<ref>.supabase.co`) y
+      `SUPABASE_SERVICE_KEY` (Settings → API Keys → llave **secreta**). Esa
+      llave salta RLS: va solo en el backend, **nunca** en Vercel.
+- [ ] Respaldo: `pg_dump` no incluye los archivos de Storage. Antes de borrar
+      un proyecto o al cerrar el torneo, descargar el bucket.
+
 > **No uses la «Direct connection».** En Supabase es solo IPv6 y Render solo
 > sale por IPv4: el deploy falla al conectar. El *Transaction pooler* (puerto
 > 6543) tampoco tiene IPv4 gratis. El Session pooler sí, sin costo.

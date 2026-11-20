@@ -8,7 +8,7 @@ from flask import current_app
 from sqlalchemy import func
 
 from app.extensions import db
-from app.models import Planillero, Usuario
+from app.models import Inscripcion, Planillero, Usuario
 from app.utils.errors import ConflictError, NotFoundError
 
 
@@ -89,6 +89,11 @@ def update_usuario(usuario_id, data):
 
 def delete_usuario(usuario_id):
     usuario = get_usuario_or_404(usuario_id)
+    if Inscripcion.query.filter_by(delegado_id=usuario.id).count():
+        raise ConflictError(
+            f"«{usuario.nombre}» tiene equipos inscritos. "
+            "Desactiva la cuenta en vez de borrarla para no perder esas inscripciones."
+        )
     db.session.delete(usuario)
     db.session.commit()
 

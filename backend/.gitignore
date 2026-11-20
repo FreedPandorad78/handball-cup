@@ -18,6 +18,9 @@ venv/
 # Backups de base de datos
 backups/
 
+# Archivos subidos en desarrollo (fotos de la inscripción, ver services/almacen.py)
+instance/
+
 # Bases de datos locales
 *.db
 *.sqlite3

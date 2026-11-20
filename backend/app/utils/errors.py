@@ -78,6 +78,14 @@ def register_error_handlers(app):
             "Método no permitido", status_code=405, code="METHOD_NOT_ALLOWED"
         ).to_response()
 
+    @app.errorhandler(413)
+    def handle_413(error):
+        return APIError(
+            "El archivo es demasiado grande. El máximo es 10 MB.",
+            status_code=413,
+            code="PAYLOAD_TOO_LARGE",
+        ).to_response()
+
     @app.errorhandler(500)
     def handle_500(error):
         return APIError().to_response()

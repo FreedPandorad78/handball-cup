@@ -9,6 +9,14 @@ from .actividad import ActividadAgenda
 from .planillero import PartidoPlanillero, Planillero, RolMesaEnum
 from .transmision import Transmision
 from .usuario import RolUsuarioEnum, Usuario
+from .inscripcion import (
+    ConfigInscripcion,
+    EstadoInscripcionEnum,
+    Inscripcion,
+    InscripcionPersona,
+    TipoDocumentoEnum,
+    TipoPersonaEnum,
+)
 
 __all__ = [
     "Equipo",
@@ -26,4 +34,10 @@ __all__ = [
     "Transmision",
     "Usuario",
     "RolUsuarioEnum",
+    "ConfigInscripcion",
+    "EstadoInscripcionEnum",
+    "Inscripcion",
+    "InscripcionPersona",
+    "TipoDocumentoEnum",
+    "TipoPersonaEnum",
 ]

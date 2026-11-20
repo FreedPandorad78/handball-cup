@@ -292,6 +292,44 @@ El login prueba en orden admin → planillero → cuenta, así que el usuario es
 **único entre las tres fuentes** (`usuario_service.validar_username_libre`).
 Las cuentas de `usuarios` se guardan y se comparan en minúscula.
 
+## Inscripción de equipos (entrenadores)
+
+Los entrenadores crean su propia cuenta (rol `DELEGADO`) con el **código del
+torneo** y arman la inscripción de sus equipos. Nada pasa al torneo hasta que
+un organizador la aprueba (fase D).
+
+| Ruta | Quién | Para qué |
+| --- | --- | --- |
+| `GET /inscripcion/estado` | público | `{abiertas}`: mostrar o no el botón. Nunca el código |
+| `POST /inscripcion/registro` | público | crea la cuenta del entrenador y devuelve su token (entra directo) |
+| `GET/PUT /inscripcion/config` | gestión | abrir/cerrar y cambiar el código |
+| `GET /inscripciones` | entrenador (las suyas), gestión (todas) | lista con progreso y `faltantes` |
+| `POST /inscripciones` | entrenador | abre una inscripción en BORRADOR |
+| `GET/PUT/DELETE /inscripciones/:id` | dueño o gestión | ver, renombrar, borrar (solo BORRADOR) |
+| `POST /inscripciones/:id/personas` · `PUT/DELETE …/personas/:pid` | dueño o gestión | jugadores, entrenador y asistentes |
+| `PUT/GET …/personas/:pid/fotos/cara\|documento` | dueño o gestión | subir (multipart `foto`) o ver una foto |
+| `POST /inscripciones/:id/enviar` | dueño o gestión | `{acepta_politica: true}` → ENVIADA |
+
+Reglas: máximo 16 jugadores, 2 asistentes y 1 entrenador; mínimo 7 jugadores
+para enviar (`MIN_JUGADORES_INSCRIPCION`, por confirmar con la organización);
+camiseta y documento únicos dentro del equipo; nombre de equipo único por
+categoría (sin importar tildes ni mayúsculas). Solo se edita en BORRADOR u
+OBSERVADA; una OBSERVADA se puede reenviar aunque ya hayan cerrado.
+
+**Privacidad.** Las tablas `inscripciones` e `inscripcion_personas` (documento,
+fecha de nacimiento, claves de fotos) no se exponen en ninguna ruta pública.
+Una inscripción ajena responde 404, no 403. Las fotos viven en un bucket
+**privado** y el backend las entrega con `Cache-Control: private, no-store`
+después de revisar permisos; cada vista de un documento queda en el log.
+Antes de guardarse, cada foto se reabre y se vuelve a guardar como JPEG nuevo
+(`services/imagenes.py`): se achica, se endereza y pierde todos los metadatos,
+incluida la ubicación GPS.
+
+**Almacenamiento** (`services/almacen.py`): carpeta local en desarrollo y tests,
+Supabase Storage en staging/producción (`SUPABASE_URL`, `SUPABASE_SERVICE_KEY`,
+`SUPABASE_BUCKET`). Si faltan, la app arranca igual y solo las fotos dan 503.
+`pg_dump` **no** respalda estos archivos: hay que respaldar el bucket aparte.
+
 ### Revocar la sesión de un planillero o de una cuenta
 
 `activo` se revisa en **cada petición**, no solo al hacer login

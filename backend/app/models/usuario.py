@@ -29,6 +29,12 @@ class Usuario(db.Model):
         db.Enum(RolUsuarioEnum, native_enum=False, length=20), nullable=False
     )
     activo = db.Column(db.Boolean, nullable=False, default=True, server_default="1")
+    # WhatsApp de contacto (lo pide el registro de entrenadores).
+    telefono = db.Column(db.String(30), nullable=True)
+    # Aceptación de la política de privacidad al registrarse solo (las cuentas
+    # que crea el admin no pasan por ahí y quedan en NULL).
+    politica_version = db.Column(db.String(20), nullable=True)
+    politica_aceptada_at = db.Column(db.DateTime(timezone=True), nullable=True)
     created_at = db.Column(
         db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
     )
@@ -53,6 +59,7 @@ class Usuario(db.Model):
             "username": self.username,
             "rol": self.rol.value if hasattr(self.rol, "value") else self.rol,
             "activo": self.activo,
+            "telefono": self.telefono,
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }

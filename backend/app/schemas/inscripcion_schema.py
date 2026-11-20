@@ -1,0 +1,236 @@
+"""Validación de la inscripción. Los mensajes los lee el entrenador: van en
+lenguaje simple y dicen qué hacer, no solo qué está mal."""
+
+import re
+from datetime import date
+
+from app.models.inscripcion import TipoDocumentoEnum, TipoPersonaEnum
+from app.schemas import require_json
+from app.utils.constants import CATEGORIAS_VALIDAS, MIN_PASSWORD_PLANILLERO
+from app.utils.errors import ValidationError
+
+TIPOS_DOCUMENTO = [t.value for t in TipoDocumentoEnum]
+TIPOS_PERSONA = [t.value for t in TipoPersonaEnum]
+FOTOS_VALIDAS = ("cara", "documento")
+
+_CORREO = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_DOCUMENTO = re.compile(r"^[A-Z0-9]{4,20}$")
+MAX_CAMISETA = 99
+EDAD_MAXIMA = 90  # solo para atajar fechas mal escritas (p. ej. año 1900)
+
+
+def _texto(data, campo, errors, *, obligatorio=True, minimo=1, maximo=150, etiqueta=None):
+    valor = data.get(campo)
+    etiqueta = etiqueta or campo
+    if valor is None or (isinstance(valor, str) and not valor.strip()):
+        if obligatorio:
+            errors[campo] = f"Escribe {etiqueta}."
+        return None
+    if not isinstance(valor, str):
+        errors[campo] = f"{etiqueta.capitalize()} no es válido."
+        return None
+    limpio = " ".join(valor.split())
+    if len(limpio) < minimo:
+        errors[campo] = f"{etiqueta.capitalize()} es muy corto."
+    elif len(limpio) > maximo:
+        errors[campo] = f"{etiqueta.capitalize()} no puede pasar de {maximo} caracteres."
+    else:
+        return limpio
+    return None
+
+
+def _lanzar_si_hay(errors):
+    if errors:
+        raise ValidationError(details=errors)
+
+
+# --- Registro del entrenador -------------------------------------------------
+
+
+def normalizar_telefono(valor):
+    """Deja «+» y dígitos: «300 123 4567» -> «3001234567»."""
+    if not isinstance(valor, str):
+        return None
+    limpio = re.sub(r"[^\d+]", "", valor.strip())
+    digitos = limpio.lstrip("+")
+    if not digitos.isdigit() or not 7 <= len(digitos) <= 15 or "+" in digitos:
+        return None
+    return limpio
+
+
+def validate_registro(data):
+    data = require_json(data)
+    errors = {}
+    cleaned = {}
+
+    nombre = _texto(data, "nombre", errors, minimo=3, etiqueta="tu nombre completo")
+    if nombre:
+        cleaned["nombre"] = nombre
+
+    telefono = normalizar_telefono(data.get("telefono"))
+    if telefono is None:
+        errors["telefono"] = "Escribe tu número de WhatsApp (solo números)."
+    else:
+        cleaned["telefono"] = telefono
+
+    correo = (data.get("correo") or "").strip().lower() if isinstance(data.get("correo"), str) else ""
+    if not _CORREO.match(correo) or len(correo) > 80:
+        errors["correo"] = "Escribe un correo válido, por ejemplo nombre@gmail.com."
+    else:
+        cleaned["correo"] = correo
+
+    password = data.get("password")
+    if not isinstance(password, str) or len(password) < MIN_PASSWORD_PLANILLERO:
+        errors["password"] = f"La contraseña debe tener al menos {MIN_PASSWORD_PLANILLERO} caracteres."
+    else:
+        cleaned["password"] = password
+
+    codigo = data.get("codigo")
+    if not isinstance(codigo, str) or not codigo.strip():
+        errors["codigo"] = "Escribe el código del torneo que te dio la organización."
+    else:
+        cleaned["codigo"] = codigo
+
+    if data.get("acepta_politica") is not True:
+        errors["acepta_politica"] = "Debes aceptar la política de privacidad para continuar."
+
+    _lanzar_si_hay(errors)
+    return cleaned
+
+
+# --- Configuración (abrir/cerrar, código) ------------------------------------
+
+
+def validate_config(data):
+    data = require_json(data)
+    errors, cleaned = {}, {}
+    if "abiertas" in data:
+        if not isinstance(data["abiertas"], bool):
+            errors["abiertas"] = "Debe ser verdadero o falso."
+        else:
+            cleaned["abiertas"] = data["abiertas"]
+    if "codigo" in data:
+        codigo = data["codigo"]
+        if codigo is None or (isinstance(codigo, str) and not codigo.strip()):
+            cleaned["codigo"] = None
+        elif not isinstance(codigo, str) or not re.match(r"^[A-Za-z0-9-]{4,40}$", codigo.strip()):
+            errors["codigo"] = "El código lleva de 4 a 40 letras, números o guiones, sin espacios."
+        else:
+            cleaned["codigo"] = codigo.strip()
+    if "anio_edicion" in data:
+        anio = data["anio_edicion"]
+        if anio is not None and (not isinstance(anio, int) or not 2000 <= anio <= 2100):
+            errors["anio_edicion"] = "Año inválido."
+        else:
+            cleaned["anio_edicion"] = anio
+    _lanzar_si_hay(errors)
+    if not cleaned:
+        raise ValidationError(details={"_": "No se enviaron campos para actualizar"})
+    return cleaned
+
+
+# --- Inscripción (equipo) ----------------------------------------------------
+
+
+def validate_inscripcion(data, partial=False):
+    data = require_json(data)
+    errors, cleaned = {}, {}
+    if "nombre_equipo" in data or not partial:
+        nombre = _texto(data, "nombre_equipo", errors, minimo=2, maximo=100, etiqueta="el nombre del equipo")
+        if nombre:
+            cleaned["nombre_equipo"] = nombre
+    if "categoria" in data or not partial:
+        if data.get("categoria") not in CATEGORIAS_VALIDAS:
+            errors["categoria"] = "Elige la categoría del equipo."
+        else:
+            cleaned["categoria"] = data["categoria"]
+    _lanzar_si_hay(errors)
+    if partial and not cleaned:
+        raise ValidationError(details={"_": "No se enviaron campos para actualizar"})
+    return cleaned
+
+
+# --- Personas (jugador, entrenador, asistente) --------------------------------
+
+
+def normalizar_documento(valor):
+    """«1.020.345-6» -> «10203456»: para comparar sin depender de cómo se tipeó."""
+    if valor is None:
+        return ""
+    return re.sub(r"[\s.\-]", "", str(valor)).upper()
+
+
+def _fecha_nacimiento(valor, errors):
+    if not isinstance(valor, str):
+        errors["fecha_nacimiento"] = "Elige la fecha de nacimiento."
+        return None
+    try:
+        fecha = date.fromisoformat(valor)
+    except ValueError:
+        errors["fecha_nacimiento"] = "La fecha de nacimiento no es válida."
+        return None
+    hoy = date.today()
+    if fecha >= hoy:
+        errors["fecha_nacimiento"] = "La fecha de nacimiento no puede ser hoy ni en el futuro."
+    elif hoy.year - fecha.year > EDAD_MAXIMA:
+        errors["fecha_nacimiento"] = "Revisa el año de nacimiento."
+    else:
+        return fecha
+    return None
+
+
+def validate_persona(data, tipo_actual=None):
+    """Alta (tipo_actual=None) o edición parcial de una persona.
+
+    En la edición el tipo no cambia: un jugador no se vuelve asistente; se
+    borra y se agrega de nuevo.
+    """
+    data = require_json(data)
+    partial = tipo_actual is not None
+    errors, cleaned = {}, {}
+
+    tipo = tipo_actual
+    if not partial:
+        tipo = data.get("tipo")
+        if tipo not in TIPOS_PERSONA:
+            errors["tipo"] = "Indica si es jugador, entrenador o asistente."
+        else:
+            cleaned["tipo"] = tipo
+
+    if "nombre" in data or not partial:
+        nombre = _texto(data, "nombre", errors, minimo=3, etiqueta="el nombre completo")
+        if nombre:
+            cleaned["nombre"] = nombre
+
+    if "tipo_documento" in data or not partial:
+        if data.get("tipo_documento") not in TIPOS_DOCUMENTO:
+            errors["tipo_documento"] = "Elige el tipo de documento."
+        else:
+            cleaned["tipo_documento"] = data["tipo_documento"]
+
+    if "numero_documento" in data or not partial:
+        numero = normalizar_documento(data.get("numero_documento"))
+        if not _DOCUMENTO.match(numero):
+            errors["numero_documento"] = "Escribe el número del documento (solo letras y números)."
+        else:
+            cleaned["numero_documento"] = numero
+
+    if "fecha_nacimiento" in data or not partial:
+        fecha = _fecha_nacimiento(data.get("fecha_nacimiento"), errors)
+        if fecha:
+            cleaned["fecha_nacimiento"] = fecha
+
+    es_jugador = tipo == TipoPersonaEnum.JUGADOR.value
+    if es_jugador and ("numero_camiseta" in data or not partial):
+        numero = data.get("numero_camiseta")
+        if isinstance(numero, bool) or not isinstance(numero, int) or not 1 <= numero <= MAX_CAMISETA:
+            errors["numero_camiseta"] = f"Escribe el número de camiseta (de 1 a {MAX_CAMISETA})."
+        else:
+            cleaned["numero_camiseta"] = numero
+    elif not es_jugador and data.get("numero_camiseta") is not None:
+        errors["numero_camiseta"] = "Solo los jugadores llevan número de camiseta."
+
+    _lanzar_si_hay(errors)
+    if partial and not cleaned:
+        raise ValidationError(details={"_": "No se enviaron campos para actualizar"})
+    return cleaned
