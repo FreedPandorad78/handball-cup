@@ -29,7 +29,7 @@ const TOPE: Record<TipoPersona, number> = {
 };
 
 function articulo(tipo: TipoPersona) {
-  return tipo === "JUGADOR" ? "un jugador" : tipo === "ENTRENADOR" ? "tus datos" : "un asistente";
+  return tipo === "JUGADOR" ? "un jugador" : tipo === "ENTRENADOR" ? "los datos del entrenador" : "un asistente";
 }
 
 /**
@@ -42,12 +42,15 @@ export function PersonaModal({
   estado,
   onEstado,
   onCambio,
+  organizador = false,
 }: {
   inscripcion: Inscripcion;
   estado: ModoPersona;
   onEstado: (estado: ModoPersona | null) => void;
   /** Vuelve a pedir la inscripción después de guardar algo. */
   onCambio: () => Promise<void>;
+  /** Lo usa la organización: el entrenador no es «tú». */
+  organizador?: boolean;
 }) {
   const cerrar = () => onEstado(null);
   const persona: Persona | undefined =
@@ -86,7 +89,7 @@ export function PersonaModal({
     return (
       <Modal
         open
-        title={tipo === "ENTRENADOR" ? "Tus datos de entrenador" : `Agregar ${etiqueta}`}
+        title={tipo === "ENTRENADOR" ? (organizador ? "Datos del entrenador" : "Tus datos de entrenador") : `Agregar ${etiqueta}`}
         onClose={cerrar}
       >
         <PersonaForm
@@ -134,7 +137,7 @@ export function PersonaModal({
     <Modal open title={`Editar a ${p.nombre}`} onClose={cerrar}>
       {p.observacion && (
         <p className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          <span className="font-semibold">La organización dice: </span>
+          <span className="font-semibold">{organizador ? "Se le pidió: " : "La organización dice: "}</span>
           {p.observacion}
         </p>
       )}

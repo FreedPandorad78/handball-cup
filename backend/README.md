@@ -296,7 +296,7 @@ Las cuentas de `usuarios` se guardan y se comparan en minúscula.
 
 Los entrenadores crean su propia cuenta (rol `DELEGADO`) con el **código del
 torneo** y arman la inscripción de sus equipos. Nada pasa al torneo hasta que
-un organizador la aprueba (fase D).
+un organizador la aprueba.
 
 | Ruta | Quién | Para qué |
 | --- | --- | --- |
@@ -304,17 +304,29 @@ un organizador la aprueba (fase D).
 | `POST /inscripcion/registro` | público | crea la cuenta del entrenador y devuelve su token (entra directo) |
 | `GET/PUT /inscripcion/config` | gestión | abrir/cerrar y cambiar el código |
 | `GET /inscripciones` | entrenador (las suyas), gestión (todas) | lista con progreso y `faltantes` |
-| `POST /inscripciones` | entrenador | abre una inscripción en BORRADOR |
+| `POST /inscripciones` | entrenador, gestión (con `delegado_id`) | abre una inscripción en BORRADOR |
+| `GET /inscripcion/entrenadores` | gestión | cuentas de entrenador, para inscribir a nombre de uno |
 | `GET/PUT/DELETE /inscripciones/:id` | dueño o gestión | ver, renombrar, borrar (solo BORRADOR) |
 | `POST /inscripciones/:id/personas` · `PUT/DELETE …/personas/:pid` | dueño o gestión | jugadores, entrenador y asistentes |
 | `PUT/GET …/personas/:pid/fotos/cara\|documento` | dueño o gestión | subir (multipart `foto`) o ver una foto |
 | `POST /inscripciones/:id/enviar` | dueño o gestión | `{acepta_politica: true}` → ENVIADA |
+| `POST /inscripciones/:id/observar` | gestión | `{observacion, personas: [{id, observacion}]}` → OBSERVADA |
+| `POST /inscripciones/:id/aprobar` | gestión | `{grupo?}` → APROBADA: crea el `Equipo` y sus `Jugador` |
 
 Reglas: máximo 16 jugadores, 2 asistentes y 1 entrenador; mínimo 7 jugadores
 para enviar (`MIN_JUGADORES_INSCRIPCION`, por confirmar con la organización);
 camiseta y documento únicos dentro del equipo; nombre de equipo único por
-categoría (sin importar tildes ni mayúsculas). Solo se edita en BORRADOR u
-OBSERVADA; una OBSERVADA se puede reenviar aunque ya hayan cerrado.
+categoría (sin importar tildes ni mayúsculas). El entrenador solo edita en
+BORRADOR u OBSERVADA; una OBSERVADA se puede reenviar aunque ya hayan cerrado.
+La gestión además corrige una ENVIADA durante la revisión, e inscribe o envía
+a nombre de un entrenador aunque estén cerradas. APROBADA no se edita.
+
+**Revisión.** Aprobar pasa al torneo solo el nombre del equipo y el nombre y la
+camiseta de cada jugador; documentos, fechas y fotos se quedan en la
+inscripción. Si ya hay un equipo real con ese nombre en la categoría (p. ej.
+cargado por Excel), no aprueba (409). Para la gestión, `GET /inscripciones` y
+`GET /inscripciones/:id` traen `alertas`: documentos que también aparecen en
+otra inscripción. Avisan, no bloquean.
 
 **Privacidad.** Las tablas `inscripciones` e `inscripcion_personas` (documento,
 fecha de nacimiento, claves de fotos) no se exponen en ninguna ruta pública.

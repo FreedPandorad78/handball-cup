@@ -33,16 +33,11 @@ function Ejemplo({ tipo }: { tipo: TipoFoto }) {
   );
 }
 
-/** La miniatura de una foto guardada. Se baja con el token (no hay URL pública). */
-function Miniatura({
-  inscripcionId,
-  persona,
-  tipo,
-}: {
-  inscripcionId: number;
-  persona: Persona;
-  tipo: TipoFoto;
-}) {
+/**
+ * URL local (blob) de una foto guardada. Se baja con el token: no hay URL
+ * pública. `null` mientras carga; `fallo` si no se pudo bajar.
+ */
+export function useFotoUrl(inscripcionId: number, persona: Persona, tipo: TipoFoto) {
   const [url, setUrl] = useState<string | null>(null);
   const [fallo, setFallo] = useState(false);
   // updated_at cambia con cada subida: así se baja la foto nueva y no la vieja.
@@ -66,6 +61,20 @@ function Miniatura({
     };
   }, [inscripcionId, persona.id, tipo, version]);
 
+  return { url, fallo };
+}
+
+/** La miniatura de una foto guardada. */
+function Miniatura({
+  inscripcionId,
+  persona,
+  tipo,
+}: {
+  inscripcionId: number;
+  persona: Persona;
+  tipo: TipoFoto;
+}) {
+  const { url, fallo } = useFotoUrl(inscripcionId, persona, tipo);
   if (fallo) {
     return <span className="px-2 text-center text-xs text-navy/50">Foto guardada ✓</span>;
   }

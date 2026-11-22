@@ -6,8 +6,15 @@ Quién ve qué:
   - La gestión (ADMIN, ORGANIZADOR) ve todas y puede corregirlas (plan B para
     el entrenador que no se las arregla con el celular).
 
-Cuándo se puede editar: solo en BORRADOR («Sin enviar») u OBSERVADA («Hay que
-corregir algo»). Una vez ENVIADA queda congelada hasta que la revisen.
+Cuándo se puede editar: el entrenador, solo en BORRADOR («Sin enviar») u
+OBSERVADA («Hay que corregir algo»); una vez ENVIADA le queda congelada hasta
+que la revisen. La gestión además puede corregir una ENVIADA durante la
+revisión (un error de tipeo no amerita devolvérsela). APROBADA no la toca nadie:
+desde ahí manda el `Equipo` que se creó.
+
+Revisión (fase D): la gestión APRUEBA una ENVIADA (se crean el `Equipo` y sus
+`Jugador`, lo único público) u OBSERVA (vuelve al entrenador con lo que debe
+corregir, en general y por persona).
 """
 
 import hmac
@@ -20,9 +27,11 @@ from sqlalchemy.exc import IntegrityError
 from app.extensions import db
 from app.models import (
     ConfigInscripcion,
+    Equipo,
     EstadoInscripcionEnum,
     Inscripcion,
     InscripcionPersona,
+    Jugador,
     RolUsuarioEnum,
     TipoPersonaEnum,
     Usuario,
@@ -183,9 +192,12 @@ def get_inscripcion(actor, inscripcion_id, *, bloquear=False):
     return inscripcion
 
 
-def _exigir_editable(inscripcion):
+def _exigir_editable(inscripcion, actor=None):
+    """`actor` de la gestión: también puede corregir una ENVIADA (en revisión)."""
+    estado = _valor(inscripcion.estado)
+    if actor and actor["gestion"] and estado == EstadoInscripcionEnum.ENVIADA.value:
+        return
     if not inscripcion.editable:
-        estado = _valor(inscripcion.estado)
         if estado == EstadoInscripcionEnum.ENVIADA.value:
             raise ConflictError(
                 "La inscripción ya fue enviada y está en revisión. "
@@ -211,7 +223,86 @@ def listar(actor, estado=None, categoria=None):
     if categoria:
         query = query.filter(Inscripcion.categoria == categoria)
     filas = query.order_by(Inscripcion.categoria, Inscripcion.nombre_equipo).all()
-    return [i.to_dict(incluir_personas=False) for i in filas]
+    datos = [i.to_dict(incluir_personas=False) for i in filas]
+    if actor["gestion"]:
+        repetidos = _documentos_repetidos()
+        for fila, inscripcion in zip(datos, filas):
+            fila["alertas"] = sum(
+                1 for p in inscripcion.personas if p.numero_documento in repetidos
+            )
+    return datos
+
+
+def detalle(actor, inscripcion_id):
+    """La inscripción completa; a la gestión, con las alertas de revisión."""
+    inscripcion = get_inscripcion(actor, inscripcion_id)
+    data = inscripcion.to_dict()
+    if actor["gestion"]:
+        data["alertas"] = alertas(inscripcion)
+    return data
+
+
+# --- Alertas de revisión ----------------------------------------------------------
+
+
+def _documentos_repetidos():
+    """Números de documento que aparecen en más de una inscripción.
+
+    Se compara solo el número (ya normalizado), no el tipo: el mismo niño puede
+    estar con TI en un equipo y con RC en otro por error.
+    """
+    filas = (
+        db.session.query(InscripcionPersona.numero_documento, InscripcionPersona.inscripcion_id)
+        .distinct()
+        .all()
+    )
+    vistos = {}
+    for numero, inscripcion_id in filas:
+        vistos.setdefault(numero, set()).add(inscripcion_id)
+    return {numero for numero, ids in vistos.items() if len(ids) > 1}
+
+
+def _categoria_legible(categoria):
+    return _valor(categoria).replace("_", " ").capitalize()
+
+
+def alertas(inscripcion):
+    """Lo que el organizador debería mirar dos veces antes de aprobar.
+
+    No bloquean: puede haber una explicación (p. ej. el entrenador que dirige
+    dos equipos). Hoy: documentos que también están en otra inscripción.
+    """
+    numeros = {p.numero_documento for p in inscripcion.personas}
+    if not numeros:
+        return []
+    otras = (
+        InscripcionPersona.query.join(Inscripcion)
+        .filter(
+            InscripcionPersona.numero_documento.in_(numeros),
+            InscripcionPersona.inscripcion_id != inscripcion.id,
+        )
+        .order_by(Inscripcion.nombre_equipo, InscripcionPersona.id)
+        .all()
+    )
+    resultado = []
+    for persona in inscripcion.personas:
+        for otra in otras:
+            if otra.numero_documento != persona.numero_documento:
+                continue
+            equipo = otra.inscripcion
+            resultado.append(
+                {
+                    "persona_id": persona.id,
+                    "tipo": "DOCUMENTO_REPETIDO",
+                    "otra_inscripcion_id": equipo.id,
+                    "mensaje": (
+                        f"{persona.nombre}: el documento {persona.numero_documento} también está en "
+                        f"«{equipo.nombre_equipo}» ({_categoria_legible(equipo.categoria)}), "
+                        f"a nombre de {otra.nombre}."
+                    ),
+                }
+            )
+    return resultado
 
 
 def _validar_nombre_libre(nombre, categoria, excluir_id=None):
@@ -226,20 +317,65 @@ def _validar_nombre_libre(nombre, categoria, excluir_id=None):
             )
 
 
-def crear(actor, data):
-    """Abre una inscripción nueva del entrenador `actor` (la ruta solo deja
-    entrar a DELEGADO; crear a nombre de otro es de la fase D)."""
-    if not inscripciones_abiertas():
-        raise InscripcionesCerradas()
-    cuantas = Inscripcion.query.filter_by(delegado_id=actor["usuario_id"]).count()
-    if cuantas >= MAX_INSCRIPCIONES_POR_DELEGADO:
-        raise ConflictError(
-            f"Una cuenta puede inscribir hasta {MAX_INSCRIPCIONES_POR_DELEGADO} equipos. "
-            "Si necesitas más, escríbele a la organización."
-        )
+def listar_entrenadores():
+    """Cuentas de entrenador, para que la gestión inscriba a nombre de uno."""
+    cuentas = (
+        Usuario.query.filter(Usuario.rol == RolUsuarioEnum.DELEGADO)
+        .order_by(Usuario.nombre)
+        .all()
+    )
+    cuantas = dict(
+        db.session.query(Inscripcion.delegado_id, db.func.count(Inscripcion.id))
+        .group_by(Inscripcion.delegado_id)
+        .all()
+    )
+    return [
+        {
+            "id": u.id,
+            "nombre": u.nombre,
+            "correo": u.username,
+            "telefono": u.telefono,
+            "activo": u.activo,
+            "total_inscripciones": cuantas.get(u.id, 0),
+        }
+        for u in cuentas
+    ]
+
+
+def _entrenador_para(delegado_id):
+    if isinstance(delegado_id, bool) or not isinstance(delegado_id, int):
+        raise ValidationError(details={"delegado_id": "Elige el entrenador del equipo."})
+    usuario = db.session.get(Usuario, delegado_id)
+    if usuario is None or _valor(usuario.rol) != RolUsuarioEnum.DELEGADO.value:
+        raise ValidationError(details={"delegado_id": "Esa cuenta no es de un entrenador."})
+    if not usuario.activo:
+        raise ValidationError(details={"delegado_id": "La cuenta de ese entrenador está desactivada."})
+    return usuario
+
+
+def crear(actor, data, delegado_id=None):
+    """Abre una inscripción nueva en BORRADOR.
+
+    El entrenador la abre para sí mismo, con las inscripciones abiertas y
+    hasta el tope de equipos. La gestión la abre a nombre de un entrenador
+    (`delegado_id`) aunque estén cerradas: es el plan B para quien no se las
+    arregla solo, o para el que llegó tarde con permiso de la organización.
+    """
+    if actor["gestion"]:
+        dueno_id = _entrenador_para(delegado_id).id
+    else:
+        if not inscripciones_abiertas():
+            raise InscripcionesCerradas()
+        dueno_id = actor["usuario_id"]
+        cuantas = Inscripcion.query.filter_by(delegado_id=dueno_id).count()
+        if cuantas >= MAX_INSCRIPCIONES_POR_DELEGADO:
+            raise ConflictError(
+                f"Una cuenta puede inscribir hasta {MAX_INSCRIPCIONES_POR_DELEGADO} equipos. "
+                "Si necesitas más, escríbele a la organización."
+            )
     _validar_nombre_libre(data["nombre_equipo"], data["categoria"])
     inscripcion = Inscripcion(
-        delegado_id=actor["usuario_id"],
+        delegado_id=dueno_id,
         nombre_equipo=data["nombre_equipo"],
         categoria=data["categoria"],
         estado=EstadoInscripcionEnum.BORRADOR,
@@ -251,7 +387,7 @@ def crear(actor, data):
 
 def actualizar(actor, inscripcion_id, data):
     inscripcion = get_inscripcion(actor, inscripcion_id)
-    _exigir_editable(inscripcion)
+    _exigir_editable(inscripcion, actor)
     nombre = data.get("nombre_equipo", inscripcion.nombre_equipo)
     categoria = data.get("categoria", _valor(inscripcion.categoria))
     _validar_nombre_libre(nombre, categoria, excluir_id=inscripcion.id)
@@ -277,9 +413,10 @@ def enviar(actor, inscripcion_id, acepta_politica):
     inscripcion = get_inscripcion(actor, inscripcion_id)
     _exigir_editable(inscripcion)
     # Una OBSERVADA se puede reenviar aunque ya hayan cerrado: es una
-    # corrección que pidió la organización, no una inscripción nueva.
+    # corrección que pidió la organización, no una inscripción nueva. La
+    # gestión, que es la que decide las fechas, también puede enviar cerradas.
     es_correccion = _valor(inscripcion.estado) == EstadoInscripcionEnum.OBSERVADA.value
-    if not es_correccion and not inscripciones_abiertas():
+    if not es_correccion and not actor["gestion"] and not inscripciones_abiertas():
         raise InscripcionesCerradas()
     faltan = inscripcion.faltantes()
     if faltan:
@@ -343,7 +480,7 @@ def _commit_con_unicos():
 
 def agregar_persona(actor, inscripcion_id, data):
     inscripcion = get_inscripcion(actor, inscripcion_id, bloquear=True)
-    _exigir_editable(inscripcion)
+    _exigir_editable(inscripcion, actor)
     _validar_cupo(inscripcion, data["tipo"])
     _validar_unicos(inscripcion, data)
     persona = InscripcionPersona(inscripcion=inscripcion, **data)
@@ -354,7 +491,7 @@ def agregar_persona(actor, inscripcion_id, data):
 
 def actualizar_persona(actor, inscripcion_id, persona_id, payload):
     inscripcion = get_inscripcion(actor, inscripcion_id)
-    _exigir_editable(inscripcion)
+    _exigir_editable(inscripcion, actor)
     persona = get_persona(inscripcion, persona_id)
     # Se valida acá y no en la ruta porque las reglas dependen del tipo de la
     # persona (solo el jugador lleva camiseta), que recién se conoce ahora.
@@ -372,7 +509,7 @@ def actualizar_persona(actor, inscripcion_id, persona_id, payload):
 
 def eliminar_persona(actor, inscripcion_id, persona_id):
     inscripcion = get_inscripcion(actor, inscripcion_id)
-    _exigir_editable(inscripcion)
+    _exigir_editable(inscripcion, actor)
     persona = get_persona(inscripcion, persona_id)
     claves = [getattr(persona, col) for col in COLUMNA_FOTO.values()]
     inscripcion.personas.remove(persona)
@@ -385,7 +522,7 @@ def eliminar_persona(actor, inscripcion_id, persona_id):
 
 def subir_foto(actor, inscripcion_id, persona_id, tipo, contenido):
     inscripcion = get_inscripcion(actor, inscripcion_id)
-    _exigir_editable(inscripcion)
+    _exigir_editable(inscripcion, actor)
     persona = get_persona(inscripcion, persona_id)
     jpeg = procesar_foto(contenido, tipo)
 
@@ -410,3 +547,98 @@ def leer_foto(actor, inscripcion_id, persona_id, tipo):
         raise NotFoundError("Esta persona todavía no tiene esa foto")
     return almacen_mod.almacen().leer(clave)
 
+
+
+# --- Revisión (gestión) -------------------------------------------------------------
+
+
+def _exigir_enviada(inscripcion, accion):
+    if _valor(inscripcion.estado) != EstadoInscripcionEnum.ENVIADA.value:
+        textos = {
+            EstadoInscripcionEnum.BORRADOR.value: "el entrenador todavía no la ha enviado",
+            EstadoInscripcionEnum.OBSERVADA.value: "está esperando que el entrenador la corrija",
+            EstadoInscripcionEnum.APROBADA.value: "ya fue aprobada",
+        }
+        raise ConflictError(
+            f"No se puede {accion}: {textos.get(_valor(inscripcion.estado), 'no está en revisión')}."
+        )
+
+
+def _marcar_revisada(inscripcion, revisor):
+    inscripcion.revisada_at = _ahora()
+    inscripcion.revisada_por = (revisor or "")[:80] or None
+
+
+def observar(actor, inscripcion_id, data, revisor):
+    """Devuelve la inscripción al entrenador con lo que debe corregir.
+
+    Las observaciones por persona reemplazan las de la revisión anterior: lo
+    que ya no se marca, ya quedó bien.
+    """
+    inscripcion = get_inscripcion(actor, inscripcion_id, bloquear=True)
+    _exigir_enviada(inscripcion, "pedir correcciones")
+    ids = {p.id for p in inscripcion.personas}
+    ajenas = set(data["personas"]) - ids
+    if ajenas:
+        raise ValidationError(details={"personas": "Hay personas que no son de esta inscripción."})
+    for persona in inscripcion.personas:
+        persona.observacion = data["personas"].get(persona.id)
+    inscripcion.observacion = data["observacion"]
+    inscripcion.estado = EstadoInscripcionEnum.OBSERVADA
+    _marcar_revisada(inscripcion, revisor)
+    db.session.commit()
+    return detalle(actor, inscripcion.id)
+
+
+def _equipo_existente(nombre, categoria):
+    """Un equipo real (no demo) con ese nombre en la categoría, si ya existe:
+    por ejemplo, cargado antes por Excel o a mano."""
+    clave = _normalizar(nombre)
+    candidatos = Equipo.query.filter(
+        Equipo.categoria == categoria, Equipo.origen.is_(None)
+    ).all()
+    return next((e for e in candidatos if _normalizar(e.nombre) == clave), None)
+
+
+def aprobar(actor, inscripcion_id, data, revisor):
+    """Pasa la inscripción al torneo: crea el `Equipo` y sus `Jugador`.
+
+    Solo pasan el nombre y la camiseta (lo público). Documentos, fechas y fotos
+    se quedan en la inscripción, que sigue siendo privada.
+    """
+    inscripcion = get_inscripcion(actor, inscripcion_id, bloquear=True)
+    _exigir_enviada(inscripcion, "aprobar")
+    faltan = inscripcion.faltantes()
+    if faltan:
+        raise ValidationError(
+            message="Todavía falta información: pídele al entrenador que la complete.",
+            details={"faltantes": faltan},
+        )
+    if _equipo_existente(inscripcion.nombre_equipo, inscripcion.categoria):
+        raise ConflictError(
+            f"Ya hay un equipo «{inscripcion.nombre_equipo}» en esa categoría del torneo "
+            "(quizás se cargó antes por Excel o a mano). Cambia el nombre de la inscripción "
+            "o el del equipo que ya existe, y vuelve a aprobar."
+        )
+
+    equipo = Equipo(
+        nombre=inscripcion.nombre_equipo,
+        categoria=_valor(inscripcion.categoria),
+        grupo=data["grupo"],
+        anio_edicion=get_config().anio_edicion,
+    )
+    db.session.add(equipo)
+    for persona in inscripcion.personas_de(TipoPersonaEnum.JUGADOR.value):
+        db.session.add(
+            Jugador(nombre=persona.nombre, numero_camiseta=persona.numero_camiseta, equipo=equipo)
+        )
+    db.session.flush()
+
+    inscripcion.equipo_id = equipo.id
+    inscripcion.estado = EstadoInscripcionEnum.APROBADA
+    inscripcion.observacion = None
+    for persona in inscripcion.personas:
+        persona.observacion = None
+    _marcar_revisada(inscripcion, revisor)
+    db.session.commit()
+    return detalle(actor, inscripcion.id)

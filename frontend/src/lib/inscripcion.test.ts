@@ -5,6 +5,7 @@ import {
   errorNombre,
   limpiarDocumento,
   limpiarNombre,
+  numeroWhatsApp,
   aniosDeNacimiento,
   camisetasOcupadas,
   enlaceWhatsApp,
@@ -18,6 +19,8 @@ const resumen = (over: Partial<InscripcionResumen>): InscripcionResumen => ({
   id: 1,
   delegado_id: 1,
   delegado_nombre: "Profe",
+  delegado_correo: "luis@gmail.com",
+  delegado_telefono: "3001234567",
   nombre_equipo: "Halcones",
   categoria: "CADETE_MASCULINO",
   estado: "BORRADOR",
@@ -147,5 +150,14 @@ describe("números de documento", () => {
   it("a un documento de solo números no le entran letras al escribir", () => {
     expect(limpiarDocumento("TI", "10a20.3b45")).toBe("1020.345");
     expect(limpiarDocumento("PASAPORTE", "AB12#34")).toBe("AB1234");
+  });
+});
+
+describe("numeroWhatsApp", () => {
+  it("agrega el 57 a los celulares colombianos y respeta el indicativo escrito", () => {
+    expect(numeroWhatsApp("300 123 4567")).toBe("573001234567");
+    expect(numeroWhatsApp("+58 412 1234567")).toBe("584121234567");
+    expect(numeroWhatsApp("+573001234567")).toBe("573001234567");
+    expect(numeroWhatsApp(null)).toBe("");
   });
 });

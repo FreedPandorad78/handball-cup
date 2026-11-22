@@ -91,6 +91,16 @@ const CuentaPendientePage = lazy(() =>
     default: m.CuentaPendientePage,
   })),
 );
+const InscripcionRevisionPage = lazy(() =>
+  import("../pages/admin/InscripcionRevisionPage").then((m) => ({
+    default: m.InscripcionRevisionPage,
+  })),
+);
+const LlenarInscripcionPage = lazy(() =>
+  import("../pages/admin/InscripcionRevisionPage").then((m) => ({
+    default: m.LlenarInscripcionPage,
+  })),
+);
 const InscripcionesAdminPage = lazy(() =>
   import("../pages/admin/InscripcionesAdminPage").then((m) => ({
     default: m.InscripcionesAdminPage,
@@ -193,6 +203,8 @@ export function AppRouter() {
             <Route path="galeria" element={<GaleriaAdminPage />} />
             <Route path="agenda" element={<ActividadesAdminPage />} />
             <Route path="inscripciones" element={<InscripcionesAdminPage />} />
+            <Route path="inscripciones/:id" element={<InscripcionRevisionPage />} />
+            <Route path="inscripciones/:id/llenar" element={<LlenarInscripcionPage />} />
             {/* Manejar cuentas: solo ADMIN, no el organizador. */}
             <Route element={<SoloAdminRoute />}>
               <Route path="planilleros" element={<PlanillerosAdminPage />} />

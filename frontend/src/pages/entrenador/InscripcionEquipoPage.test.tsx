@@ -56,6 +56,8 @@ function inscripcion(over: Partial<Inscripcion> = {}): Inscripcion {
     id: 1,
     delegado_id: 1,
     delegado_nombre: "Luis Gómez",
+    delegado_correo: "luis@gmail.com",
+    delegado_telefono: "3001234567",
     nombre_equipo: "Halcones",
     categoria: "CADETE_MASCULINO",
     estado: "BORRADOR",

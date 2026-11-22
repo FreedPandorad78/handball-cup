@@ -150,6 +150,9 @@ class Inscripcion(db.Model):
             "id": self.id,
             "delegado_id": self.delegado_id,
             "delegado_nombre": self.delegado.nombre if self.delegado else None,
+            # Para que la organización pueda escribirle o llamarlo.
+            "delegado_correo": self.delegado.username if self.delegado else None,
+            "delegado_telefono": self.delegado.telefono if self.delegado else None,
             "nombre_equipo": self.nombre_equipo,
             "categoria": _valor(self.categoria),
             "estado": _valor(self.estado),
@@ -164,6 +167,7 @@ class Inscripcion(db.Model):
             "politica_aceptada_at": _iso(self.politica_aceptada_at),
             "enviada_at": _iso(self.enviada_at),
             "revisada_at": _iso(self.revisada_at),
+            "revisada_por": self.revisada_por,
             "created_at": _iso(self.created_at),
             "updated_at": _iso(self.updated_at),
         }

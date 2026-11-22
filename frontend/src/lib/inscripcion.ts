@@ -233,6 +233,18 @@ export function camisetasOcupadas(personas: Persona[], excluirId?: number): Set<
 // --- Ayuda por WhatsApp ------------------------------------------------------
 
 /** Enlace de WhatsApp a la organización, o null si no hay número configurado. */
+/**
+ * Número para wa.me a partir del WhatsApp que escribió el entrenador. Los
+ * celulares colombianos (10 cifras que empiezan por 3) se escriben sin
+ * indicativo: se les agrega el 57. Los que traen «+» se dejan como vienen.
+ */
+export function numeroWhatsApp(telefono: string | null | undefined): string {
+  const limpio = (telefono ?? "").trim();
+  const digitos = limpio.replace(/\D/g, "");
+  if (!limpio.startsWith("+") && digitos.length === 10 && digitos.startsWith("3")) return `57${digitos}`;
+  return digitos;
+}
+
 export function enlaceWhatsApp(
   mensaje: string,
   numero: string = CONTACTO.whatsapp,

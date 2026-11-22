@@ -64,6 +64,8 @@ export interface InscripcionResumen {
   id: number;
   delegado_id: number;
   delegado_nombre: string | null;
+  delegado_correo: string | null;
+  delegado_telefono: string | null;
   nombre_equipo: string;
   categoria: Categoria;
   estado: EstadoInscripcion;
@@ -78,17 +80,46 @@ export interface InscripcionResumen {
   politica_aceptada_at: string | null;
   enviada_at: string | null;
   revisada_at: string | null;
+  revisada_por?: string | null;
   created_at: string | null;
   updated_at: string | null;
+  /** Solo para la gestión: cuántas personas tienen el documento en otro equipo. */
+  alertas?: number;
 }
 
-export interface Inscripcion extends InscripcionResumen {
+/** Algo que el organizador debería mirar dos veces antes de aprobar. */
+export interface AlertaInscripcion {
+  persona_id: number;
+  tipo: "DOCUMENTO_REPETIDO";
+  otra_inscripcion_id: number;
+  mensaje: string;
+}
+
+export interface Inscripcion extends Omit<InscripcionResumen, "alertas"> {
   personas: Persona[];
+  /** Solo para la gestión. */
+  alertas?: AlertaInscripcion[];
 }
 
 export interface InscripcionInput {
   nombre_equipo: string;
   categoria: Categoria;
+  /** Solo la gestión: a nombre de qué entrenador. */
+  delegado_id?: number;
+}
+
+export interface CuentaEntrenador {
+  id: number;
+  nombre: string;
+  correo: string;
+  telefono: string | null;
+  activo: boolean;
+  total_inscripciones: number;
+}
+
+export interface ObservacionInput {
+  observacion: string | null;
+  personas: { id: number; observacion: string }[];
 }
 
 const base = (id: number) => `/inscripciones/${id}`;
@@ -129,6 +160,21 @@ export const inscripcionesApi = {
 
   async get(id: number): Promise<Inscripcion> {
     const res = await client.get<{ data: Inscripcion }>(base(id));
+    return unwrap(res.data);
+  },
+
+  async entrenadores(): Promise<CuentaEntrenador[]> {
+    const res = await client.get<{ data: CuentaEntrenador[] }>("/inscripcion/entrenadores");
+    return unwrap(res.data);
+  },
+
+  async observar(id: number, input: ObservacionInput): Promise<Inscripcion> {
+    const res = await client.post<{ data: Inscripcion }>(`${base(id)}/observar`, input);
+    return unwrap(res.data);
+  },
+
+  async aprobar(id: number, grupo = "A"): Promise<Inscripcion> {
+    const res = await client.post<{ data: Inscripcion }>(`${base(id)}/aprobar`, { grupo });
     return unwrap(res.data);
   },
 

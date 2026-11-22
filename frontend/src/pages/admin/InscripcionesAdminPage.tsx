@@ -1,17 +1,21 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { getErrorDetails, getErrorMessage } from "../../api/client";
-import { inscripcionesApi, type ConfigInscripcion } from "../../api/inscripcionesApi";
+import { inscripcionesApi, type ConfigInscripcion, type CuentaEntrenador } from "../../api/inscripcionesApi";
 import { useAsync } from "../../hooks/useAsync";
 import { Alert, type AlertState } from "../../components/ui/Alert";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { ErrorState } from "../../components/ui/ErrorState";
+import { FilterPills } from "../../components/ui/FilterPills";
 import { Input } from "../../components/ui/Input";
 import { LoadingState } from "../../components/ui/LoadingState";
+import { Modal } from "../../components/ui/Modal";
+import { Select } from "../../components/ui/Select";
 import { SectionTitle } from "../../components/ui/SectionTitle";
 import { EstadoInscripcionBadge } from "../../components/inscripcion/EstadoInscripcionBadge";
-import { categoriaLabel } from "../../lib/categories";
+import { categoriaLabel, categoriaOptions, type Categoria } from "../../lib/categories";
 import { ESTADO_INSCRIPCION } from "../../lib/inscripcion";
 import type { EstadoInscripcion } from "../../api/inscripcionesApi";
 
@@ -133,6 +137,102 @@ function Configuracion({ config, onGuardada }: { config: ConfigInscripcion; onGu
   );
 }
 
+/** Plan B: el organizador abre la inscripción a nombre de un entrenador. */
+function NuevaPorEntrenador({ onCerrar }: { onCerrar: () => void }) {
+  const navigate = useNavigate();
+  const { data: cuentas, loading, error } = useAsync(() => inscripcionesApi.entrenadores(), []);
+  const [delegado, setDelegado] = useState("");
+  const [nombre, setNombre] = useState("");
+  const [categoria, setCategoria] = useState<Categoria | "">("");
+  const [errores, setErrores] = useState<Record<string, string>>({});
+  const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
+  const [creando, setCreando] = useState(false);
+
+  const activas = (cuentas ?? []).filter((c: CuentaEntrenador) => c.activo);
+  const opciones = activas.map((c) => ({ value: String(c.id), label: `${c.nombre} · ${c.correo}` }));
+
+  const crear = async (e: FormEvent) => {
+    e.preventDefault();
+    setErrorGeneral(null);
+    const faltan: Record<string, string> = {};
+    if (!delegado) faltan.delegado_id = "Elige el entrenador.";
+    if (nombre.trim().length < 2) faltan.nombre_equipo = "Escribe el nombre del equipo.";
+    if (!categoria) faltan.categoria = "Elige la categoría.";
+    setErrores(faltan);
+    if (Object.keys(faltan).length) return;
+    setCreando(true);
+    try {
+      const nueva = await inscripcionesApi.create({
+        nombre_equipo: nombre.trim(),
+        categoria: categoria as Categoria,
+        delegado_id: Number(delegado),
+      });
+      navigate(`/admin/inscripciones/${nueva.id}/llenar?paso=jugadores`);
+    } catch (err) {
+      setErrores(getErrorDetails(err));
+      setErrorGeneral(getErrorMessage(err));
+      setCreando(false);
+    }
+  };
+
+  return (
+    <Modal open title="Inscribir a nombre de un entrenador" onClose={onCerrar}>
+      {loading ? (
+        <LoadingState />
+      ) : error ? (
+        <p className="text-sm text-red-700" role="alert">{error}</p>
+      ) : (
+        <form onSubmit={crear} className="space-y-4" noValidate>
+          <p className="text-sm text-navy/70">
+            Para el entrenador que no se las arregla con el celular: tú llenas la inscripción y él la ve en
+            su cuenta. Funciona aunque las inscripciones estén cerradas.
+          </p>
+          {errorGeneral && (
+            <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
+              {errorGeneral}
+            </p>
+          )}
+          <Select
+            label="Entrenador"
+            options={opciones}
+            placeholder={opciones.length ? "Elige…" : "Todavía no hay cuentas de entrenador"}
+            value={delegado}
+            onChange={(e) => setDelegado(e.target.value)}
+            error={errores.delegado_id}
+          />
+          <p className="text-xs text-navy/60">
+            ¿No aparece? Primero necesita una cuenta: que la cree él en{" "}
+            <strong>{window.location.origin}/inscripcion</strong> con el código del torneo, o que el
+            administrador se la cree en Cuentas.
+          </p>
+          <Input
+            label="Nombre del equipo"
+            value={nombre}
+            onChange={(e) => setNombre(e.target.value)}
+            error={errores.nombre_equipo}
+          />
+          <Select
+            label="Categoría"
+            options={categoriaOptions()}
+            placeholder="Elige…"
+            value={categoria}
+            onChange={(e) => setCategoria(e.target.value as Categoria)}
+            error={errores.categoria}
+          />
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <Button variant="ghost" onClick={onCerrar} disabled={creando}>
+              Cancelar
+            </Button>
+            <Button type="submit" loading={creando} disabled={opciones.length === 0}>
+              Crear y llenar
+            </Button>
+          </div>
+        </form>
+      )}
+    </Modal>
+  );
+}
+
 const ORDEN: EstadoInscripcion[] = ["ENVIADA", "OBSERVADA", "BORRADOR", "APROBADA"];
 
 export function InscripcionesAdminPage() {
@@ -141,6 +241,8 @@ export function InscripcionesAdminPage() {
     return { config, inscripciones };
   }, []);
   const [config, setConfig] = useState<ConfigInscripcion | null>(null);
+  const [filtro, setFiltro] = useState<EstadoInscripcion | "">("");
+  const [nueva, setNueva] = useState(false);
   useEffect(() => {
     if (data) setConfig(data.config);
   }, [data]);
@@ -151,7 +253,14 @@ export function InscripcionesAdminPage() {
   const inscripciones = [...data.inscripciones].sort(
     (a, b) => ORDEN.indexOf(a.estado) - ORDEN.indexOf(b.estado),
   );
-  const conteo = ORDEN.map((e) => [e, inscripciones.filter((i) => i.estado === e).length] as const);
+  const conteo = Object.fromEntries(
+    ORDEN.map((e) => [e, inscripciones.filter((i) => i.estado === e).length]),
+  ) as Record<EstadoInscripcion, number>;
+  const visibles = filtro ? inscripciones.filter((i) => i.estado === filtro) : inscripciones;
+  const opcionesFiltro = [
+    { value: "" as const, label: `Todas (${inscripciones.length})` },
+    ...ORDEN.map((e) => ({ value: e, label: `${ESTADO_INSCRIPCION[e].label} (${conteo[e]})` })),
+  ];
 
   return (
     <div className="space-y-6">
@@ -159,32 +268,55 @@ export function InscripcionesAdminPage() {
       {config && <Configuracion config={config} onGuardada={setConfig} />}
 
       <section className="space-y-3">
-        <div className="flex flex-wrap gap-2">
-          {conteo.map(([estado, n]) => (
-            <span key={estado} className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-navy shadow-card">
-              {ESTADO_INSCRIPCION[estado].label}: {n}
-            </span>
-          ))}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="heading text-2xl text-navy">Equipos inscritos</h2>
+          <Button size="sm" variant="outline" onClick={() => setNueva(true)}>
+            + Inscribir a nombre de un entrenador
+          </Button>
         </div>
-        {inscripciones.length === 0 ? (
-          <EmptyState title="Todavía no hay equipos inscritos" message="Aparecerán aquí a medida que los entrenadores los creen." />
+        {conteo.ENVIADA > 0 && (
+          <p className="rounded-xl bg-gold/15 px-4 py-2 text-sm font-semibold text-navy">
+            Tienes {conteo.ENVIADA} inscripción{conteo.ENVIADA > 1 ? "es" : ""} esperando revisión.
+          </p>
+        )}
+        <FilterPills options={opcionesFiltro} value={filtro} onChange={setFiltro} />
+        {visibles.length === 0 ? (
+          <EmptyState
+            title={inscripciones.length === 0 ? "Todavía no hay equipos inscritos" : "No hay inscripciones en este estado"}
+            message={inscripciones.length === 0 ? "Aparecerán aquí a medida que los entrenadores los creen." : undefined}
+          />
         ) : (
           <ul className="divide-y divide-navy/10 overflow-hidden rounded-xl bg-white shadow-card">
-            {inscripciones.map((i) => (
-              <li key={i.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-                <div className="min-w-0">
-                  <p className="truncate font-semibold text-navy">{i.nombre_equipo}</p>
-                  <p className="text-xs text-navy/60">
-                    {categoriaLabel(i.categoria)} · {i.total_jugadores} jugadores · Entrenador: {i.delegado_nombre ?? "—"}
-                  </p>
-                </div>
-                <EstadoInscripcionBadge estado={i.estado} />
+            {visibles.map((i) => (
+              <li key={i.id}>
+                <Link
+                  to={`/admin/inscripciones/${i.id}`}
+                  className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 hover:bg-navy/5 focus:outline-none focus-visible:bg-navy/5"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-navy">
+                      {i.nombre_equipo}
+                      {(i.alertas ?? 0) > 0 && (
+                        <span className="ml-2 rounded bg-red-100 px-1.5 py-0.5 text-xs font-semibold text-red-800">
+                          ⚠ {i.alertas} documento{(i.alertas ?? 0) > 1 ? "s" : ""} repetido{(i.alertas ?? 0) > 1 ? "s" : ""}
+                        </span>
+                      )}
+                    </p>
+                    <p className="text-xs text-navy/60">
+                      {categoriaLabel(i.categoria)} · {i.total_jugadores} jugadores · Entrenador: {i.delegado_nombre ?? "—"}
+                    </p>
+                  </div>
+                  <span className="flex items-center gap-2">
+                    <EstadoInscripcionBadge estado={i.estado} />
+                    <span aria-hidden="true" className="text-navy/40">›</span>
+                  </span>
+                </Link>
               </li>
             ))}
           </ul>
         )}
-        <p className="text-xs text-navy/50">La revisión y aprobación de cada inscripción llega en la próxima entrega.</p>
       </section>
+      {nueva && <NuevaPorEntrenador onCerrar={() => setNueva(false)} />}
     </div>
   );
 }

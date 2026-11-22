@@ -300,8 +300,10 @@ def test_la_gestion_ve_todas_pero_no_abre_inscripciones(client, auth, profe):
     todas = client.get(f"{API}/inscripciones", headers=auth).get_json()["data"]
     assert [i["nombre_equipo"] for i in todas] == ["Mía"]
     assert todas[0]["delegado_nombre"] == "Luis Pérez"
-    r = client.post(f"{API}/inscripciones", headers=auth, json={"nombre_equipo": "X", "categoria": "CADETE_MASCULINO"})
-    assert r.status_code == 403
+    # Para abrir una, la gestión tiene que decir a nombre de qué entrenador.
+    r = client.post(f"{API}/inscripciones", headers=auth, json={"nombre_equipo": "Leones", "categoria": "CADETE_MASCULINO"})
+    assert r.status_code == 422
+    assert "delegado_id" in r.get_json()["error"]["details"]
 
 
 @pytest.mark.parametrize("rol", ["PLANILLERO", "ESTADISTICAS"])
@@ -778,3 +780,207 @@ def test_foto_girada_por_el_celular_se_endereza():
     exif[0x0112] = 6  # Orientation: rotada 90° (foto vertical guardada acostada)
     resultado = Image.open(io.BytesIO(procesar_foto(_foto(1200, 900, exif=exif), "documento")))
     assert resultado.size == (900, 1200)
+
+
+# --- Revisión del organizador (fase D) -----------------------------------------
+
+
+def _enviada(client, h, nombre="Corazonista A", jugadores=7, categoria="CADETE_MASCULINO"):
+    iid = _crear(client, h, nombre, categoria)
+    _equipo_completo(client, h, iid, jugadores)
+    r = client.post(f"{API}/inscripciones/{iid}/enviar", headers=h, json={"acepta_politica": True})
+    assert r.status_code == 200, r.get_json()
+    return iid
+
+
+def _organizador(client, auth):
+    client.post(
+        f"{API}/usuarios",
+        headers=auth,
+        json={"nombre": "Orga Nizadora", "username": "orga", "password": CLAVE, "rol": "ORGANIZADOR"},
+    )
+    r = client.post(f"{API}/auth/login", json={"username": "orga", "password": CLAVE})
+    return _bearer(r.get_json()["access_token"])
+
+
+def test_aprobar_crea_el_equipo_y_sus_jugadores(client, auth, profe, app):
+    iid = _enviada(client, profe, "Halcones")
+    orga = _organizador(client, auth)
+    r = client.post(f"{API}/inscripciones/{iid}/aprobar", headers=orga, json={"grupo": "b"})
+    assert r.status_code == 200, r.get_json()
+    data = r.get_json()["data"]
+    assert data["estado"] == "APROBADA" and data["equipo_id"]
+    assert data["revisada_por"] == "orga" and data["revisada_at"]
+
+    equipo = client.get(f"{API}/equipos/{data['equipo_id']}").get_json()["data"]
+    assert equipo["nombre"] == "Halcones" and equipo["categoria"] == "CADETE_MASCULINO"
+    assert equipo["grupo"] == "B"
+    jugadores = client.get(f"{API}/jugadores?equipo_id={data['equipo_id']}").get_json()["data"]
+    # Solo los jugadores (no el entrenador), y sin ningún dato privado.
+    assert sorted(j["numero_camiseta"] for j in jugadores) == list(range(1, 8))
+    assert {j["nombre"] for j in jugadores} == {_nombre(n) for n in range(1, 8)}
+    for j in jugadores:
+        assert not {"numero_documento", "fecha_nacimiento", "tipo_documento"} & set(j)
+
+    # Aprobada: nadie la vuelve a tocar ni a aprobar.
+    assert client.post(f"{API}/inscripciones/{iid}/aprobar", headers=orga, json={}).status_code == 409
+    assert _agregar(client, auth, iid, _persona(20)).status_code == 409
+    assert _agregar(client, profe, iid, _persona(20)).status_code == 409
+
+
+def test_solo_se_revisa_una_enviada(client, auth, profe):
+    iid = _crear(client, profe)
+    r = client.post(f"{API}/inscripciones/{iid}/aprobar", headers=auth, json={})
+    assert r.status_code == 409
+    assert "todavía no la ha enviado" in r.get_json()["error"]["message"]
+    r = client.post(f"{API}/inscripciones/{iid}/observar", headers=auth, json={"observacion": "x"})
+    assert r.status_code == 409
+
+
+def test_el_entrenador_no_se_aprueba_a_si_mismo(client, profe):
+    iid = _enviada(client, profe)
+    assert client.post(f"{API}/inscripciones/{iid}/aprobar", headers=profe, json={}).status_code == 403
+    assert client.post(f"{API}/inscripciones/{iid}/observar", headers=profe, json={"observacion": "x"}).status_code == 403
+
+
+def test_no_aprueba_si_ya_hay_un_equipo_con_ese_nombre(client, auth, profe):
+    client.post(f"{API}/equipos", headers=auth, json={"nombre": "HALCONES", "categoria": "CADETE_MASCULINO"})
+    iid = _enviada(client, profe, "Halcones")
+    r = client.post(f"{API}/inscripciones/{iid}/aprobar", headers=auth, json={})
+    assert r.status_code == 409
+    assert "Ya hay un equipo" in r.get_json()["error"]["message"]
+    assert client.get(f"{API}/inscripciones/{iid}", headers=auth).get_json()["data"]["estado"] == "ENVIADA"
+
+
+def test_observar_devuelve_al_entrenador_con_lo_que_debe_corregir(client, auth, profe):
+    iid = _enviada(client, profe)
+    personas = client.get(f"{API}/inscripciones/{iid}", headers=auth).get_json()["data"]["personas"]
+    p1, p2 = personas[0]["id"], personas[1]["id"]
+    r = client.post(
+        f"{API}/inscripciones/{iid}/observar",
+        headers=auth,
+        json={"observacion": "  Revisen las fotos.  ", "personas": [{"id": p1, "observacion": "Documento borroso"}]},
+    )
+    assert r.status_code == 200, r.get_json()
+
+    # El entrenador la ve observada, editable y con la nota en la persona.
+    data = client.get(f"{API}/inscripciones/{iid}", headers=profe).get_json()["data"]
+    assert data["estado"] == "OBSERVADA" and data["editable"] is True
+    assert data["observacion"] == "Revisen las fotos."
+    notas = {p["id"]: p["observacion"] for p in data["personas"]}
+    assert notas[p1] == "Documento borroso" and notas[p2] is None
+    assert _subir(client, profe, iid, p1, "documento").status_code == 200
+
+    # La reenvía; en la nueva revisión, lo que no se marca queda limpio.
+    assert client.post(f"{API}/inscripciones/{iid}/enviar", headers=profe, json={"acepta_politica": True}).status_code == 200
+    client.post(
+        f"{API}/inscripciones/{iid}/observar",
+        headers=auth,
+        json={"personas": [{"id": p2, "observacion": "Camiseta no coincide"}]},
+    )
+    data = client.get(f"{API}/inscripciones/{iid}", headers=profe).get_json()["data"]
+    notas = {p["id"]: p["observacion"] for p in data["personas"]}
+    assert notas[p1] is None and notas[p2] == "Camiseta no coincide"
+    assert data["observacion"] is None
+
+    # Y al aprobarla se limpian todas.
+    client.post(f"{API}/inscripciones/{iid}/enviar", headers=profe, json={"acepta_politica": True})
+    data = client.post(f"{API}/inscripciones/{iid}/aprobar", headers=auth, json={}).get_json()["data"]
+    assert all(p["observacion"] is None for p in data["personas"])
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {},
+        {"observacion": "   "},
+        {"personas": [{"id": 1, "observacion": ""}]},
+        {"observacion": "x" * 1001},
+        {"personas": "no-es-lista"},
+    ],
+)
+def test_observar_exige_decir_que_corregir(client, auth, profe, body):
+    iid = _enviada(client, profe)
+    r = client.post(f"{API}/inscripciones/{iid}/observar", headers=auth, json=body)
+    assert r.status_code == 422
+
+
+def test_observar_no_acepta_personas_de_otro_equipo(client, auth, profe):
+    iid = _enviada(client, profe)
+    r = client.post(
+        f"{API}/inscripciones/{iid}/observar", headers=auth, json={"personas": [{"id": 9999, "observacion": "x"}]}
+    )
+    assert r.status_code == 422
+
+
+def test_la_gestion_corrige_una_enviada_sin_devolverla(client, auth, profe):
+    iid = _enviada(client, profe)
+    pid = client.get(f"{API}/inscripciones/{iid}", headers=auth).get_json()["data"]["personas"][0]["id"]
+    url = f"{API}/inscripciones/{iid}/personas/{pid}"
+    assert client.put(url, headers=profe, json={"nombre": "Juan Pérez"}).status_code == 409
+    r = client.put(url, headers=auth, json={"nombre": "Juan Pérez"})
+    assert r.status_code == 200
+    assert _subir(client, auth, iid, pid, "cara").status_code == 200
+    assert client.get(f"{API}/inscripciones/{iid}", headers=auth).get_json()["data"]["estado"] == "ENVIADA"
+
+
+def test_alerta_si_un_documento_esta_en_otro_equipo(client, auth, profe, abiertas):
+    a = _enviada(client, profe, "Halcones")
+    otro = _entrenador(client, correo="otro@gmail.com")
+    b = _crear(client, otro, "Águilas", "INFANTIL_MASCULINO")
+    # El jugador 1 de Halcones (documento 10000001) aparece también en Águilas.
+    _agregar(client, otro, b, _persona(5, nombre="Pedro Ruiz", numero_documento="10.000.001"))
+
+    det = client.get(f"{API}/inscripciones/{a}", headers=auth).get_json()["data"]
+    assert len(det["alertas"]) == 1
+    alerta = det["alertas"][0]
+    assert alerta["otra_inscripcion_id"] == b
+    assert "«Águilas»" in alerta["mensaje"] and "Pedro Ruiz" in alerta["mensaje"]
+    lista = {i["id"]: i for i in client.get(f"{API}/inscripciones", headers=auth).get_json()["data"]}
+    assert lista[a]["alertas"] == 1 and lista[b]["alertas"] == 1
+
+    # El entrenador no ve datos de otros equipos.
+    assert "alertas" not in client.get(f"{API}/inscripciones/{b}", headers=otro).get_json()["data"]
+    assert "alertas" not in client.get(f"{API}/inscripciones", headers=otro).get_json()["data"][0]
+    # Y la alerta no bloquea: se puede aprobar igual.
+    assert client.post(f"{API}/inscripciones/{a}/aprobar", headers=auth, json={}).status_code == 200
+
+
+def test_la_gestion_inscribe_a_nombre_de_un_entrenador(client, auth, profe):
+    cuentas = client.get(f"{API}/inscripcion/entrenadores", headers=auth).get_json()["data"]
+    assert [c["correo"] for c in cuentas] == ["profe@gmail.com"]
+    assert cuentas[0]["total_inscripciones"] == 0 and cuentas[0]["telefono"] == "3001234567"
+    # Aunque ya hayan cerrado.
+    client.put(f"{API}/inscripcion/config", headers=auth, json={"abiertas": False})
+    r = client.post(
+        f"{API}/inscripciones",
+        headers=auth,
+        json={"nombre_equipo": "Leones", "categoria": "CADETE_FEMENINO", "delegado_id": cuentas[0]["id"]},
+    )
+    assert r.status_code == 201, r.get_json()
+    iid = r.get_json()["data"]["id"]
+    assert r.get_json()["data"]["delegado_correo"] == "profe@gmail.com"
+    # El entrenador la ve en sus equipos.
+    assert [i["id"] for i in client.get(f"{API}/inscripciones", headers=profe).get_json()["data"]] == [iid]
+    _equipo_completo(client, auth, iid)
+    assert client.post(f"{API}/inscripciones/{iid}/enviar", headers=auth, json={"acepta_politica": True}).status_code == 200
+
+
+def test_a_nombre_de_quien_debe_ser_un_entrenador(client, auth, profe):
+    client.post(
+        f"{API}/usuarios",
+        headers=auth,
+        json={"nombre": "Esta Dística", "username": "estad", "password": CLAVE, "rol": "ESTADISTICAS"},
+    )
+    otra = client.get(f"{API}/usuarios?rol=ESTADISTICAS", headers=auth).get_json()["data"][0]
+    for delegado_id in (otra["id"], 9999, "1", None):
+        r = client.post(
+            f"{API}/inscripciones",
+            headers=auth,
+            json={"nombre_equipo": "Leones", "categoria": "CADETE_FEMENINO", "delegado_id": delegado_id},
+        )
+        assert r.status_code == 422, delegado_id
+
+
+def test_solo_la_gestion_lista_entrenadores(client, profe):
+    assert client.get(f"{API}/inscripcion/entrenadores", headers=profe).status_code == 403

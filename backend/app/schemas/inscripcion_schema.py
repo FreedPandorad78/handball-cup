@@ -291,3 +291,58 @@ def validate_persona(data, tipo_actual=None, documento_actual=None):
     if partial and not cleaned:
         raise ValidationError(details={"_": "No se enviaron campos para actualizar"})
     return cleaned
+
+
+# --- Revisión del organizador ----------------------------------------------------
+
+MAX_OBSERVACION = 1000
+
+
+def _observacion(valor, campo, errors):
+    if valor is None:
+        return None
+    if not isinstance(valor, str):
+        errors[campo] = "La observación debe ser texto."
+        return None
+    limpio = valor.strip()
+    if len(limpio) > MAX_OBSERVACION:
+        errors[campo] = f"La observación no puede pasar de {MAX_OBSERVACION} caracteres."
+        return None
+    return limpio or None
+
+
+def validate_observar(data):
+    """`{observacion, personas: [{id, observacion}]}`: qué tiene que corregir el
+    entrenador. Al menos una de las dos, para que sepa qué hacer."""
+    data = require_json(data)
+    errors = {}
+    general = _observacion(data.get("observacion"), "observacion", errors)
+
+    personas = {}
+    lista = data.get("personas") or []
+    if not isinstance(lista, list):
+        errors["personas"] = "Debe ser una lista."
+        lista = []
+    for item in lista:
+        if not isinstance(item, dict) or isinstance(item.get("id"), bool) or not isinstance(item.get("id"), int):
+            errors["personas"] = "Cada persona lleva su id."
+            continue
+        texto = _observacion(item.get("observacion"), "personas", errors)
+        if texto:
+            personas[item["id"]] = texto
+
+    if not errors and not general and not personas:
+        errors["observacion"] = "Escribe qué tiene que corregir el entrenador."
+    _lanzar_si_hay(errors)
+    return {"observacion": general, "personas": personas}
+
+
+def validate_aprobar(data):
+    """`{grupo?}`: grupo del equipo dentro de su categoría (por defecto «A»)."""
+    data = require_json(data) if data is not None else {}
+    grupo = data.get("grupo", "A")
+    if grupo is None or (isinstance(grupo, str) and not grupo.strip()):
+        grupo = "A"
+    if not isinstance(grupo, str) or not re.match(r"^[A-Za-z0-9]{1,10}$", grupo.strip()):
+        raise ValidationError(details={"grupo": "El grupo lleva de 1 a 10 letras o números (por ejemplo «A»)."})
+    return {"grupo": grupo.strip().upper()}

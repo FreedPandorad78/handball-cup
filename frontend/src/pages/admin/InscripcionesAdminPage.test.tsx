@@ -1,33 +1,84 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import type { ConfigInscripcion } from "../../api/inscripcionesApi";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
+import type { ConfigInscripcion, CuentaEntrenador, InscripcionResumen } from "../../api/inscripcionesApi";
 
 const api = vi.hoisted(() => ({
   config: null as unknown as ConfigInscripcion,
+  lista: [] as InscripcionResumen[],
+  entrenadores: [] as CuentaEntrenador[],
   guardarConfig: vi.fn(),
+  create: vi.fn(),
 }));
 
 vi.mock("../../api/inscripcionesApi", () => ({
   inscripcionesApi: {
     config: vi.fn(async () => api.config),
-    list: vi.fn(async () => []),
+    list: vi.fn(async () => api.lista),
+    entrenadores: vi.fn(async () => api.entrenadores),
     guardarConfig: api.guardarConfig,
+    create: api.create,
   },
 }));
 
 import { InscripcionesAdminPage, mensajeInvitacion } from "./InscripcionesAdminPage";
 
+function Donde() {
+  const l = useLocation();
+  return <p>EN {l.pathname + l.search}</p>;
+}
+
+function app() {
+  return render(
+    <MemoryRouter initialEntries={["/admin/inscripciones"]}>
+      <Routes>
+        <Route path="/admin/inscripciones" element={<InscripcionesAdminPage />} />
+        <Route path="/admin/inscripciones/*" element={<Donde />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+const fila = (over: Partial<InscripcionResumen>): InscripcionResumen => ({
+  id: 1,
+  delegado_id: 1,
+  delegado_nombre: "Luis Gómez",
+  delegado_correo: "luis@gmail.com",
+  delegado_telefono: null,
+  nombre_equipo: "Halcones",
+  categoria: "CADETE_MASCULINO",
+  estado: "ENVIADA",
+  editable: false,
+  observacion: null,
+  equipo_id: null,
+  total_jugadores: 9,
+  total_asistentes: 0,
+  fotos_pendientes: 0,
+  faltantes: [],
+  politica_version: null,
+  politica_aceptada_at: null,
+  enviada_at: null,
+  revisada_at: null,
+  created_at: null,
+  updated_at: null,
+  alertas: 0,
+  ...over,
+});
+
 beforeEach(() => {
   api.config = { abiertas: false, codigo: null, anio_edicion: null, updated_at: null };
+  api.lista = [];
+  api.entrenadores = [];
   api.guardarConfig.mockReset();
+  api.create.mockReset();
 });
 
 describe("InscripcionesAdminPage", () => {
   it("abre las inscripciones guardando también el código escrito", async () => {
     api.guardarConfig.mockResolvedValue({ ...api.config, abiertas: true, codigo: "MHC2026" });
     const user = userEvent.setup();
-    render(<InscripcionesAdminPage />);
+    app();
     await user.type(await screen.findByLabelText("Código del torneo"), "MHC2026");
     await user.click(screen.getByRole("button", { name: "Abrir inscripciones" }));
 
@@ -50,7 +101,7 @@ describe("InscripcionesAdminPage", () => {
       },
     });
     const user = userEvent.setup();
-    render(<InscripcionesAdminPage />);
+    app();
     await user.click(await screen.findByRole("button", { name: "Abrir inscripciones" }));
     expect(api.guardarConfig).toHaveBeenCalledWith({ abiertas: true, codigo: null });
     await waitFor(() => expect(screen.getByLabelText("Código del torneo")).toHaveAttribute("aria-invalid", "true"));
@@ -61,5 +112,46 @@ describe("InscripcionesAdminPage", () => {
     const m = mensajeInvitacion("https://x.co/inscripcion", "ABC1");
     expect(m).toContain("https://x.co/inscripcion");
     expect(m).toContain("ABC1");
+  });
+
+  it("lista las inscripciones con su alerta, filtra por estado y abre la revisión", async () => {
+    api.lista = [
+      fila({ id: 1, nombre_equipo: "Halcones", alertas: 2 }),
+      fila({ id: 2, nombre_equipo: "Águilas", estado: "BORRADOR" }),
+    ];
+    const user = userEvent.setup();
+    app();
+    expect(await screen.findByText("Tienes 1 inscripción esperando revisión.")).toBeInTheDocument();
+    expect(screen.getByText("⚠ 2 documentos repetidos")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Sin enviar (1)" }));
+    expect(screen.queryByText("Halcones")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Todas (2)" }));
+    await user.click(screen.getByRole("link", { name: /Halcones/ }));
+    expect(await screen.findByText("EN /admin/inscripciones/1")).toBeInTheDocument();
+  });
+
+  it("inscribe a nombre de un entrenador y pasa a llenarla", async () => {
+    api.entrenadores = [
+      { id: 4, nombre: "Luis Gómez", correo: "luis@gmail.com", telefono: null, activo: true, total_inscripciones: 0 },
+      { id: 5, nombre: "Inactivo Uno", correo: "x@gmail.com", telefono: null, activo: false, total_inscripciones: 0 },
+    ];
+    api.create.mockResolvedValue({ id: 12 });
+    const user = userEvent.setup();
+    app();
+    await user.click(await screen.findByRole("button", { name: "+ Inscribir a nombre de un entrenador" }));
+    const dialogo = screen.getByRole("dialog", { name: "Inscribir a nombre de un entrenador" });
+    const select = await within(dialogo).findByLabelText("Entrenador");
+    // Las cuentas desactivadas no se ofrecen.
+    expect(within(select).queryByText(/Inactivo/)).not.toBeInTheDocument();
+    await user.selectOptions(select, "4");
+    await user.type(within(dialogo).getByLabelText("Nombre del equipo"), "Leones");
+    await user.selectOptions(within(dialogo).getByLabelText("Categoría"), "CADETE_FEMENINO");
+    await user.click(within(dialogo).getByRole("button", { name: "Crear y llenar" }));
+
+    await waitFor(() =>
+      expect(api.create).toHaveBeenCalledWith({ nombre_equipo: "Leones", categoria: "CADETE_FEMENINO", delegado_id: 4 }),
+    );
+    expect(await screen.findByText("EN /admin/inscripciones/12/llenar?paso=jugadores")).toBeInTheDocument();
   });
 });

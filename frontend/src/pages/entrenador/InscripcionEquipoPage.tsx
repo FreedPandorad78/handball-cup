@@ -235,11 +235,13 @@ function PasoEquipo({
 
 function PasoEnviar({
   inscripcion,
+  organizador,
   onEnviada,
   onRefrescar,
   irA,
 }: {
   inscripcion: Inscripcion;
+  organizador: boolean;
   onEnviada: () => Promise<void>;
   onRefrescar: () => Promise<void>;
   irA: (paso: Paso) => void;
@@ -309,9 +311,9 @@ function PasoEnviar({
               onChange={(e) => setAcepta(e.target.checked)}
             />
             <span>
-              Como responsable del equipo, confirmo que los datos son correctos, que tengo la
-              autorización de cada jugador (y de los padres o acudientes de los menores de edad) y
-              autorizo su tratamiento según la{" "}
+              {organizador
+                ? `Confirmo que ${inscripcion.delegado_nombre ?? "el entrenador"}, como responsable del equipo, revisó los datos, tiene la autorización de cada jugador (y de los padres o acudientes de los menores de edad) y autoriza su tratamiento según la `
+                : "Como responsable del equipo, confirmo que los datos son correctos, que tengo la autorización de cada jugador (y de los padres o acudientes de los menores de edad) y autorizo su tratamiento según la "}
               <Link to="/privacidad" target="_blank" className="font-semibold underline">
                 política de privacidad
               </Link>
@@ -321,9 +323,11 @@ function PasoEnviar({
           <Button size="lg" fullWidth disabled={!acepta} loading={enviando} onClick={enviar}>
             Enviar inscripción
           </Button>
-          <p className="text-xs text-navy/60">
-            Después de enviarla ya no podrás cambiarla, salvo que la organización te pida corregir algo.
-          </p>
+          {!organizador && (
+            <p className="text-xs text-navy/60">
+              Después de enviarla ya no podrás cambiarla, salvo que la organización te pida corregir algo.
+            </p>
+          )}
         </div>
       )}
       {error && (
@@ -380,7 +384,20 @@ function VistaEnviada({ inscripcion }: { inscripcion: Inscripcion }) {
 
 // --- Página -----------------------------------------------------------------------
 
-export function InscripcionEquipoPage() {
+/**
+ * El asistente de 4 pasos. Lo usa el entrenador y también el organizador
+ * cuando llena la inscripción a nombre de un entrenador (plan B): cambian
+ * los textos y a dónde se vuelve.
+ */
+export function InscripcionEquipoPage({
+  organizador = false,
+  volverA = "/entrenador",
+  volverLabel = "Mis equipos",
+}: {
+  organizador?: boolean;
+  volverA?: string;
+  volverLabel?: string;
+} = {}) {
   const id = Number(useParams().id);
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
@@ -406,7 +423,7 @@ export function InscripcionEquipoPage() {
 
   if (loading) return <LoadingState label="Cargando la inscripción…" />;
   if (errorCarga || !inscripcion) {
-    return <ErrorState message={errorCarga ?? undefined} onRetry={reload} volverA="/entrenador" volverLabel="Volver a mis equipos" />;
+    return <ErrorState message={errorCarga ?? undefined} onRetry={reload} volverA={volverA} volverLabel={`Volver a ${volverLabel.toLowerCase()}`} />;
   }
 
   const editable = inscripcion.editable;
@@ -433,8 +450,8 @@ export function InscripcionEquipoPage() {
 
   const cabecera = (
     <div>
-      <Link to="/entrenador" className="text-sm font-semibold text-navy/60 hover:text-gold-dark">
-        ← Mis equipos
+      <Link to={volverA} className="text-sm font-semibold text-navy/60 hover:text-gold-dark">
+        ← {volverLabel}
       </Link>
       <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
@@ -445,7 +462,7 @@ export function InscripcionEquipoPage() {
       </div>
       {inscripcion.estado === "OBSERVADA" && (
         <div className="mt-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-900" role="status">
-          <p className="font-semibold">La organización te pidió corregir algo:</p>
+          <p className="font-semibold">{organizador ? "Se le pidió corregir:" : "La organización te pidió corregir algo:"}</p>
           <p className="mt-1 text-sm">{inscripcion.observacion || "Revisa los datos marcados."}</p>
           <p className="mt-2 text-xs">Cuando lo corrijas, ve a «Revisar y enviar» y envíala de nuevo.</p>
         </div>
@@ -473,10 +490,12 @@ export function InscripcionEquipoPage() {
               ¿Te equivocaste en algo? Escríbele a la organización para que te habilite la corrección.
             </p>
           )}
-          <AyudaWhatsApp
-            className="mt-3"
-            mensaje={`Hola, tengo una consulta sobre la inscripción de ${inscripcion.nombre_equipo} (${categoriaLabel(inscripcion.categoria)}).`}
-          />
+          {!organizador && (
+            <AyudaWhatsApp
+              className="mt-3"
+              mensaje={`Hola, tengo una consulta sobre la inscripción de ${inscripcion.nombre_equipo} (${categoriaLabel(inscripcion.categoria)}).`}
+            />
+          )}
         </Card>
         <VistaEnviada inscripcion={inscripcion} />
       </div>
@@ -532,7 +551,7 @@ export function InscripcionEquipoPage() {
             <PasoEquipo
               inscripcion={inscripcion}
               onGuardado={refrescar}
-              onBorrada={() => navigate("/entrenador", { replace: true })}
+              onBorrada={() => navigate(organizador ? "/admin/inscripciones" : volverA, { replace: true })}
             />
           </>
         )}
@@ -558,12 +577,16 @@ export function InscripcionEquipoPage() {
         {paso === "tecnico" && (
           <div className="space-y-5">
             <section className="space-y-2">
-              <h3 className="font-semibold text-navy">Entrenador (tú)</h3>
+              <h3 className="font-semibold text-navy">{organizador ? "Entrenador" : "Entrenador (tú)"}</h3>
               {entrenador.length === 0 ? (
                 <>
-                  <p className="text-sm text-navy/70">Tú también necesitas registrar tus datos y tus fotos.</p>
+                  <p className="text-sm text-navy/70">
+                    {organizador
+                      ? "El entrenador también necesita registrar sus datos y sus fotos."
+                      : "Tú también necesitas registrar tus datos y tus fotos."}
+                  </p>
                   <Button fullWidth onClick={() => setModal({ modo: "nueva", tipo: "ENTRENADOR" })}>
-                    + Agregar mis datos
+                    {organizador ? "+ Agregar datos del entrenador" : "+ Agregar mis datos"}
                   </Button>
                 </>
               ) : (
@@ -587,6 +610,7 @@ export function InscripcionEquipoPage() {
         {paso === "enviar" && (
           <PasoEnviar
             inscripcion={inscripcion}
+            organizador={organizador}
             onEnviada={async () => {
               setParams({ enviada: "1" });
               await refrescar();
@@ -618,7 +642,13 @@ export function InscripcionEquipoPage() {
       </div>
 
       {modal && (
-        <PersonaModal inscripcion={inscripcion} estado={modal} onEstado={setModal} onCambio={refrescar} />
+        <PersonaModal
+          inscripcion={inscripcion}
+          estado={modal}
+          onEstado={setModal}
+          onCambio={refrescar}
+          organizador={organizador}
+        />
       )}
       {dialogo}
     </div>

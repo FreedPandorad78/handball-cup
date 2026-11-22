@@ -101,16 +101,28 @@ def listar():
 
 
 @inscripciones_bp.post("/inscripciones")
-@role_required(ROL_DELEGADO)
+@role_required(*ROLES_INSCRIPCION)
 def crear():
-    data = inscripcion_schema.validate_inscripcion(request.get_json(silent=True))
-    return success(inscripcion_service.crear(_actor(), data), status_code=201)
+    """El entrenador, para sí. La gestión, a nombre de un entrenador (`delegado_id`)."""
+    body = request.get_json(silent=True)
+    data = inscripcion_schema.validate_inscripcion(body)
+    return success(
+        inscripcion_service.crear(_actor(), data, delegado_id=body.get("delegado_id")),
+        status_code=201,
+    )
+
+
+@inscripciones_bp.get("/inscripcion/entrenadores")
+@role_required(*ROLES_GESTION)
+def entrenadores():
+    """Cuentas de entrenador, para elegir a nombre de quién inscribir."""
+    return success(inscripcion_service.listar_entrenadores())
 
 
 @inscripciones_bp.get("/inscripciones/<int:inscripcion_id>")
 @role_required(*ROLES_INSCRIPCION)
 def obtener(inscripcion_id):
-    return success(inscripcion_service.get_inscripcion(_actor(), inscripcion_id).to_dict())
+    return success(inscripcion_service.detalle(_actor(), inscripcion_id))
 
 
 @inscripciones_bp.put("/inscripciones/<int:inscripcion_id>")
@@ -201,3 +213,26 @@ def ver_foto(inscripcion_id, persona_id, tipo):
     # Nada de caché: ni el navegador ni un proxy deben guardar estas fotos.
     respuesta.headers["Cache-Control"] = "private, no-store"
     return respuesta
+
+
+# --- Revisión (gestión) ----------------------------------------------------------
+
+
+@inscripciones_bp.post("/inscripciones/<int:inscripcion_id>/observar")
+@role_required(*ROLES_GESTION)
+def observar(inscripcion_id):
+    """`{observacion, personas: [{id, observacion}]}` → OBSERVADA."""
+    data = inscripcion_schema.validate_observar(request.get_json(silent=True))
+    return success(
+        inscripcion_service.observar(_actor(), inscripcion_id, data, get_jwt_identity())
+    )
+
+
+@inscripciones_bp.post("/inscripciones/<int:inscripcion_id>/aprobar")
+@role_required(*ROLES_GESTION)
+def aprobar(inscripcion_id):
+    """`{grupo?}` → APROBADA: crea el Equipo y sus Jugadores."""
+    data = inscripcion_schema.validate_aprobar(request.get_json(silent=True) or {})
+    return success(
+        inscripcion_service.aprobar(_actor(), inscripcion_id, data, get_jwt_identity())
+    )
