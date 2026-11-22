@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { InscripcionResumen, Persona } from "../api/inscripcionesApi";
 import {
+  errorDocumento,
+  errorNombre,
+  limpiarDocumento,
+  limpiarNombre,
   aniosDeNacimiento,
   camisetasOcupadas,
   enlaceWhatsApp,
@@ -98,5 +102,50 @@ describe("ayudas", () => {
       "https://wa.me/573001234567?text=Hola%2C%20ayuda",
     );
     expect(enlaceWhatsApp("Hola", "")).toBeNull();
+  });
+});
+
+describe("nombres de personas", () => {
+  it("acepta nombres reales con tildes, ñ, guion y apóstrofo", () => {
+    expect(errorNombre("María José Ñáñez")).toBeNull();
+    expect(errorNombre("  Ana   Pérez-Gómez ")).toBeNull();
+    expect(errorNombre("Liam O'Neill")).toBeNull();
+    expect(errorNombre("Jose\u0301 Pe\u0301rez".normalize("NFC"))).toBeNull();
+  });
+
+  it("rechaza números, símbolos y nombres sin apellido", () => {
+    expect(errorNombre("12345678")).toMatch(/no lleva números/);
+    expect(errorNombre("Juan 2")).toMatch(/no lleva números/);
+    expect(errorNombre("Juan Pérez!")).toMatch(/solo letras/);
+    expect(errorNombre("Juan")).toMatch(/nombre y el apellido/);
+    expect(errorNombre("")).toMatch(/nombre completo/);
+  });
+
+  it("no deja escribir números ni símbolos en el nombre", () => {
+    expect(limpiarNombre("Juan3 Pérez#")).toBe("Juan Pérez");
+    expect(limpiarNombre("Ana-María O'Neill")).toBe("Ana-María O'Neill");
+  });
+});
+
+describe("números de documento", () => {
+  it("los documentos colombianos llevan solo números", () => {
+    expect(errorDocumento("TI", "1.020.345")).toBeNull();
+    expect(errorDocumento("CC", "71 234 567")).toBeNull();
+    expect(errorDocumento("TI", "abcdefg")).toMatch(/solo números/);
+    expect(errorDocumento("RC", "1020A345")).toMatch(/solo números/);
+    expect(errorDocumento("CC", "123")).toMatch(/de 5 a 11/);
+    expect(errorDocumento("CC", "123456789012")).toMatch(/de 5 a 11/);
+  });
+
+  it("pasaporte y otro admiten letras pero llevan algún número", () => {
+    expect(errorDocumento("PASAPORTE", "ab123456")).toBeNull();
+    expect(errorDocumento("OTRO", "V-12.345.678")).toBeNull();
+    expect(errorDocumento("PASAPORTE", "ABCDEF")).toMatch(/al menos un número/);
+    expect(errorDocumento("TI", "")).toMatch(/Escribe el número/);
+  });
+
+  it("a un documento de solo números no le entran letras al escribir", () => {
+    expect(limpiarDocumento("TI", "10a20.3b45")).toBe("1020.345");
+    expect(limpiarDocumento("PASAPORTE", "AB12#34")).toBe("AB1234");
   });
 });

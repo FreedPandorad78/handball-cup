@@ -10,7 +10,7 @@ import { ErrorState } from "../../components/ui/ErrorState";
 import { Input } from "../../components/ui/Input";
 import { LoadingState } from "../../components/ui/LoadingState";
 import { PasswordInput } from "../../components/ui/PasswordInput";
-import { MIN_JUGADORES } from "../../lib/inscripcion";
+import { errorNombre, limpiarNombre, MIN_JUGADORES } from "../../lib/inscripcion";
 import { panelInicial } from "../../lib/roles";
 
 const PASOS = [
@@ -39,7 +39,8 @@ function Registro() {
     e.preventDefault();
     setError(null);
     const faltan: Record<string, string> = {};
-    if (datos.nombre.trim().length < 3) faltan.nombre = "Escribe tu nombre completo.";
+    const errNombre = errorNombre(datos.nombre);
+    if (errNombre) faltan.nombre = errNombre;
     if (datos.telefono.replace(/\D/g, "").length < 7) faltan.telefono = "Escribe tu número de WhatsApp.";
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(datos.correo.trim())) {
       faltan.correo = "Escribe un correo válido, por ejemplo nombre@gmail.com.";
@@ -53,7 +54,7 @@ function Registro() {
     setEnviando(true);
     try {
       const res = await inscripcionesApi.registro({
-        nombre: datos.nombre.trim(),
+        nombre: datos.nombre.normalize("NFC").trim().split(/\s+/).join(" "),
         telefono: datos.telefono.trim(),
         correo: datos.correo.trim(),
         password: datos.password,
@@ -76,7 +77,14 @@ function Registro() {
           {error}
         </div>
       )}
-      <Input label="Tu nombre completo" autoComplete="name" autoCapitalize="words" {...campo("nombre")} />
+      <Input
+        label="Tu nombre completo"
+        autoComplete="name"
+        autoCapitalize="words"
+        maxLength={100}
+        {...campo("nombre")}
+        onChange={(e) => setDatos((d) => ({ ...d, nombre: limpiarNombre(e.target.value) }))}
+      />
       <Input
         label="Tu WhatsApp"
         type="tel"

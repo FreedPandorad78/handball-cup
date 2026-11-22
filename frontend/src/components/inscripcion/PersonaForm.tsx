@@ -6,7 +6,12 @@ import { Input } from "../ui/Input";
 import { Select } from "../ui/Select";
 import { FechaNacimiento } from "./FechaNacimiento";
 import {
+  documentoEsNumerico,
+  errorDocumento,
+  errorNombre,
   fechaDePartes,
+  limpiarDocumento,
+  limpiarNombre,
   MAX_CAMISETA,
   partesDeFecha,
   TIPO_DOCUMENTO_LABEL,
@@ -54,7 +59,8 @@ export function PersonaForm({
 
   const validar = (): Record<string, string> => {
     const e: Record<string, string> = {};
-    if (nombre.trim().length < 3) e.nombre = "Escribe el nombre completo.";
+    const errNombre = errorNombre(nombre);
+    if (errNombre) e.nombre = errNombre;
     if (esJugador) {
       const n = Number(camiseta);
       if (!Number.isInteger(n) || n < 1 || n > MAX_CAMISETA) {
@@ -64,9 +70,8 @@ export function PersonaForm({
       }
     }
     if (!tipoDocumento) e.tipo_documento = "Elige el tipo de documento.";
-    if (documento.replace(/[\s.-]/g, "").length < 4) {
-      e.numero_documento = "Escribe el número del documento.";
-    }
+    const errDocumento = errorDocumento(tipoDocumento, documento);
+    if (errDocumento) e.numero_documento = errDocumento;
     if (!fecha.dia || !fecha.mes || !fecha.anio) {
       e.fecha_nacimiento = "Elige el día, el mes y el año.";
     } else if (!fechaDePartes(fecha)) {
@@ -84,7 +89,7 @@ export function PersonaForm({
     setGuardando(true);
     try {
       await onGuardar({
-        nombre: nombre.trim(),
+        nombre: nombre.normalize("NFC").trim().split(/\s+/).join(" "),
         tipo_documento: tipoDocumento as TipoDocumento,
         numero_documento: documento.trim(),
         fecha_nacimiento: fechaDePartes(fecha) as string,
@@ -110,7 +115,8 @@ export function PersonaForm({
         <Input
           label="Nombre completo"
           value={nombre}
-          onChange={(e) => setNombre(e.target.value)}
+          onChange={(e) => setNombre(limpiarNombre(e.target.value))}
+          maxLength={100}
           autoComplete="off"
           autoCapitalize="words"
           error={errores.nombre}
@@ -139,9 +145,10 @@ export function PersonaForm({
       <Input
         label="Número del documento"
         value={documento}
-        onChange={(e) => setDocumento(e.target.value)}
+        onChange={(e) => setDocumento(limpiarDocumento(tipoDocumento, e.target.value))}
         autoComplete="off"
-        inputMode={tipoDocumento === "PASAPORTE" || tipoDocumento === "OTRO" ? "text" : "numeric"}
+        maxLength={24}
+        inputMode={documentoEsNumerico(tipoDocumento) ? "numeric" : "text"}
         error={errores.numero_documento}
       />
       <FechaNacimiento valor={fecha} onChange={setFecha} error={errores.fecha_nacimiento} />

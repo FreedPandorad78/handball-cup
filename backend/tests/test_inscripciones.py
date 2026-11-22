@@ -80,10 +80,15 @@ def _subir(client, h, iid, pid, tipo="cara", contenido=None):
     )
 
 
+def _nombre(numero):
+    """Nombre válido (sin números) y distinto por jugador: 1 -> «Jugador B»."""
+    return "Jugador " + "".join(chr(ord("A") + int(d)) for d in str(numero)).capitalize()
+
+
 def _persona(numero, tipo="JUGADOR", **cambios):
     data = {
         "tipo": tipo,
-        "nombre": f"Jugador {numero}",
+        "nombre": _nombre(numero),
         "tipo_documento": "TI",
         "numero_documento": f"10{numero:06d}",
         "fecha_nacimiento": "2011-05-20",
@@ -216,6 +221,8 @@ def test_registro_correo_repetido(client, abiertas):
         ({"correo": "no-es-correo"}, "correo"),
         ({"password": "corta"}, "password"),
         ({"nombre": "Al"}, "nombre"),
+        ({"nombre": "12345 678"}, "nombre"),
+        ({"nombre": "Luis"}, "nombre"),
         ({"acepta_politica": False}, "acepta_politica"),
         ({"codigo": ""}, "codigo"),
     ],
@@ -377,6 +384,14 @@ def test_maximo_2_asistentes_y_1_entrenador(client, profe):
         (_persona(1, fecha_nacimiento="20-05-2011"), "fecha_nacimiento"),
         (_persona(1, tipo_documento="DNI"), "tipo_documento"),
         (_persona(1, numero_documento="12"), "numero_documento"),
+        (_persona(1, numero_documento="abcdefg"), "numero_documento"),
+        (_persona(1, numero_documento="1020A345"), "numero_documento"),
+        (_persona(1, tipo_documento="CC", numero_documento="123456789012"), "numero_documento"),
+        (_persona(1, tipo_documento="PASAPORTE", numero_documento="ABCDEF"), "numero_documento"),
+        (_persona(1, nombre="Juan 2"), "nombre"),
+        (_persona(1, nombre="12345678"), "nombre"),
+        (_persona(1, nombre="Juan Pérez!"), "nombre"),
+        (_persona(1, nombre="Juan"), "nombre"),
         (_persona(1, tipo="CAPITAN"), "tipo"),
     ],
 )
@@ -385,6 +400,37 @@ def test_validaciones_de_persona(client, profe, data, campo):
     r = _agregar(client, profe, iid, data)
     assert r.status_code == 422
     assert campo in r.get_json()["error"]["details"]
+
+
+@pytest.mark.parametrize(
+    "cambios",
+    [
+        {"nombre": "María José Ñáñez-O'Neill"},
+        {"nombre": "Jose\u0301 Pe\u0301rez"},  # tildes como carácter aparte
+        {"nombre": "Ana Gómez", "tipo_documento": "PASAPORTE", "numero_documento": "AB123456"},
+        {"tipo_documento": "OTRO", "numero_documento": "v-12.345.678"},
+        {"tipo_documento": "CC", "numero_documento": "71.234.567"},
+    ],
+)
+def test_nombres_y_documentos_validos(client, profe, cambios):
+    iid = _crear(client, profe)
+    r = _agregar(client, profe, iid, _persona(1, **cambios))
+    assert r.status_code == 201, r.get_json()
+
+
+def test_editar_tipo_de_documento_revisa_el_numero_guardado(client, profe):
+    """Un pasaporte con letras no puede pasar a cédula sin cambiar el número."""
+    iid = _crear(client, profe)
+    pid = _agregar(
+        client, profe, iid, _persona(1, tipo_documento="PASAPORTE", numero_documento="AB123456")
+    ).get_json()["data"]["id"]
+    url = f"{API}/inscripciones/{iid}/personas/{pid}"
+    r = client.put(url, headers=profe, json={"tipo_documento": "CC"})
+    assert r.status_code == 422
+    assert "solo números" in r.get_json()["error"]["details"]["numero_documento"]
+    r = client.put(url, headers=profe, json={"tipo_documento": "CC", "numero_documento": "1.020.345"})
+    assert r.status_code == 200
+    assert r.get_json()["data"]["numero_documento"] == "1020345"
 
 
 def test_editar_persona(client, profe):
@@ -544,7 +590,7 @@ def test_enviar_incompleta_dice_que_falta(client, profe):
     faltan = r.get_json()["error"]["details"]["faltantes"]
     assert any("al menos 7 jugadores" in f for f in faltan)
     assert any("entrenador" in f for f in faltan)
-    assert "Jugador 1: falta la foto del documento" in faltan
+    assert "Jugador B: falta la foto del documento" in faltan
 
 
 def test_enviar_exige_autorizar_los_datos(client, profe):

@@ -358,7 +358,11 @@ def actualizar_persona(actor, inscripcion_id, persona_id, payload):
     persona = get_persona(inscripcion, persona_id)
     # Se valida acá y no en la ruta porque las reglas dependen del tipo de la
     # persona (solo el jugador lleva camiseta), que recién se conoce ahora.
-    data = inscripcion_schema.validate_persona(payload, tipo_actual=_valor(persona.tipo))
+    data = inscripcion_schema.validate_persona(
+        payload,
+        tipo_actual=_valor(persona.tipo),
+        documento_actual=(_valor(persona.tipo_documento), persona.numero_documento),
+    )
     _validar_unicos(inscripcion, data, persona=persona)
     for campo, valor in data.items():
         setattr(persona, campo, valor)

@@ -57,6 +57,66 @@ export const TIPO_DOCUMENTO_LABEL: Record<TipoDocumento, string> = {
 
 export const TIPOS_DOCUMENTO = Object.keys(TIPO_DOCUMENTO_LABEL) as TipoDocumento[];
 
+// --- Nombres y documentos (mismas reglas que el backend) ----------------------
+
+/** Documentos colombianos: solo números, con [mínimo, máximo] de cifras. */
+const DOCUMENTO_NUMERICO: Partial<Record<TipoDocumento, [number, number]>> = {
+  TI: [5, 11],
+  CC: [5, 11],
+  RC: [5, 11],
+  CE: [4, 12],
+};
+const NOMBRE_DOCUMENTO: Partial<Record<TipoDocumento, string>> = {
+  TI: "La tarjeta de identidad",
+  CC: "La cédula",
+  RC: "El registro civil",
+  CE: "La cédula de extranjería",
+};
+
+export function documentoEsNumerico(tipo: TipoDocumento | ""): boolean {
+  return tipo !== "" && tipo in DOCUMENTO_NUMERICO;
+}
+
+/** Mientras se escribe: a los documentos de solo números no les entran letras. */
+export function limpiarDocumento(tipo: TipoDocumento | "", valor: string): string {
+  return documentoEsNumerico(tipo) ? valor.replace(/[^\d.\s-]/g, "") : valor.replace(/[^A-Za-z\d.\s-]/g, "");
+}
+
+/** Mientras se escribe: al nombre no le entran números ni símbolos. */
+export function limpiarNombre(valor: string): string {
+  return valor.replace(/[^\p{L}\s'’-]/gu, "");
+}
+
+/** Mensaje si el número no sirve para ese tipo de documento; null si sirve. */
+export function errorDocumento(tipo: TipoDocumento | "", valor: string): string | null {
+  const numero = valor.replace(/[\s.-]/g, "").toUpperCase();
+  if (!numero) return "Escribe el número del documento.";
+  const rango = tipo ? DOCUMENTO_NUMERICO[tipo] : undefined;
+  if (tipo && rango) {
+    const [min, max] = rango;
+    if (!/^\d+$/.test(numero)) return `${NOMBRE_DOCUMENTO[tipo]} lleva solo números, sin letras.`;
+    if (numero.length < min || numero.length > max) {
+      return `${NOMBRE_DOCUMENTO[tipo]} lleva de ${min} a ${max} números. Revísalo.`;
+    }
+    return null;
+  }
+  if (!/^(?=.*\d)[A-Z0-9]{4,20}$/.test(numero)) {
+    return "Escribe el número del documento: de 4 a 20 letras y números, con al menos un número.";
+  }
+  return null;
+}
+
+/** Mensaje si el nombre de una persona no sirve; null si sirve. */
+export function errorNombre(valor: string): string | null {
+  const nombre = valor.trim().split(/\s+/).join(" ").replace(/’/g, "'");
+  if (nombre.length < 3) return "Escribe el nombre completo.";
+  if (/\d/.test(nombre)) return "El nombre no lleva números. Escribe solo letras.";
+  if (!/^\p{L}+(?:[ '-]\p{L}+)*$/u.test(nombre)) return "Escribe solo letras, sin símbolos.";
+  if (nombre.split(" ").length < 2) return "Escribe el nombre y el apellido.";
+  if (nombre.length > 100) return "El nombre no puede pasar de 100 caracteres.";
+  return null;
+}
+
 export const TIPO_PERSONA_LABEL: Record<TipoPersona, string> = {
   JUGADOR: "Jugador",
   ENTRENADOR: "Entrenador",

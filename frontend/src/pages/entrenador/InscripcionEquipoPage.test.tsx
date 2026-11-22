@@ -149,6 +149,34 @@ describe("InscripcionEquipoPage", () => {
     expect(api.agregarPersona).not.toHaveBeenCalled();
   });
 
+  it("al nombre no le entran números y al documento colombiano no le entran letras", async () => {
+    const user = userEvent.setup();
+    app();
+    await user.click(await screen.findByRole("button", { name: "+ Agregar jugador" }));
+    const dialogo = screen.getByRole("dialog", { name: "Agregar jugador" });
+    await user.type(within(dialogo).getByLabelText("Nombre completo"), "Juan3 Pérez");
+    await user.selectOptions(within(dialogo).getByLabelText("Tipo de documento"), "TI");
+    await user.type(within(dialogo).getByLabelText("Número del documento"), "10a20b345");
+    expect(within(dialogo).getByLabelText("Nombre completo")).toHaveValue("Juan Pérez");
+    expect(within(dialogo).getByLabelText("Número del documento")).toHaveValue("1020345");
+  });
+
+  it("pide nombre y apellido, y avisa si el documento no cuadra con su tipo", async () => {
+    const user = userEvent.setup();
+    app();
+    await user.click(await screen.findByRole("button", { name: "+ Agregar jugador" }));
+    const dialogo = screen.getByRole("dialog", { name: "Agregar jugador" });
+    await user.type(within(dialogo).getByLabelText("Nombre completo"), "Juan");
+    await user.selectOptions(within(dialogo).getByLabelText("Tipo de documento"), "PASAPORTE");
+    await user.type(within(dialogo).getByLabelText("Número del documento"), "AB123456");
+    // Cambia a tarjeta de identidad con las letras ya escritas.
+    await user.selectOptions(within(dialogo).getByLabelText("Tipo de documento"), "TI");
+    await user.click(within(dialogo).getByRole("button", { name: "Guardar y seguir con las fotos" }));
+    expect(within(dialogo).getByText("Escribe el nombre y el apellido.")).toBeInTheDocument();
+    expect(within(dialogo).getByText(/La tarjeta de identidad lleva solo números/)).toBeInTheDocument();
+    expect(api.agregarPersona).not.toHaveBeenCalled();
+  });
+
   it("avisa si la camiseta ya la tiene otro jugador", async () => {
     api.inscripcion = inscripcion({ personas: [persona({ nombre: "Otro", numero_camiseta: 9 })] });
     const user = userEvent.setup();

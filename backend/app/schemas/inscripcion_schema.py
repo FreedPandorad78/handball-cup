@@ -2,6 +2,7 @@
 lenguaje simple y dicen qué hacer, no solo qué está mal."""
 
 import re
+import unicodedata
 from datetime import date
 
 from app.models.inscripcion import TipoDocumentoEnum, TipoPersonaEnum
@@ -14,7 +15,19 @@ TIPOS_PERSONA = [t.value for t in TipoPersonaEnum]
 FOTOS_VALIDAS = ("cara", "documento")
 
 _CORREO = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-_DOCUMENTO = re.compile(r"^[A-Z0-9]{4,20}$")
+# Documentos colombianos: solo números. Pasaporte y «otro» (documentos de otros
+# países) admiten letras, pero llevan al menos un número.
+_DOCUMENTO_NUMERICO = {"TI": (5, 11), "CC": (5, 11), "RC": (5, 11), "CE": (4, 12)}
+_DOCUMENTO_ALFANUMERICO = re.compile(r"^(?=.*\d)[A-Z0-9]{4,20}$")
+_NOMBRE_DOCUMENTO = {
+    "TI": "La tarjeta de identidad",
+    "CC": "La cédula",
+    "RC": "El registro civil",
+    "CE": "La cédula de extranjería",
+}
+# Palabras de solo letras (con tildes, ñ, etc.), unidas por espacio, guion o
+# apóstrofo: «María José», «Pérez-Gómez», «O'Neill». Sin números ni símbolos.
+_NOMBRE_PERSONA = re.compile(r"^[^\W\d_]+(?:[ '\-][^\W\d_]+)*$")
 MAX_CAMISETA = 99
 EDAD_MAXIMA = 90  # solo para atajar fechas mal escritas (p. ej. año 1900)
 
@@ -36,6 +49,24 @@ def _texto(data, campo, errors, *, obligatorio=True, minimo=1, maximo=150, etiqu
         errors[campo] = f"{etiqueta.capitalize()} no puede pasar de {maximo} caracteres."
     else:
         return limpio
+    return None
+
+
+def _nombre_persona(data, errors, etiqueta):
+    """Nombre y apellido de una persona: solo letras, al menos dos palabras."""
+    nombre = _texto(data, "nombre", errors, minimo=3, maximo=100, etiqueta=etiqueta)
+    if not nombre:
+        return None
+    # NFC: algunos teclados mandan la tilde como un carácter aparte.
+    nombre = unicodedata.normalize("NFC", nombre).replace("’", "'")
+    if any(c.isdigit() for c in nombre):
+        errors["nombre"] = "El nombre no lleva números. Escribe solo letras."
+    elif not _NOMBRE_PERSONA.match(nombre):
+        errors["nombre"] = "Escribe solo letras, sin símbolos."
+    elif len(nombre.split()) < 2:
+        errors["nombre"] = "Escribe el nombre y el apellido."
+    else:
+        return nombre
     return None
 
 
@@ -63,7 +94,7 @@ def validate_registro(data):
     errors = {}
     cleaned = {}
 
-    nombre = _texto(data, "nombre", errors, minimo=3, etiqueta="tu nombre completo")
+    nombre = _nombre_persona(data, errors, "tu nombre completo")
     if nombre:
         cleaned["nombre"] = nombre
 
@@ -160,6 +191,22 @@ def normalizar_documento(valor):
     return re.sub(r"[\s.\-]", "", str(valor)).upper()
 
 
+def error_documento(tipo, numero):
+    """Mensaje si el número (ya normalizado) no sirve para ese tipo; None si sirve."""
+    if not numero:
+        return "Escribe el número del documento."
+    if tipo in _DOCUMENTO_NUMERICO:
+        minimo, maximo = _DOCUMENTO_NUMERICO[tipo]
+        if not numero.isdigit():
+            return f"{_NOMBRE_DOCUMENTO[tipo]} lleva solo números, sin letras."
+        if not minimo <= len(numero) <= maximo:
+            return f"{_NOMBRE_DOCUMENTO[tipo]} lleva de {minimo} a {maximo} números. Revísalo."
+        return None
+    if not _DOCUMENTO_ALFANUMERICO.match(numero):
+        return "Escribe el número del documento: de 4 a 20 letras y números, con al menos un número."
+    return None
+
+
 def _fecha_nacimiento(valor, errors):
     if not isinstance(valor, str):
         errors["fecha_nacimiento"] = "Elige la fecha de nacimiento."
@@ -179,11 +226,12 @@ def _fecha_nacimiento(valor, errors):
     return None
 
 
-def validate_persona(data, tipo_actual=None):
+def validate_persona(data, tipo_actual=None, documento_actual=None):
     """Alta (tipo_actual=None) o edición parcial de una persona.
 
     En la edición el tipo no cambia: un jugador no se vuelve asistente; se
-    borra y se agrega de nuevo.
+    borra y se agrega de nuevo. `documento_actual` es (tipo, número) de la
+    persona, para validar el número contra el tipo aunque llegue solo uno.
     """
     data = require_json(data)
     partial = tipo_actual is not None
@@ -198,7 +246,7 @@ def validate_persona(data, tipo_actual=None):
             cleaned["tipo"] = tipo
 
     if "nombre" in data or not partial:
-        nombre = _texto(data, "nombre", errors, minimo=3, etiqueta="el nombre completo")
+        nombre = _nombre_persona(data, errors, "el nombre completo")
         if nombre:
             cleaned["nombre"] = nombre
 
@@ -208,12 +256,21 @@ def validate_persona(data, tipo_actual=None):
         else:
             cleaned["tipo_documento"] = data["tipo_documento"]
 
-    if "numero_documento" in data or not partial:
-        numero = normalizar_documento(data.get("numero_documento"))
-        if not _DOCUMENTO.match(numero):
-            errors["numero_documento"] = "Escribe el número del documento (solo letras y números)."
+    tipo_doc_actual, numero_actual = documento_actual or (None, None)
+    if "numero_documento" in data or "tipo_documento" in data or not partial:
+        tipo_doc = cleaned.get("tipo_documento", tipo_doc_actual)
+        if "numero_documento" in data or not partial:
+            numero = normalizar_documento(data.get("numero_documento"))
         else:
-            cleaned["numero_documento"] = numero
+            numero = numero_actual or ""
+        # Si el tipo es inválido ya hay error ahí; el número se mira igual
+        # con la regla general para no esconder un segundo problema.
+        if "tipo_documento" not in errors:
+            mensaje = error_documento(tipo_doc, numero)
+            if mensaje:
+                errors["numero_documento"] = mensaje
+            elif "numero_documento" in data or not partial:
+                cleaned["numero_documento"] = numero
 
     if "fecha_nacimiento" in data or not partial:
         fecha = _fecha_nacimiento(data.get("fecha_nacimiento"), errors)
