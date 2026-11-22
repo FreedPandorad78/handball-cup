@@ -48,7 +48,7 @@ export function LoginPage() {
           <img src={LOGO_MHC} alt="Medellín Handball Cup" className="h-16 w-auto" />
           <h1 className="heading mt-3 text-3xl text-cream">Ingreso staff</h1>
           <p className="text-sm text-cream/60">
-            Administración y planilleros · Medellín Handball Cup
+            Organización, planilleros y entrenadores · Medellín Handball Cup
           </p>
         </div>
 
@@ -65,7 +65,7 @@ export function LoginPage() {
             </div>
           )}
           <Input
-            label="Usuario"
+            label="Usuario o correo"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             autoComplete="username"
@@ -82,6 +82,12 @@ export function LoginPage() {
           <Button type="submit" loading={submitting} className="w-full">
             Ingresar
           </Button>
+          <p className="text-center text-sm text-navy/70">
+            ¿Eres entrenador y no tienes cuenta?{" "}
+            <Link to="/inscripcion" className="font-semibold text-navy underline">
+              Inscribe tu equipo
+            </Link>
+          </p>
           <Link
             to="/"
             className="block text-center text-xs text-navy/60 hover:text-gold-dark"

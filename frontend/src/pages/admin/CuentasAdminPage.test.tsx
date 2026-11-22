@@ -62,7 +62,7 @@ describe("CuentasAdminPage", () => {
     await user.type(within(dialogo).getByLabelText("Nombre"), "Profe Luis");
     await user.type(within(dialogo).getByLabelText(/Usuario/), "  Luis ");
     await user.selectOptions(within(dialogo).getByLabelText("Rol"), "DELEGADO");
-    expect(within(dialogo).getByText(/inscribir a sus jugadores/)).toBeInTheDocument();
+    expect(within(dialogo).getByText(/Inscribe a sus jugadores/)).toBeInTheDocument();
     await user.type(within(dialogo).getByLabelText(/Contraseña/), "clave-segura-1");
     await user.click(within(dialogo).getByRole("button", { name: "Crear" }));
 

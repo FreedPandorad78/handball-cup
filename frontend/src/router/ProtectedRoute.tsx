@@ -50,3 +50,9 @@ export function SoloAdminRoute() {
 export function SesionRoute() {
   return <RutaProtegida permitido />;
 }
+
+/** Panel del entrenador: inscribe y sigue sus equipos. */
+export function EntrenadorRoute() {
+  const { role } = useAuth();
+  return <RutaProtegida permitido={role === "DELEGADO"} />;
+}

@@ -10,6 +10,7 @@ import { ROL_LABEL } from "../lib/roles";
 // que el organizador no puede hacer. El backend también lo bloquea.
 const NAV = [
   { to: "/admin/dashboard", label: "Dashboard" },
+  { to: "/admin/inscripciones", label: "Inscripciones" },
   { to: "/admin/equipos", label: "Equipos" },
   { to: "/admin/jugadores", label: "Jugadores" },
   { to: "/admin/importar", label: "Importar" },

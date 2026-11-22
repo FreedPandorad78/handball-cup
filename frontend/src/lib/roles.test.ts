@@ -21,7 +21,7 @@ describe("roles", () => {
     expect(panelInicial("ADMIN")).toBe("/admin/dashboard");
     expect(panelInicial("ORGANIZADOR")).toBe("/admin/dashboard");
     expect(panelInicial("PLANILLERO")).toBe("/staff/planilla");
-    expect(panelInicial("DELEGADO")).toBe("/cuenta");
+    expect(panelInicial("DELEGADO")).toBe("/entrenador");
     expect(panelInicial("ESTADISTICAS")).toBe("/cuenta");
   });
 
@@ -29,6 +29,6 @@ describe("roles", () => {
     expect(destinoTrasLogin("ORGANIZADOR", "/admin/partidos")).toBe("/admin/partidos");
     expect(destinoTrasLogin("ADMIN", undefined)).toBe("/admin/dashboard");
     expect(destinoTrasLogin("PLANILLERO", "/admin/partidos")).toBe("/staff/planilla");
-    expect(destinoTrasLogin("DELEGADO", "/admin/partidos")).toBe("/cuenta");
+    expect(destinoTrasLogin("DELEGADO", "/admin/partidos")).toBe("/entrenador");
   });
 });

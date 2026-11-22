@@ -5,7 +5,8 @@ import type { Rol } from "../api/authApi";
  *  - ADMIN y ORGANIZADOR gestionan el torneo (ROLES_GESTION). El organizador
  *    no maneja cuentas ni reabre actas: eso es solo del ADMIN.
  *  - PLANILLERO opera la planilla de los partidos de su mesa.
- *  - DELEGADO (entrenador) y ESTADISTICAS todavía no tienen panel propio.
+ *  - DELEGADO (entrenador) inscribe sus equipos desde /entrenador.
+ *  - ESTADISTICAS todavía no tiene panel propio.
  */
 
 export const ROL_LABEL: Record<Rol, string> = {
@@ -24,7 +25,7 @@ export const ROLES_CUENTA: RolCuenta[] = ["ORGANIZADOR", "DELEGADO", "ESTADISTIC
 export const ROL_CUENTA_AYUDA: Record<RolCuenta, string> = {
   ORGANIZADOR:
     "Gestiona el torneo: equipos, partidos, planilla, agenda y contenido. No maneja cuentas ni reabre actas.",
-  DELEGADO: "Entrenador de uno o varios equipos. Podrá inscribir a sus jugadores y asistentes.",
+  DELEGADO: "Entrenador de uno o varios equipos. Inscribe a sus jugadores y asistentes.",
   ESTADISTICAS: "Podrá descargar las actas y las estadísticas del torneo.",
 };
 
@@ -40,6 +41,7 @@ export function puedePlanillar(rol: Rol | null): boolean {
 export function panelInicial(rol: Rol | null): string {
   if (puedeGestionar(rol)) return "/admin/dashboard";
   if (rol === "PLANILLERO") return "/staff/planilla";
+  if (rol === "DELEGADO") return "/entrenador";
   return "/cuenta";
 }
 

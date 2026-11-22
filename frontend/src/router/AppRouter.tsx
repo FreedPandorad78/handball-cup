@@ -3,7 +3,14 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { PublicLayout } from "../layouts/PublicLayout";
 import { AdminLayout } from "../layouts/AdminLayout";
 import { StaffLayout } from "../layouts/StaffLayout";
-import { AdminRoute, SesionRoute, SoloAdminRoute, StaffRoute } from "./ProtectedRoute";
+import { EntrenadorLayout } from "../layouts/EntrenadorLayout";
+import {
+  AdminRoute,
+  EntrenadorRoute,
+  SesionRoute,
+  SoloAdminRoute,
+  StaffRoute,
+} from "./ProtectedRoute";
 import { LimiteDeRuta } from "../components/ui/ErrorBoundary";
 
 import { HomePage } from "../pages/public/HomePage";
@@ -15,6 +22,7 @@ import { AgendaPage } from "../pages/public/AgendaPage";
 import { GaleriaPage } from "../pages/public/GaleriaPage";
 import { TransmisionesPage } from "../pages/public/TransmisionesPage";
 import { PartidoDetallePage } from "../pages/public/PartidoDetallePage";
+import { PrivacidadPage } from "../pages/public/PrivacidadPage";
 
 // El login va eager: es la puerta de entrada del staff y un spinner ahí se
 // vería como que la app no arrancó.
@@ -83,6 +91,23 @@ const CuentaPendientePage = lazy(() =>
     default: m.CuentaPendientePage,
   })),
 );
+const InscripcionesAdminPage = lazy(() =>
+  import("../pages/admin/InscripcionesAdminPage").then((m) => ({
+    default: m.InscripcionesAdminPage,
+  })),
+);
+// Lo del entrenador también va aparte: es mucho formulario que el hincha no usa.
+const InscripcionPage = lazy(() =>
+  import("../pages/public/InscripcionPage").then((m) => ({ default: m.InscripcionPage })),
+);
+const MisEquiposPage = lazy(() =>
+  import("../pages/entrenador/MisEquiposPage").then((m) => ({ default: m.MisEquiposPage })),
+);
+const InscripcionEquipoPage = lazy(() =>
+  import("../pages/entrenador/InscripcionEquipoPage").then((m) => ({
+    default: m.InscripcionEquipoPage,
+  })),
+);
 const ActaImprimiblePage = lazy(() =>
   import("../pages/admin/ActaImprimiblePage").then((m) => ({
     default: m.ActaImprimiblePage,
@@ -103,6 +128,8 @@ export function AppRouter() {
           <Route path="galeria" element={<GaleriaPage />} />
           <Route path="transmisiones" element={<TransmisionesPage />} />
           <Route path="partidos/:id" element={<PartidoDetallePage />} />
+          <Route path="inscripcion" element={<InscripcionPage />} />
+          <Route path="privacidad" element={<PrivacidadPage />} />
         </Route>
 
         {/* Acceso staff (login único, redirección por rol) */}
@@ -119,8 +146,16 @@ export function AppRouter() {
           </Route>
         </Route>
 
+        {/* Panel del entrenador: inscribe sus equipos. */}
+        <Route path="/entrenador" element={<EntrenadorRoute />}>
+          <Route element={<EntrenadorLayout />}>
+            <Route index element={<MisEquiposPage />} />
+            <Route path="equipos/:id" element={<InscripcionEquipoPage />} />
+          </Route>
+        </Route>
+
         {/* Inicio de las cuentas que todavía no tienen panel propio
-            (entrenador y estadísticas). */}
+            (estadísticas). */}
         <Route path="/cuenta" element={<SesionRoute />}>
           <Route
             index
@@ -157,6 +192,7 @@ export function AppRouter() {
             <Route path="transmisiones" element={<TransmisionesAdminPage />} />
             <Route path="galeria" element={<GaleriaAdminPage />} />
             <Route path="agenda" element={<ActividadesAdminPage />} />
+            <Route path="inscripciones" element={<InscripcionesAdminPage />} />
             {/* Manejar cuentas: solo ADMIN, no el organizador. */}
             <Route element={<SoloAdminRoute />}>
               <Route path="planilleros" element={<PlanillerosAdminPage />} />

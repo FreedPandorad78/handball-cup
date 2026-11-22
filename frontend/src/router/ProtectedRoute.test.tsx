@@ -17,7 +17,13 @@ vi.mock("../hooks/useAuth", () => ({
   }),
 }));
 
-import { AdminRoute, SesionRoute, SoloAdminRoute, StaffRoute } from "./ProtectedRoute";
+import {
+  AdminRoute,
+  EntrenadorRoute,
+  SesionRoute,
+  SoloAdminRoute,
+  StaffRoute,
+} from "./ProtectedRoute";
 
 function app(ruta: string) {
   return render(
@@ -35,6 +41,9 @@ function app(ruta: string) {
         </Route>
         <Route path="/cuenta" element={<SesionRoute />}>
           <Route index element={<p>CUENTA</p>} />
+        </Route>
+        <Route path="/entrenador" element={<EntrenadorRoute />}>
+          <Route index element={<p>MIS EQUIPOS</p>} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -97,4 +106,17 @@ describe("rutas protegidas por rol", () => {
       expect(screen.getByText("CUENTA")).toBeInTheDocument();
     },
   );
+
+  it("solo el entrenador entra a su panel", () => {
+    sesion.role = "DELEGADO";
+    const { unmount } = app("/entrenador");
+    expect(screen.getByText("MIS EQUIPOS")).toBeInTheDocument();
+    unmount();
+    for (const rol of ["ORGANIZADOR", "PLANILLERO", "ESTADISTICAS"] as const) {
+      sesion.role = rol;
+      const vista = app("/entrenador");
+      expect(screen.getByText(SIN_PERMISO)).toBeInTheDocument();
+      vista.unmount();
+    }
+  });
 });

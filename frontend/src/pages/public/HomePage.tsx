@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { puestosConEmpate } from "../../lib/ranking";
 import { InstalarApp } from "../../components/handball/InstalarApp";
+import { InvitacionInscripcion } from "../../components/inscripcion/InvitacionInscripcion";
 import { partidosApi } from "../../api/partidosApi";
 import { estadisticasApi } from "../../api/estadisticasApi";
 import { galeriaApi } from "../../api/galeriaApi";
@@ -97,6 +98,9 @@ export function HomePage() {
 
       {/* Invitación a instalar la app (solo si el navegador lo permite). */}
       <InstalarApp className="-mt-6" />
+
+      {/* «Inscribe tu equipo», solo mientras las inscripciones están abiertas. */}
+      <InvitacionInscripcion />
 
       {/* Fallback: si NO hay partido en vivo, presentación del torneo */}
       {!esVivo && (

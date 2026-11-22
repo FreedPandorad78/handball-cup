@@ -29,7 +29,9 @@ export function PublicLayout() {
     ? "Ingreso staff"
     : role === "PLANILLERO"
       ? "Ir a la planilla"
-      : "Ir al panel";
+      : role === "DELEGADO"
+        ? "Mis equipos"
+        : "Ir al panel";
 
   return (
     <div className="flex min-h-screen flex-col bg-cream">

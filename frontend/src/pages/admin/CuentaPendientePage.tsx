@@ -7,15 +7,12 @@ import { LOGO_MHC } from "../../lib/marca";
 import { panelInicial, ROL_LABEL } from "../../lib/roles";
 
 const MENSAJE: Partial<Record<Rol, string>> = {
-  DELEGADO:
-    "Muy pronto vas a poder inscribir aquí a tus equipos: jugadores, asistentes técnicos y sus documentos.",
   ESTADISTICAS:
     "Muy pronto vas a poder descargar aquí las actas de los partidos y las estadísticas del torneo.",
 };
 
 /**
- * Inicio provisional del entrenador (DELEGADO) y de estadísticas mientras se
- * construyen sus paneles. La cuenta ya existe y entra; solo no hay nada que
+ * Inicio provisional de estadísticas mientras se construye su panel. La cuenta ya existe y entra; solo no hay nada que
  * hacer todavía.
  */
 export function CuentaPendientePage() {
