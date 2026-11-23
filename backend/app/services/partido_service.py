@@ -162,6 +162,7 @@ def create_partido(data):
         categoria=data["categoria"],
         grupo=data["grupo"],
         fase=data["fase"],
+        duracion_tiempo=data.get("duracion_tiempo", 30),
         estado=EstadoPartidoEnum.PROGRAMADO,
         goles_local=0,
         goles_visitante=0,
@@ -200,6 +201,18 @@ def update_partido(partido_id, data):
         )
 
     _validar_cambio_de_cruce(partido, data)
+
+    # La duración define los minutos de la planilla y el reloj del acta: una
+    # vez iniciado el partido ya no se cambia (los eventos quedarían rotulados
+    # con la mitad equivocada). Si llega el mismo valor, no cuenta como cambio.
+    if (
+        "duracion_tiempo" in data
+        and data["duracion_tiempo"] != partido.duracion_tiempo
+        and _valor(partido.estado) != EstadoPartidoEnum.PROGRAMADO.value
+    ):
+        raise ConflictError(
+            "Los minutos de cada tiempo solo se cambian antes de iniciar el partido."
+        )
 
     if "estado" in data:
         # Finalizar requiere planillero y árbitros: se hace por /finalizar.

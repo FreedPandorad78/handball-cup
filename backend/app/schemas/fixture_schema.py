@@ -1,6 +1,7 @@
 from datetime import datetime
 
 from app.schemas import require_json
+from app.schemas.partido_schema import DURACION_MAX, DURACION_MIN
 from app.services.fixture_service import GRUPOS_VALIDOS, MAX_CANCHAS, MAX_DIAS
 from app.utils.constants import CATEGORIAS_VALIDAS
 from app.utils.errors import ValidationError
@@ -82,9 +83,9 @@ def validate_config(data):
         errores["minutos_por_partido"] = "Entre 20 y 240 minutos."
     limpio["minutos_por_partido"] = minutos
 
-    duracion = _entero(data.get("duracion_tiempo", 30), 5, 45)
+    duracion = _entero(data.get("duracion_tiempo", 30), DURACION_MIN, DURACION_MAX)
     if duracion is None:
-        errores["duracion_tiempo"] = "Entre 5 y 45 minutos por tiempo."
+        errores["duracion_tiempo"] = f"Entre {DURACION_MIN} y {DURACION_MAX} minutos por tiempo."
     limpio["duracion_tiempo"] = duracion
 
     if minutos and duracion and minutos < duracion * 2:

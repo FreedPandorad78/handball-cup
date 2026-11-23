@@ -162,7 +162,7 @@ export function GuiaPlanilleroPage() {
             </p>
             <p className="mt-2">
               Al iniciar el 2do tiempo el minuto salta solo al comienzo de esa
-              mitad (por ejemplo, al 25 si cada tiempo dura 25), y ya no deja
+              mitad (por ejemplo, al 30 si cada tiempo dura 30), y ya no deja
               elegir minutos del 1er tiempo.
             </p>
           </Paso>

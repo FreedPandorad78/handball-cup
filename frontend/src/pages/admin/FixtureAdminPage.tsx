@@ -36,8 +36,8 @@ const AJUSTES_INICIALES: Ajustes = {
   canchas: ["Coliseo Hermano Gumer", "Cancha Hermano Gumer"],
   hora_inicio: "08:00",
   hora_fin: "18:00",
-  minutos_por_partido: 70,
-  duracion_tiempo: 25,
+  minutos_por_partido: 80,
+  duracion_tiempo: 30,
 };
 
 // Lo que se escribió en el paso 2 se recuerda en este navegador, por si se
@@ -375,7 +375,7 @@ function AjustesCalendario({
         />
       </div>
       <p className="text-xs text-navy/60">
-        Ejemplo: con tiempos de 25 minutos, 70 minutos entre partidos deja 10 de descanso y 10 para cambiar de
+        Ejemplo: con tiempos de 30 minutos, 80 minutos entre partidos deja 10 de descanso y 10 para cambiar de
         equipos. Cada equipo juega como máximo un partido por día.
       </p>
     </div>

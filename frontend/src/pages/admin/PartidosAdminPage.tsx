@@ -35,6 +35,8 @@ interface FormState {
   categoria: Categoria;
   grupo: string;
   fase: string;
+  /** Minutos de cada tiempo, como texto del campo. */
+  duracion_tiempo: string;
 }
 
 /** Un partido que ya empezó solo admite cambios de fecha, hora, cancha y fase. */
@@ -59,6 +61,7 @@ const VACIO: FormState = {
   categoria: "CADETE_MASCULINO",
   grupo: "A",
   fase: "GRUPOS",
+  duracion_tiempo: "30",
 };
 
 export function PartidosAdminPage() {
@@ -135,6 +138,7 @@ export function PartidosAdminPage() {
       categoria: p.categoria,
       grupo: p.grupo || "A",
       fase: p.fase ?? "",
+      duracion_tiempo: String(p.duracion_tiempo),
     });
     setFormError(null);
     setModalOpen(true);
@@ -155,6 +159,12 @@ export function PartidosAdminPage() {
       return;
     }
 
+    const duracion = Number(form.duracion_tiempo);
+    if (cruceEditable && (!Number.isInteger(duracion) || duracion < 5 || duracion > 45)) {
+      setFormError("Los minutos de cada tiempo van de 5 a 45.");
+      return;
+    }
+
     const payload: PartidoInput = {
       equipo_local_id: Number(form.equipo_local_id),
       equipo_visitante_id: Number(form.equipo_visitante_id),
@@ -164,6 +174,7 @@ export function PartidosAdminPage() {
       categoria: form.categoria,
       grupo: form.grupo.trim().toUpperCase() || "A",
       fase: form.fase.trim(),
+      duracion_tiempo: duracion,
     };
 
     setSaving(true);
@@ -600,7 +611,7 @@ export function PartidosAdminPage() {
             onChange={(e) => setForm({ ...form, cancha: e.target.value })}
             required
           />
-          <div className="w-full sm:w-64">
+          <div className="grid gap-3 sm:grid-cols-2">
             <Select
               label="Fase"
               value={form.fase}
@@ -608,6 +619,24 @@ export function PartidosAdminPage() {
               options={opcionesFase(form.fase)}
               required
             />
+            <div>
+              <Input
+                label="Minutos de cada tiempo"
+                type="number"
+                inputMode="numeric"
+                min={5}
+                max={45}
+                value={form.duracion_tiempo}
+                onChange={(e) => setForm({ ...form, duracion_tiempo: e.target.value })}
+                disabled={!cruceEditable}
+                required
+              />
+              <p className="mt-1 text-xs text-navy/60">
+                {cruceEditable
+                  ? `Partido de ${2 * (Number(form.duracion_tiempo) || 0)} minutos en total.`
+                  : "Ya empezó: los minutos de cada tiempo no se cambian."}
+              </p>
+            </div>
           </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setModalOpen(false)}>

@@ -169,6 +169,51 @@ describe("PartidosAdminPage · editar", () => {
   });
 });
 
+describe("PartidosAdminPage · minutos de cada tiempo", () => {
+  it("se cambian antes de iniciar y viajan al guardar", async () => {
+    api.partidos = [partido({ duracion_tiempo: 30 })];
+    const user = userEvent.setup();
+    pagina();
+    await user.click(await screen.findByRole("button", { name: "Editar" }));
+    const dialogo = screen.getByRole("dialog", { name: "Editar partido" });
+    const campo = within(dialogo).getByLabelText("Minutos de cada tiempo");
+    expect(campo).toHaveValue(30);
+    await user.clear(campo);
+    await user.type(campo, "25");
+    expect(within(dialogo).getByText("Partido de 50 minutos en total.")).toBeInTheDocument();
+    await waitFor(() => expect(within(dialogo).getByText(/2 equipos inscritos/)).toBeInTheDocument());
+    await user.click(within(dialogo).getByRole("button", { name: "Guardar cambios" }));
+    await waitFor(() => expect(api.update).toHaveBeenCalledTimes(1));
+    expect(api.update.mock.calls[0][1]).toEqual(expect.objectContaining({ duracion_tiempo: 25 }));
+  });
+
+  it("no deja guardar un valor fuera de rango", async () => {
+    api.partidos = [partido({})];
+    const user = userEvent.setup();
+    pagina();
+    await user.click(await screen.findByRole("button", { name: "Editar" }));
+    const dialogo = screen.getByRole("dialog", { name: "Editar partido" });
+    const campo = within(dialogo).getByLabelText("Minutos de cada tiempo");
+    await user.clear(campo);
+    await user.type(campo, "90");
+    await user.click(within(dialogo).getByRole("button", { name: "Guardar cambios" }));
+    // Lo frena el propio campo (máximo 45) antes de enviar.
+    expect(campo).toBeInvalid();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(api.update).not.toHaveBeenCalled();
+  });
+
+  it("con el partido en curso el campo queda bloqueado", async () => {
+    api.partidos = [partido({ estado: "EN_CURSO" })];
+    const user = userEvent.setup();
+    pagina();
+    await user.click(await screen.findByRole("button", { name: "Editar" }));
+    const dialogo = screen.getByRole("dialog", { name: "Editar partido" });
+    expect(within(dialogo).getByLabelText("Minutos de cada tiempo")).toBeDisabled();
+    expect(within(dialogo).getByText(/los minutos de cada tiempo no se cambian/)).toBeInTheDocument();
+  });
+});
+
 describe("PartidosAdminPage · filtros", () => {
   it("filtra por estado y por búsqueda sin tildes", async () => {
     api.partidos = [

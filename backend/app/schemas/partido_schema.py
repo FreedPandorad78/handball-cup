@@ -4,6 +4,9 @@ from app.schemas import require_json
 from app.utils.constants import CATEGORIAS_VALIDAS, ESTADOS_VALIDOS
 from app.utils.errors import ValidationError
 
+DURACION_MIN = 5
+DURACION_MAX = 45
+
 
 def _validate_int_id(value, field, errors):
     if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
@@ -86,6 +89,21 @@ def _validate_fields(data, errors, partial):
             errors["grupo"] = "El grupo es obligatorio (ej: A, B)"
         else:
             cleaned["grupo"] = grupo.strip().upper()
+
+    # Minutos de cada tiempo. Opcional: si no llega, el partido queda con 30
+    # (el default del modelo). Mismo rango que el generador del fixture.
+    if "duracion_tiempo" in data:
+        duracion = data.get("duracion_tiempo")
+        if (
+            isinstance(duracion, bool)
+            or not isinstance(duracion, int)
+            or not DURACION_MIN <= duracion <= DURACION_MAX
+        ):
+            errors["duracion_tiempo"] = (
+                f"Los minutos de cada tiempo van de {DURACION_MIN} a {DURACION_MAX}"
+            )
+        else:
+            cleaned["duracion_tiempo"] = duracion
 
     if "estado" in data:
         estado = data.get("estado")

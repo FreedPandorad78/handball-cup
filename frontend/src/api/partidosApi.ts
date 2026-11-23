@@ -23,6 +23,8 @@ export interface PartidoInput {
   categoria: Categoria;
   grupo: string;
   fase: string;
+  /** Minutos de cada tiempo (5 a 45). Si no se manda, el partido queda con 30. */
+  duracion_tiempo?: number;
   estado?: EstadoPartido;
 }
 

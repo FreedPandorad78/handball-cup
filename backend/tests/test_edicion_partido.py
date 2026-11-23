@@ -145,3 +145,50 @@ def test_reenviar_los_mismos_equipos_con_acta_no_bloquea(client, app, auth):
         headers=auth,
     )
     assert r.status_code == 200, r.get_json()
+
+
+def _crear(client, auth, local, visitante, **extra):
+    return client.post(
+        "/api/v1/partidos",
+        headers=auth,
+        json={
+            "equipo_local_id": local,
+            "equipo_visitante_id": visitante,
+            "fecha": "2026-12-20",
+            "hora": "10:00",
+            "cancha": "Coliseo",
+            "categoria": "CADETE_MASCULINO",
+            "grupo": "A",
+            "fase": "FINAL",
+            **extra,
+        },
+    )
+
+
+def test_minutos_de_cada_tiempo_al_crear(client, auth, app):
+    a, b, _ = _equipos(app)
+    sin = _crear(client, auth, a, b)
+    assert sin.status_code == 201 and sin.get_json()["data"]["duracion_tiempo"] == 30
+    con = _crear(client, auth, a, b, duracion_tiempo=25)
+    assert con.status_code == 201
+    p = con.get_json()["data"]
+    assert p["duracion_tiempo"] == 25 and p["minuto_maximo"] == 25
+    for malo in (0, 60, "30", True):
+        r = _crear(client, auth, a, b, duracion_tiempo=malo)
+        assert r.status_code == 422 and "duracion_tiempo" in r.get_json()["error"]["details"]
+
+
+def test_minutos_de_cada_tiempo_solo_antes_de_iniciar(client, auth, app):
+    a, b, c = _equipos(app)
+    programado = _partido(app, a, b)
+    r = client.put(f"/api/v1/partidos/{programado}", headers=auth, json={"duracion_tiempo": 20})
+    assert r.status_code == 200 and r.get_json()["data"]["duracion_tiempo"] == 20
+
+    en_curso = _partido(app, a, c, estado="EN_CURSO")
+    r = client.put(f"/api/v1/partidos/{en_curso}", headers=auth, json={"duracion_tiempo": 20})
+    assert r.status_code == 409
+    # El formulario manda todo junto: el mismo valor no es un cambio.
+    r = client.put(
+        f"/api/v1/partidos/{en_curso}", headers=auth, json={"duracion_tiempo": 30, "cancha": "Otra"}
+    )
+    assert r.status_code == 200
