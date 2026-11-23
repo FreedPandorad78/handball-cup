@@ -169,7 +169,7 @@ def test_minutos_de_cada_tiempo_al_crear(client, auth, app):
     a, b, _ = _equipos(app)
     sin = _crear(client, auth, a, b)
     assert sin.status_code == 201 and sin.get_json()["data"]["duracion_tiempo"] == 30
-    con = _crear(client, auth, a, b, duracion_tiempo=25)
+    con = _crear(client, auth, a, b, duracion_tiempo=25, hora="11:30")
     assert con.status_code == 201
     p = con.get_json()["data"]
     assert p["duracion_tiempo"] == 25 and p["minuto_maximo"] == 25

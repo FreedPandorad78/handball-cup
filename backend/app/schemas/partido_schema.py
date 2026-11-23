@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from app.schemas import require_json
+from app.schemas import require_json, limitar_largo
 from app.utils.constants import CATEGORIAS_VALIDAS, ESTADOS_VALIDOS
 from app.utils.errors import ValidationError
 
@@ -52,6 +52,10 @@ def _validate_fields(data, errors, partial):
             cleaned["fecha"] = datetime.strptime(fecha, "%Y-%m-%d").date()
         except (ValueError, TypeError):
             errors["fecha"] = "fecha es obligatoria con formato YYYY-MM-DD"
+        else:
+            if not 2000 <= cleaned["fecha"].year <= 2100:
+                errors["fecha"] = "Revisa el año de la fecha."
+                cleaned.pop("fecha")
 
     if "hora" in data or not partial:
         hora = data.get("hora")
@@ -124,6 +128,7 @@ def _validate_fields(data, errors, partial):
         if goles is not None:
             cleaned["goles_visitante"] = goles
 
+    limitar_largo(cleaned, errors, {'cancha': 100, 'fase': 50, 'grupo': 10})
     return cleaned
 
 

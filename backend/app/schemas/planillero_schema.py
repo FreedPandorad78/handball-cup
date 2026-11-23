@@ -1,4 +1,4 @@
-from app.schemas import require_json
+from app.schemas import require_json, limitar_largo
 from app.utils.constants import MIN_PASSWORD_PLANILLERO
 from app.utils.errors import ValidationError
 
@@ -41,6 +41,7 @@ def _validate(data, errors, partial):
     if "activo" in data:
         cleaned["activo"] = bool(data.get("activo"))
 
+    limitar_largo(cleaned, errors, {'nombre': 150, 'username': 80})
     return cleaned
 
 

@@ -1,4 +1,5 @@
 from flask import jsonify
+from sqlalchemy.exc import DataError
 
 
 class APIError(Exception):
@@ -84,6 +85,19 @@ def register_error_handlers(app):
             "El archivo es demasiado grande. El máximo es 10 MB.",
             status_code=413,
             code="PAYLOAD_TOO_LARGE",
+        ).to_response()
+
+    @app.errorhandler(DataError)
+    def handle_data_error(error):
+        # Red de seguridad: un texto más largo que su columna (u otro valor que
+        # la base no acepta) que se haya escapado de las validaciones. Sin
+        # esto salía 500 «Error interno» y nadie sabía qué corregir.
+        from app.extensions import db
+
+        db.session.rollback()
+        return ValidationError(
+            "Algún dato es demasiado largo o no tiene el formato correcto. "
+            "Acórtalo y vuelve a intentar."
         ).to_response()
 
     @app.errorhandler(500)

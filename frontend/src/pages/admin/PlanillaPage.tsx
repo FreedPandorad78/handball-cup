@@ -993,6 +993,7 @@ function PlanillaActiva({
             ) : (
               <Input
                 label="Nombre del planillero *"
+                maxLength={150}
                 value={planilleroNombre}
                 onChange={(e) => setPlanilleroNombre(e.target.value)}
                 placeholder="Quién diligencia el acta"
@@ -1000,6 +1001,7 @@ function PlanillaActiva({
             )}
             <Input
               label="Observaciones (opcional)"
+              maxLength={1000}
               value={observaciones}
               onChange={(e) => setObservaciones(e.target.value)}
             />

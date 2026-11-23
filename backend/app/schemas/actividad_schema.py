@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from app.models.actividad import TipoActividadEnum
-from app.schemas import require_json
+from app.schemas import require_json, limitar_largo
 from app.utils.errors import ValidationError
 
 TIPOS_VALIDOS = [t.value for t in TipoActividadEnum]
@@ -63,6 +63,7 @@ def _validate_fields(data, errors, partial):
     if "visible" in data:
         cleaned["visible"] = bool(data.get("visible"))
 
+    limitar_largo(cleaned, errors, {'titulo': 150, 'descripcion': 500, 'ubicacion': 150})
     return cleaned
 
 

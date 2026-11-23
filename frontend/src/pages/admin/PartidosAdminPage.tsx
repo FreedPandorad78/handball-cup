@@ -541,6 +541,7 @@ export function PartidosAdminPage() {
             />
             <Input
               label="Grupo"
+              maxLength={10}
               disabled={!cruceEditable}
               value={form.grupo}
               onChange={(e) =>
@@ -607,6 +608,7 @@ export function PartidosAdminPage() {
           </div>
           <Input
             label="Cancha"
+            maxLength={100}
             value={form.cancha}
             onChange={(e) => setForm({ ...form, cancha: e.target.value })}
             required

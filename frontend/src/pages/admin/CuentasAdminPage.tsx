@@ -210,6 +210,7 @@ export function CuentasAdminPage() {
           )}
           <Input
             label="Nombre"
+            maxLength={150}
             value={form.nombre}
             onChange={(e) => setForm({ ...form, nombre: e.target.value })}
             required
