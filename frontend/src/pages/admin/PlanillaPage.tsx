@@ -331,6 +331,15 @@ function PlanillaActiva({
     return m;
   }, [eventos]);
 
+  // Al arrancar el 2do tiempo (o al abrir la planilla ya en él), el minuto
+  // salta al inicio de esa mitad. Si se quedaba en un minuto del 1er tiempo,
+  // los goles se guardaban en el 1er tiempo y el descanso del acta salía mal.
+  const minutoMinimo = partido?.minuto_minimo ?? 0;
+  useEffect(() => {
+    if (minutoMinimo <= 0) return;
+    setMinuto((m) => (m.trim() === "" || Number(m) < minutoMinimo ? String(minutoMinimo) : m));
+  }, [minutoMinimo]);
+
   // El error va primero: con la carga fallida `partido` queda en null, y con
   // el orden anterior la planilla mostraba el spinner para siempre (p. ej. un
   // 403 de un planillero que no está en la mesa de ese partido).
@@ -372,7 +381,11 @@ function PlanillaActiva({
 
   /** Valida el campo y avisa en pantalla. La regla vive en lib/acta.ts. */
   const minutoValido = () => {
-    const r = validarMinuto(minuto, { maxMinuto, etapa: partido.etapa });
+    const r = validarMinuto(minuto, {
+      minMinuto: minutoMinimo,
+      maxMinuto,
+      etapa: partido.etapa,
+    });
     if (!r.ok) {
       flash("err", r.error);
       return null;
@@ -830,7 +843,12 @@ function PlanillaActiva({
             segunda fila y el minuto ocupa el ancho completo. */}
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-[6rem_1fr_6rem] sm:items-stretch">
           <div className="hidden sm:block" aria-hidden="true" />
-          <MinuteInputCompact value={minuto} onChange={setMinuto} max={maxMinuto} />
+          <MinuteInputCompact
+            value={minuto}
+            onChange={setMinuto}
+            min={minutoMinimo}
+            max={maxMinuto}
+          />
           <button
             onClick={deshacer}
             disabled={busy || eventos.length === 0}
@@ -847,7 +865,7 @@ function PlanillaActiva({
             ? "Toca un jugador para registrar su gol"
             : "Toca un jugador para elegir la sanción"}
           {" · "}
-          <span className="text-navy/80">se usará el minuto {minuto || 0}</span>
+          <span className="text-navy/80">se usará el minuto {minuto || minutoMinimo}</span>
           {modo === "SANCION" && (
             <>
               {" · "}
@@ -996,7 +1014,7 @@ function PlanillaActiva({
       {sancionPara && (
         <QuickSanctionMenu
           jugador={sancionPara}
-          minuto={minuto}
+          minuto={minuto || String(minutoMinimo)}
           onElegir={(tipo) => registrar(sancionPara, tipo)}
           onCerrar={() => setSancionPara(null)}
           busy={busy}
@@ -1154,13 +1172,15 @@ function ActionModeToggle({
 function MinuteInputCompact({
   value,
   onChange,
+  min,
   max,
 }: {
   value: string;
   onChange: (v: string) => void;
+  min: number;
   max: number;
 }) {
-  const clamp = (n: number) => Math.max(0, Math.min(max, n));
+  const clamp = (n: number) => Math.max(min, Math.min(max, n));
 
   // Ref sincronizado para que el long-press acumule sin closures obsoletos.
   const valueRef = useRef(value);
@@ -1168,7 +1188,7 @@ function MinuteInputCompact({
   const timer = useRef<number | null>(null);
 
   const applyDelta = (delta: number) => {
-    const next = String(clamp(Number(valueRef.current || 0) + delta));
+    const next = String(clamp(Number(valueRef.current || min) + delta));
     valueRef.current = next;
     onChange(next);
   };
@@ -1216,17 +1236,23 @@ function MinuteInputCompact({
         <input
           id="minuto-registro"
           type="number"
-          min={0}
+          min={min}
           max={max}
           value={value}
+          // Mientras se escribe solo se acota el máximo: subir al mínimo cada
+          // tecla convertía el «3» de «35» en el mínimo. El mínimo se aplica
+          // al salir del campo (y la validación lo exige al registrar).
           onChange={(e) =>
             onChange(
               e.target.value === ""
                 ? ""
-                : String(clamp(Number(e.target.value))),
+                : String(Math.min(max, Math.max(0, Number(e.target.value)))),
             )
           }
-          placeholder="0"
+          onBlur={() => {
+            if (value !== "" && Number(value) < min) onChange(String(min));
+          }}
+          placeholder={String(min)}
           inputMode="numeric"
           className="h-14 w-16 rounded-xl border-2 border-navy/20 text-center text-3xl font-bold text-navy outline-none focus:border-gold focus:ring-2 focus:ring-gold/30"
           aria-label="Minuto de registro"

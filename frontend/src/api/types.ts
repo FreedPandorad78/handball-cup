@@ -107,6 +107,11 @@ export interface Partido {
   etapa: "PRIMER_TIEMPO" | "DESCANSO" | "SEGUNDO_TIEMPO" | "FINALIZADO";
   /** Minuto más alto registrable en la etapa actual (lo decide el backend). */
   minuto_maximo: number;
+  /**
+   * Minuto más bajo que la planilla deja elegir: en el 2do tiempo es la
+   * duración de un tiempo (0 si el acta se reabrió para corregirla).
+   */
+  minuto_minimo: number;
   planillero_nombre: string | null;
   /** Mesa asignada al partido (vacía en los partidos anteriores a la mesa). */
   planilleros: PlanilleroAsignado[];

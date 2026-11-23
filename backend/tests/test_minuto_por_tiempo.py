@@ -89,3 +89,46 @@ def test_el_tope_tambien_aplica_a_los_tiempos_muertos(client, auth, seed, duraci
         json={"partido_id": seed["p"], "equipo_id": seed["e1"], "minuto": duracion + 1},
     )
     assert r.status_code == 422
+
+
+def _partido(client, auth, seed):
+    return client.get(f"/api/v1/partidos/{seed['p']}", headers=auth).get_json()["data"]
+
+
+def test_en_el_segundo_tiempo_la_planilla_no_ofrece_minutos_del_primero(
+    client, auth, seed, duracion
+):
+    """El 2do tiempo arranca en el minuto `duracion`: la planilla no deja
+    elegir el minuto 1 (el gol quedaba rotulado en el 1er tiempo)."""
+    assert _partido(client, auth, seed)["minuto_minimo"] == 0
+    client.post(f"/api/v1/partidos/{seed['p']}/fin-primer-tiempo", headers=auth)
+    assert _partido(client, auth, seed)["minuto_minimo"] == 0  # descanso
+    client.post(f"/api/v1/partidos/{seed['p']}/iniciar-segundo-tiempo", headers=auth)
+    p = _partido(client, auth, seed)
+    assert (p["minuto_minimo"], p["minuto_maximo"]) == (duracion, duracion * 2)
+
+    # El backend igual acepta un gol del 1er tiempo que llega tarde desde la
+    # cola sin señal, y lo deja en su mitad.
+    r = _evento(client, auth, seed, 3)
+    assert r.status_code == 201
+    assert r.get_json()["data"]["evento"]["tiempo"] == "PRIMER_TIEMPO"
+
+
+def test_con_el_acta_reabierta_se_puede_corregir_el_primer_tiempo(
+    client, auth, seed, duracion, app
+):
+    from app.extensions import db
+    from app.models import Partido
+
+    client.post(f"/api/v1/partidos/{seed['p']}/fin-primer-tiempo", headers=auth)
+    client.post(f"/api/v1/partidos/{seed['p']}/iniciar-segundo-tiempo", headers=auth)
+    with app.app_context():
+        db.session.get(Partido, seed["p"]).estado = "FINALIZADO"
+        db.session.commit()
+    r = client.post(
+        f"/api/v1/partidos/{seed['p']}/reabrir", headers=auth, json={"motivo": "Gol mal cargado"}
+    )
+    assert r.status_code == 200, r.get_json()
+    p = _partido(client, auth, seed)
+    assert p["etapa"] == "SEGUNDO_TIEMPO"
+    assert p["minuto_minimo"] == 0

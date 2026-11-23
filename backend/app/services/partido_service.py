@@ -6,7 +6,7 @@ from sqlalchemy.orm import joinedload, selectinload
 
 from app.extensions import db
 from app.models import Evento, Partido, PartidoPlanillero, TiempoMuerto
-from app.models.partido import EstadoPartidoEnum
+from app.models.partido import MARCA_ACTA_REABIERTA, EstadoPartidoEnum
 from app.services.equipo_service import get_equipo_or_404
 from app.utils.auth import exigir_acceso_al_partido
 from app.utils.demo import solo_reales
@@ -418,7 +418,7 @@ def reabrir_partido(partido_id, motivo):
         partido.inicio_t2 = _now()
 
     marca = (
-        f"[Acta reabierta el {_now().strftime('%Y-%m-%d %H:%M')} UTC "
+        f"{MARCA_ACTA_REABIERTA} el {_now().strftime('%Y-%m-%d %H:%M')} UTC "
         f"por un administrador. Motivo: {motivo.strip()}]"
     )
     partido.observaciones = (

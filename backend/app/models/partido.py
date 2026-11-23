@@ -4,6 +4,11 @@ from app.extensions import db
 from app.models.equipo import CategoriaEnum
 
 
+# Constancia que deja `reabrir_partido` en las observaciones del acta. Es lo
+# que permite saber, sin una columna nueva, que el acta se está corrigiendo.
+MARCA_ACTA_REABIERTA = "[Acta reabierta"
+
+
 class EstadoPartidoEnum(str, enum.Enum):
     PROGRAMADO = "PROGRAMADO"
     EN_CURSO = "EN_CURSO"
@@ -132,6 +137,29 @@ class Partido(db.Model):
             return self.duracion_tiempo
         return self.duracion_tiempo * 2
 
+    def minuto_minimo(self):
+        """Minuto más bajo que la planilla deja ELEGIR en la etapa actual.
+
+        En el 2do tiempo de un partido en vivo no tiene sentido elegir el
+        minuto 1: si el planillero olvidaba subir el minuto al arrancar la
+        segunda mitad, sus goles quedaban rotulados como del 1er tiempo y el
+        marcador al descanso del acta salía mal.
+
+        Dos excepciones, y por eso el backend NO rechaza esos minutos al
+        registrar (ver evento_service):
+          · un acta reabierta para corregir puede necesitar cargar un gol del
+            1er tiempo (aquí el mínimo vuelve a 0);
+          · un gol del 1er tiempo que quedó en la cola del celular sin señal
+            puede llegar ya empezado el 2do, y debe entrar en su mitad.
+        """
+        if self.etapa() == "SEGUNDO_TIEMPO" and not self.acta_reabierta():
+            return self.duracion_tiempo
+        return 0
+
+    def acta_reabierta(self):
+        """True si un administrador reabrió el acta para corregirla."""
+        return MARCA_ACTA_REABIERTA in (self.observaciones or "")
+
     def tiempo_de_evento(self, minuto):
         """Mitad a la que pertenece un evento según su minuto.
 
@@ -197,6 +225,7 @@ class Partido(db.Model):
             # Tope de minuto de la etapa actual: la planilla acota su control
             # con esto en vez de recalcular la regla por su cuenta.
             "minuto_maximo": self.minuto_maximo(),
+            "minuto_minimo": self.minuto_minimo(),
             # Datos del acta visibles en el detalle (nulos hasta finalizar).
             "planillero_nombre": self.planillero_nombre,
             "planilleros": [a.to_dict() for a in self.planilleros_asignados],
