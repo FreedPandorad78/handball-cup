@@ -292,6 +292,23 @@ El login prueba en orden admin → planillero → cuenta, así que el usuario es
 **único entre las tres fuentes** (`usuario_service.validar_username_libre`).
 Las cuentas de `usuarios` se guardan y se comparan en minúscula.
 
+## Reportes (rol Estadísticas)
+
+La persona de estadísticas (rol `ESTADISTICAS`) entra a `/reportes` en el
+frontend: baja el Excel del torneo y las actas en PDF. La gestión ve lo mismo
+en el menú «Reportes» del panel.
+
+| Ruta | Quién | Para qué |
+| --- | --- | --- |
+| `GET /reportes/torneo.xlsx?categoria=` | gestión, estadísticas | Excel: Resumen, Posiciones, Goleadores, Resultados, Jugadores, Jugadas |
+| `GET /partidos/:id/acta` | + estadísticas (solo lectura) | el acta, solo de partidos FINALIZADOS |
+
+El Excel usa las mismas reglas que el sitio: solo partidos finalizados y
+eventos vigentes, sin datos demo si están ocultos, y nada de la inscripción
+privada. Los textos se escriben siempre como texto (un nombre que empiece por
+«=» no se vuelve fórmula). El PDF del acta lo genera el navegador
+(«Imprimir / Guardar PDF»), también varias actas de un día en un solo PDF.
+
 ## Inscripción de equipos (entrenadores)
 
 Los entrenadores crean su propia cuenta (rol `DELEGADO`) con el **código del

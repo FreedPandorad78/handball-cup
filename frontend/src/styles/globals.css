@@ -148,4 +148,10 @@
     break-inside: avoid;
     page-break-inside: avoid;
   }
+
+  /* Varias actas seguidas (las de un día): cada una empieza en hoja nueva. */
+  .acta-siguiente {
+    break-before: page;
+    page-break-before: always;
+  }
 }

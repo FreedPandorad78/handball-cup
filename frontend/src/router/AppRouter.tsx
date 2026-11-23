@@ -4,9 +4,11 @@ import { PublicLayout } from "../layouts/PublicLayout";
 import { AdminLayout } from "../layouts/AdminLayout";
 import { StaffLayout } from "../layouts/StaffLayout";
 import { EntrenadorLayout } from "../layouts/EntrenadorLayout";
+import { ReportesLayout } from "../layouts/ReportesLayout";
 import {
   AdminRoute,
   EntrenadorRoute,
+  ReportesRoute,
   SesionRoute,
   SoloAdminRoute,
   StaffRoute,
@@ -91,6 +93,13 @@ const CuentaPendientePage = lazy(() =>
     default: m.CuentaPendientePage,
   })),
 );
+// Reportes (Estadísticas y gestión): Excel del torneo y actas en PDF.
+const ReportesPage = lazy(() =>
+  import("../pages/reportes/ReportesPage").then((m) => ({ default: m.ReportesPage })),
+);
+const ActasDelDiaPage = lazy(() =>
+  import("../pages/reportes/ActasDelDiaPage").then((m) => ({ default: m.ActasDelDiaPage })),
+);
 const InscripcionRevisionPage = lazy(() =>
   import("../pages/admin/InscripcionRevisionPage").then((m) => ({
     default: m.InscripcionRevisionPage,
@@ -164,8 +173,31 @@ export function AppRouter() {
           </Route>
         </Route>
 
-        {/* Inicio de las cuentas que todavía no tienen panel propio
-            (estadísticas). */}
+        {/* Reportes de Estadísticas (la gestión también puede entrar). Las
+            actas van fuera del layout: su cabecera no debe salir en el papel. */}
+        <Route path="/reportes" element={<ReportesRoute />}>
+          <Route
+            path="partidos/:id/acta"
+            element={
+              <LimiteDeRuta>
+                <ActaImprimiblePage volverA="/reportes" />
+              </LimiteDeRuta>
+            }
+          />
+          <Route
+            path="actas"
+            element={
+              <LimiteDeRuta>
+                <ActasDelDiaPage volverA="/reportes" />
+              </LimiteDeRuta>
+            }
+          />
+          <Route element={<ReportesLayout />}>
+            <Route index element={<ReportesPage base="/reportes" />} />
+          </Route>
+        </Route>
+
+        {/* Respaldo para una cuenta sin panel propio: redirige a su panel. */}
         <Route path="/cuenta" element={<SesionRoute />}>
           <Route
             index
@@ -191,6 +223,14 @@ export function AppRouter() {
               </LimiteDeRuta>
             }
           />
+          <Route
+            path="actas"
+            element={
+              <LimiteDeRuta>
+                <ActasDelDiaPage volverA="/admin/reportes" />
+              </LimiteDeRuta>
+            }
+          />
           <Route element={<AdminLayout />}>
             <Route index element={<Navigate to="/admin/dashboard" replace />} />
             <Route path="dashboard" element={<DashboardPage />} />
@@ -205,6 +245,7 @@ export function AppRouter() {
             <Route path="inscripciones" element={<InscripcionesAdminPage />} />
             <Route path="inscripciones/:id" element={<InscripcionRevisionPage />} />
             <Route path="inscripciones/:id/llenar" element={<LlenarInscripcionPage />} />
+            <Route path="reportes" element={<ReportesPage base="/admin" />} />
             {/* Manejar cuentas: solo ADMIN, no el organizador. */}
             <Route element={<SoloAdminRoute />}>
               <Route path="planilleros" element={<PlanillerosAdminPage />} />

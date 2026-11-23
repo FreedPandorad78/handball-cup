@@ -55,7 +55,13 @@ def create_app(env: str = None) -> Flask:
     # sea '*'. El default solo aplica en development, donde el frontend corre
     # en localhost con un puerto que cambia seguido.
     cors_origins = parsear_cors_origins(os.environ.get("CORS_ORIGINS", "*"))
-    CORS(app, resources={r"/api/*": {"origins": cors_origins}})
+    # Content-Disposition expuesto: así el navegador puede leer el nombre de
+    # los archivos que se descargan (el Excel del torneo) desde otro dominio.
+    CORS(
+        app,
+        resources={r"/api/*": {"origins": cors_origins}},
+        expose_headers=["Content-Disposition"],
+    )
 
     # Tope de cualquier petición: la foto más grande admitida pesa 10 MB.
     # Sin esto, un cuerpo de 500 MB llegaba entero antes de que el código

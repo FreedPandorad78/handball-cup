@@ -2,7 +2,7 @@ import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { LoadingState } from "../components/ui/LoadingState";
 import { SinPermisoPage } from "../pages/admin/SinPermisoPage";
-import { puedePlanillar } from "../lib/roles";
+import { puedePlanillar, puedeVerReportes } from "../lib/roles";
 
 function Cargando() {
   return (
@@ -49,6 +49,12 @@ export function SoloAdminRoute() {
 /** Cualquier sesión. Para las cuentas que todavía no tienen panel propio. */
 export function SesionRoute() {
   return <RutaProtegida permitido />;
+}
+
+/** Reportes: la gestión y la persona de Estadísticas. */
+export function ReportesRoute() {
+  const { role } = useAuth();
+  return <RutaProtegida permitido={puedeVerReportes(role)} />;
 }
 
 /** Panel del entrenador: inscribe y sigue sus equipos. */

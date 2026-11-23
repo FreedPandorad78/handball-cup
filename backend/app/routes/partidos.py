@@ -10,13 +10,15 @@ from app.schemas.partido_schema import (
 from app.services import partido_service, planillero_service
 from app.utils.auth import (
     ROL_ADMIN,
+    ROL_ESTADISTICAS,
     ROLES_GESTION,
     ROLES_PLANILLA,
+    current_role,
     es_gestion,
     planillero_actual_id,
     role_required,
 )
-from app.utils.errors import ValidationError
+from app.utils.errors import APIError, ValidationError
 from app.utils.responses import success
 
 partidos_bp = Blueprint("partidos", __name__)
@@ -130,9 +132,21 @@ def reabrir(partido_id):
 
 
 @partidos_bp.get("/partidos/<int:partido_id>/acta")
-@role_required(*ROLES_PLANILLA)
+@role_required(*ROLES_PLANILLA, ROL_ESTADISTICAS)
 def acta(partido_id):
-    partido_service.get_partido_autorizado(partido_id)
+    if current_role() == ROL_ESTADISTICAS:
+        # Estadísticas solo LEE actas (para imprimirlas o pasarlas a PDF), sin
+        # importar qué mesa tiene el partido. Y solo de partidos terminados:
+        # ve lo mismo que el público, que no ve el marcador en vivo.
+        partido = partido_service.get_partido_or_404(partido_id)
+        if not partido.esta_finalizado:
+            raise APIError(
+                "El acta se puede ver cuando el partido termina.",
+                status_code=403,
+                code="FORBIDDEN",
+            )
+    else:
+        partido_service.get_partido_autorizado(partido_id)
     # ?incluir_eliminados=1 agrega los eventos borrados con su rastro (quién y
     # cuándo). Es para resolver impugnaciones, así que lo ve el organizador y
     # no el planillero: a este último mostrarle goles tachados en plena cancha

@@ -6,14 +6,13 @@ import { Card } from "../../components/ui/Card";
 import { LOGO_MHC } from "../../lib/marca";
 import { panelInicial, ROL_LABEL } from "../../lib/roles";
 
-const MENSAJE: Partial<Record<Rol, string>> = {
-  ESTADISTICAS:
-    "Muy pronto vas a poder descargar aquí las actas de los partidos y las estadísticas del torneo.",
-};
+// Mensaje para un rol nuevo mientras se construye su panel (hoy ninguno: cada
+// rol tiene el suyo y `panelInicial` lo manda allá).
+const MENSAJE: Partial<Record<Rol, string>> = {};
 
 /**
- * Inicio provisional de estadísticas mientras se construye su panel. La cuenta ya existe y entra; solo no hay nada que
- * hacer todavía.
+ * Inicio de respaldo para una cuenta sin panel propio. Hoy todos los roles
+ * tienen panel, así que solo redirige; queda por si se agrega un rol nuevo.
  */
 export function CuentaPendientePage() {
   const { username, role, logout } = useAuth();

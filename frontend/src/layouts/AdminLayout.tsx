@@ -19,6 +19,7 @@ const NAV = [
   { to: "/admin/transmisiones", label: "Transmisiones" },
   { to: "/admin/galeria", label: "Galería" },
   { to: "/admin/agenda", label: "Agenda" },
+  { to: "/admin/reportes", label: "Reportes" },
   { to: "/admin/planilleros", label: "Planilleros", soloAdmin: true },
   { to: "/admin/cuentas", label: "Cuentas", soloAdmin: true },
   { to: "/admin/guia-planillero", label: "Guía" },
