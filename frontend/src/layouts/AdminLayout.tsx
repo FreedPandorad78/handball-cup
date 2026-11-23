@@ -14,6 +14,7 @@ const NAV = [
   { to: "/admin/equipos", label: "Equipos" },
   { to: "/admin/jugadores", label: "Jugadores" },
   { to: "/admin/importar", label: "Importar" },
+  { to: "/admin/fixture", label: "Fixture" },
   { to: "/admin/partidos", label: "Partidos" },
   { to: "/admin/planilla", label: "Planilla" },
   { to: "/admin/transmisiones", label: "Transmisiones" },

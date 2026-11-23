@@ -110,6 +110,9 @@ const LlenarInscripcionPage = lazy(() =>
     default: m.LlenarInscripcionPage,
   })),
 );
+const FixtureAdminPage = lazy(() =>
+  import("../pages/admin/FixtureAdminPage").then((m) => ({ default: m.FixtureAdminPage })),
+);
 const InscripcionesAdminPage = lazy(() =>
   import("../pages/admin/InscripcionesAdminPage").then((m) => ({
     default: m.InscripcionesAdminPage,
@@ -238,6 +241,7 @@ export function AppRouter() {
             <Route path="jugadores" element={<JugadoresAdminPage />} />
             <Route path="importar" element={<ImportarAdminPage />} />
             <Route path="partidos" element={<PartidosAdminPage />} />
+            <Route path="fixture" element={<FixtureAdminPage />} />
             <Route path="planilla" element={<PlanillaPage />} />
             <Route path="transmisiones" element={<TransmisionesAdminPage />} />
             <Route path="galeria" element={<GaleriaAdminPage />} />

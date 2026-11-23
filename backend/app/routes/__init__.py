@@ -15,6 +15,7 @@ from .transmisiones import transmisiones_bp
 from .importacion import importacion_bp
 from .usuarios import usuarios_bp
 from .inscripciones import inscripciones_bp
+from .fixture import fixture_bp
 
 __all__ = [
     "auth_bp",
@@ -34,4 +35,5 @@ __all__ = [
     "importacion_bp",
     "usuarios_bp",
     "inscripciones_bp",
+    "fixture_bp",
 ]
