@@ -11,6 +11,7 @@ import { LoadingState } from "../../components/ui/LoadingState";
 import { Modal } from "../../components/ui/Modal";
 import { Select } from "../../components/ui/Select";
 import { EstadoInscripcionBadge } from "../../components/inscripcion/EstadoInscripcionBadge";
+import { EnlaceGuiaEntrenador } from "../../components/guia/EnlaceGuiaEntrenador";
 import { categoriaLabel, categoriaOptions, type Categoria } from "../../lib/categories";
 import { ESTADO_INSCRIPCION, MIN_JUGADORES, resumenProgreso } from "../../lib/inscripcion";
 
@@ -153,6 +154,9 @@ export function MisEquiposPage() {
           Inscribe cada equipo con sus jugadores (mínimo {MIN_JUGADORES}), tu cuerpo técnico y las
           fotos de todos. Lo que vas llenando queda guardado: puedes seguir otro día.
         </p>
+        <div className="mt-3">
+          <EnlaceGuiaEntrenador texto="¿Dudas? Mira la guía paso a paso" />
+        </div>
       </div>
 
       {inscripciones.length === 0 ? (

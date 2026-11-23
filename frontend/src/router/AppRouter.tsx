@@ -113,6 +113,12 @@ const LlenarInscripcionPage = lazy(() =>
 const FixtureAdminPage = lazy(() =>
   import("../pages/admin/FixtureAdminPage").then((m) => ({ default: m.FixtureAdminPage })),
 );
+const GuiaOrganizadorPage = lazy(() =>
+  import("../pages/admin/GuiaOrganizadorPage").then((m) => ({ default: m.GuiaOrganizadorPage })),
+);
+const GuiaEntrenadorPage = lazy(() =>
+  import("../pages/public/GuiaEntrenadorPage").then((m) => ({ default: m.GuiaEntrenadorPage })),
+);
 const InscripcionesAdminPage = lazy(() =>
   import("../pages/admin/InscripcionesAdminPage").then((m) => ({
     default: m.InscripcionesAdminPage,
@@ -151,6 +157,7 @@ export function AppRouter() {
           <Route path="transmisiones" element={<TransmisionesPage />} />
           <Route path="partidos/:id" element={<PartidoDetallePage />} />
           <Route path="inscripcion" element={<InscripcionPage />} />
+          <Route path="guia-entrenador" element={<GuiaEntrenadorPage />} />
           <Route path="privacidad" element={<PrivacidadPage />} />
         </Route>
 
@@ -257,6 +264,7 @@ export function AppRouter() {
             </Route>
             {/* La guía también vive acá para que el admin no salga de su panel. */}
             <Route path="guia-planillero" element={<GuiaPlanilleroPage />} />
+            <Route path="guia-organizador" element={<GuiaOrganizadorPage />} />
           </Route>
         </Route>
 

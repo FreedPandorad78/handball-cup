@@ -112,6 +112,10 @@ describe("InscripcionesAdminPage", () => {
     const m = mensajeInvitacion("https://x.co/inscripcion", "ABC1");
     expect(m).toContain("https://x.co/inscripcion");
     expect(m).toContain("ABC1");
+    expect(m).not.toContain("Guía");
+    expect(mensajeInvitacion("https://x.co/inscripcion", "ABC1", "https://x.co/guia-entrenador")).toContain(
+      "Guía paso a paso: https://x.co/guia-entrenador",
+    );
   });
 
   it("lista las inscripciones con su alerta, filtra por estado y abre la revisión", async () => {

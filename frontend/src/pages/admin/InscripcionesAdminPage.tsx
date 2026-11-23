@@ -20,12 +20,13 @@ import { ESTADO_INSCRIPCION } from "../../lib/inscripcion";
 import type { EstadoInscripcion } from "../../api/inscripcionesApi";
 
 /** Mensaje listo para mandar a los entrenadores por WhatsApp. */
-export function mensajeInvitacion(enlace: string, codigo: string): string {
+export function mensajeInvitacion(enlace: string, codigo: string, guia?: string): string {
   return (
     "¡Hola! Ya están abiertas las inscripciones del Medellín Handball Cup.\n" +
     `1. Entra a ${enlace}\n` +
     `2. Crea tu cuenta con el código del torneo: ${codigo}\n` +
-    "3. Agrega a tus jugadores con sus fotos y envía la inscripción."
+    "3. Agrega a tus jugadores con sus fotos y envía la inscripción." +
+    (guia ? `\n\nGuía paso a paso: ${guia}` : "")
   );
 }
 
@@ -39,7 +40,8 @@ function Configuracion({ config, onGuardada }: { config: ConfigInscripcion; onGu
   useEffect(() => setCodigo(config.codigo ?? ""), [config.codigo]);
 
   const enlace = `${window.location.origin}/inscripcion`;
-  const mensaje = config.codigo ? mensajeInvitacion(enlace, config.codigo) : "";
+  const guia = `${window.location.origin}/guia-entrenador`;
+  const mensaje = config.codigo ? mensajeInvitacion(enlace, config.codigo, guia) : "";
 
   const guardar = async (cambios: Partial<Pick<ConfigInscripcion, "abiertas" | "codigo">>, ok: string) => {
     setErrorCodigo(undefined);

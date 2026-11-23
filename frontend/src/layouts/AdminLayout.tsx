@@ -23,7 +23,7 @@ const NAV = [
   { to: "/admin/reportes", label: "Reportes" },
   { to: "/admin/planilleros", label: "Planilleros", soloAdmin: true },
   { to: "/admin/cuentas", label: "Cuentas", soloAdmin: true },
-  { to: "/admin/guia-planillero", label: "Guía" },
+  { to: "/admin/guia-organizador", label: "Guías" },
 ];
 
 export function AdminLayout() {

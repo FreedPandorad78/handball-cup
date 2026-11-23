@@ -12,6 +12,7 @@ import { LoadingState } from "../../components/ui/LoadingState";
 import { PasswordInput } from "../../components/ui/PasswordInput";
 import { errorNombre, limpiarNombre, MIN_JUGADORES } from "../../lib/inscripcion";
 import { panelInicial } from "../../lib/roles";
+import { EnlaceGuiaEntrenador } from "../../components/guia/EnlaceGuiaEntrenador";
 
 const PASOS = [
   ["Crea tu cuenta", "Con tu correo y el código que te dio la organización."],
@@ -170,9 +171,13 @@ export function InscripcionPage() {
           <Link to="/staff/login" className="mt-4 inline-block text-sm font-semibold text-navy underline">
             Entrar con mi cuenta
           </Link>
+          <div className="mt-4 text-left">
+            <EnlaceGuiaEntrenador texto="Mira desde ya cómo es la inscripción" />
+          </div>
         </Card>
       ) : (
         <>
+          <EnlaceGuiaEntrenador />
           <ol className="grid gap-2 sm:grid-cols-3">
             {PASOS.map(([titulo, texto], i) => (
               <li key={titulo} className="flex gap-3 rounded-xl bg-white p-3 shadow-card sm:flex-col sm:gap-1">
