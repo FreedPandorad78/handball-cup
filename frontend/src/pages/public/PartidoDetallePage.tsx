@@ -137,9 +137,9 @@ export function PartidoDetallePage() {
                 {d.marcador.final.visitante}
               </span>
             ) : (
-              <span className="heading text-3xl leading-none text-navy/70">
-                {d.encabezado.hora ?? "VS"}
-              </span>
+              // La hora ya está en la franja de arriba: aquí va «VS», como en
+              // las tarjetas del fixture (antes la hora salía dos veces).
+              <span className="heading text-3xl leading-none text-navy/40">VS</span>
             )}
             <div className="mt-2">
               <EstadoBadge estado={d.estado} />
