@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { usuariosApi, type Usuario, type UsuarioInput } from "../../api/usuariosApi";
+import { inscripcionesApi, type CuentaEntrenador } from "../../api/inscripcionesApi";
+import { numeroWhatsApp } from "../../lib/inscripcion";
 import { getErrorMessage } from "../../api/client";
 import { useAsync } from "../../hooks/useAsync";
 import {
@@ -49,6 +51,13 @@ const OPCIONES_ROL = ROLES_CUENTA.map((r) => ({ value: r, label: ROL_LABEL[r] })
 export function CuentasAdminPage() {
   const { confirmar, dialogo } = useDialogo();
   const { data, loading, error, reload } = useAsync(() => usuariosApi.list(), []);
+  // WhatsApp y equipos inscritos de cada entrenador. Si esto falla, la lista
+  // de cuentas se ve igual, solo sin esos dos datos.
+  const { data: entrenadores, reload: recargarEntrenadores } = useAsync(
+    () => inscripcionesApi.entrenadores().catch(() => [] as CuentaEntrenador[]),
+    [],
+  );
+  const datosEntrenador = new Map((entrenadores ?? []).map((e) => [e.id, e]));
   const [alert, setAlert] = useState<AlertState | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [editando, setEditando] = useState<Usuario | null>(null);
@@ -94,6 +103,7 @@ export function CuentasAdminPage() {
       }
       setModalOpen(false);
       reload();
+      recargarEntrenadores();
     } catch (err) {
       setFormError(getErrorMessage(err));
     } finally {
@@ -177,6 +187,9 @@ export function CuentasAdminPage() {
                         </Badge>
                       </div>
                       <p className="break-words text-xs text-navy/60">Usuario: {u.username}</p>
+                      {u.rol === "DELEGADO" && datosEntrenador.has(u.id) && (
+                        <DatosEntrenador cuenta={datosEntrenador.get(u.id)!} />
+                      )}
                     </div>
                     <div className="flex flex-wrap justify-end gap-2">
                       <Button variant="ghost" size="sm" onClick={() => toggleActivo(u)}>
@@ -268,5 +281,38 @@ export function CuentasAdminPage() {
 
       {dialogo}
     </div>
+  );
+}
+
+/** WhatsApp (con enlace para escribirle) y cuántos equipos lleva inscritos. */
+function DatosEntrenador({ cuenta }: { cuenta: CuentaEntrenador }) {
+  const numero = numeroWhatsApp(cuenta.telefono);
+  const equipos = cuenta.total_inscripciones;
+  return (
+    <p className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-navy/70">
+      {cuenta.telefono && (
+        <span>
+          WhatsApp:{" "}
+          {numero ? (
+            <a
+              href={`https://wa.me/${numero}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold underline"
+              translate="no"
+            >
+              {cuenta.telefono}
+            </a>
+          ) : (
+            <span translate="no">{cuenta.telefono}</span>
+          )}
+        </span>
+      )}
+      <span>
+        {equipos === 0
+          ? "Sin equipos inscritos todavía"
+          : `${equipos} ${equipos === 1 ? "equipo inscrito" : "equipos inscritos"}`}
+      </span>
+    </p>
   );
 }

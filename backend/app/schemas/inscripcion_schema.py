@@ -79,21 +79,17 @@ def _lanzar_si_hay(errors):
 
 
 ERROR_TELEFONO = "Escribe tu número de WhatsApp (solo números)."
-ERROR_TELEFONO_EXTRANJERO = (
-    "Si tu número no es de Colombia, escríbelo con + y el indicativo del país, "
-    "por ejemplo +58 412 123 4567."
+ERROR_TELEFONO_SIN_MAS = (
+    "Escribe el número con + y el indicativo del país, "
+    "por ejemplo +57 300 123 4567 si es de Colombia."
 )
 
 
 def validar_telefono(valor):
     """Devuelve (telefono, error). El WhatsApp sirve para escribirle al
-    entrenador, así que el indicativo tiene que quedar claro:
-
-    - Celular colombiano sin indicativo: «300 123 4567» -> «3001234567».
-    - Con indicativo: «+58 412 123 4567» -> «+584121234567» (también «00…»
-      o «57 300…» sin el +).
-    - Cualquier otro número sin + es ambiguo (¿de qué país?) y se rechaza
-      pidiendo el +.
+    entrenador y desde el número solo no se sabe de qué país es, así que
+    TODOS lo escriben con + y el indicativo, también los colombianos:
+    «+57 300 123 4567» -> «+573001234567». «00» al inicio cuenta como +.
     """
     if not isinstance(valor, str):
         return None, ERROR_TELEFONO
@@ -102,22 +98,15 @@ def validar_telefono(valor):
         limpio = "+" + limpio[2:]
     if not limpio or "+" in limpio[1:]:
         return None, ERROR_TELEFONO
+    if not limpio.startswith("+"):
+        return None, ERROR_TELEFONO_SIN_MAS if len(limpio) >= 7 else ERROR_TELEFONO
 
-    if limpio.startswith("+"):
-        digitos = limpio[1:]
-        if not digitos.isdigit() or not 8 <= len(digitos) <= 15:
-            return None, ERROR_TELEFONO
-        if digitos.startswith("57") and len(digitos) != 12:
-            return None, "Revisa el número: después del +57 van 10 cifras."
-        return limpio, None
-
-    if not limpio.isdigit() or len(limpio) < 7:
+    digitos = limpio[1:]
+    if not digitos.isdigit() or not 8 <= len(digitos) <= 15:
         return None, ERROR_TELEFONO
-    if len(limpio) == 10 and limpio.startswith("3"):
-        return limpio, None
-    if len(limpio) == 12 and limpio.startswith("573"):
-        return "+" + limpio, None
-    return None, ERROR_TELEFONO_EXTRANJERO
+    if digitos.startswith("57") and len(digitos) != 12:
+        return None, "Revisa el número: después del +57 van 10 cifras."
+    return limpio, None
 
 
 def normalizar_telefono(valor):

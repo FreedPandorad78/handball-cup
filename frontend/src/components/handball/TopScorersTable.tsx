@@ -47,10 +47,10 @@ export function TopScorersTable({ goleadores }: { goleadores: Goleador[] }) {
             </span>
           )}
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-navy">
+            <p translate="no" className="truncate text-sm font-semibold text-navy">
               {g.nombre_jugador}
             </p>
-            <p className="truncate text-xs text-navy/60">{g.nombre_equipo}</p>
+            <p translate="no" className="truncate text-xs text-navy/60">{g.nombre_equipo}</p>
           </div>
           <span className="heading text-xl text-gold-dark">{g.goles}</span>
         </li>

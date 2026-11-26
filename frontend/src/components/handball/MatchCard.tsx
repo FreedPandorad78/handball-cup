@@ -68,7 +68,7 @@ export function MatchCard({
             logoUrl={partido.equipo_local?.logo_url}
             color={partido.equipo_local?.color}
           />
-          <span className={claseNombre(nombreEquipo(partido, "local"))}>
+          <span translate="no" className={claseNombre(nombreEquipo(partido, "local"))}>
             {nombreEquipo(partido, "local")}
           </span>
         </div>
@@ -77,7 +77,7 @@ export function MatchCard({
             ese ancho en vez de estirarlo y dejar sin lugar a los nombres. */}
         <div className="flex min-w-0 shrink-0 flex-col items-center px-1 text-center">
           {mostrarMarcador ? (
-            <span className="heading text-3xl text-navy">
+            <span translate="no" className="heading text-3xl text-navy">
               {partido.goles_local}
               <span className="mx-1 text-navy/30">:</span>
               {partido.goles_visitante}
@@ -110,7 +110,7 @@ export function MatchCard({
             logoUrl={partido.equipo_visitante?.logo_url}
             color={partido.equipo_visitante?.color}
           />
-          <span className={claseNombre(nombreEquipo(partido, "visitante"))}>
+          <span translate="no" className={claseNombre(nombreEquipo(partido, "visitante"))}>
             {nombreEquipo(partido, "visitante")}
           </span>
         </div>

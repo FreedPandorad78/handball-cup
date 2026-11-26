@@ -115,7 +115,7 @@ export function PartidoDetallePage() {
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-navy/90 px-5 py-2 text-xs text-cream/70">
             <span className="uppercase tracking-wide text-gold">Árbitros:</span>
             {d.encabezado.arbitros.map((a) => (
-              <span key={a.id}>{a.nombre}</span>
+              <span translate="no" key={a.id}>{a.nombre}</span>
             ))}
           </div>
         )}
@@ -131,7 +131,7 @@ export function PartidoDetallePage() {
           />
           <div className="flex flex-col items-center px-1">
             {d.marcador.visible && d.marcador.final ? (
-              <span className="heading text-4xl leading-none text-navy sm:text-5xl">
+              <span translate="no" className="heading text-4xl leading-none text-navy sm:text-5xl">
                 {d.marcador.final.local}
                 <span className="mx-1 text-navy/30 sm:mx-2">:</span>
                 {d.marcador.final.visitante}
@@ -237,7 +237,7 @@ function TeamLado({
       <TeamCrest nombre={nombre} logoUrl={logoUrl} color={color} size="lg" />
       {/* Palabras largas («CONQUISTADORES») con letra más chica en el celular,
           para no partirlas a la mitad. */}
-      <span
+      <span translate="no"
         className={`max-w-full break-words font-semibold leading-tight text-navy sm:text-sm ${
           largo >= 14
             ? "text-[10px]"
@@ -276,7 +276,7 @@ function TotalesMitad({
   ];
   return (
     <div className={align === "left" ? "pb-3 sm:pb-0 sm:pr-3" : "pt-3 sm:pt-0 sm:pl-3"}>
-      <p
+      <p translate="no"
         className={`mb-2 truncate text-xs font-semibold uppercase text-navy/50 ${
           align === "right" ? "sm:text-right" : ""
         }`}
@@ -341,7 +341,7 @@ function EstadisticasJugadores({ detalle }: { detalle: PartidoDetalle }) {
           const eq = t === "local" ? detalle.equipos.local : detalle.equipos.visitante;
           const active = tab === t;
           return (
-            <button
+            <button translate="no"
               key={t}
               onClick={() => setTab(t)}
               aria-pressed={active}
@@ -372,7 +372,7 @@ function EstadisticasJugadores({ detalle }: { detalle: PartidoDetalle }) {
               <tr className="border-b border-navy/10 bg-gold/10 text-navy">
                 <td />
                 <td className="py-1.5 pl-1 text-xs font-bold uppercase text-navy/60">
-                  Totales · {equipo.nombre}
+                  Totales · <span translate="no">{equipo.nombre}</span>
                 </td>
                 <Num v={totales.amonestaciones} bold />
                 <Num v={totales.exclusiones_2min} bold />
@@ -389,7 +389,7 @@ function EstadisticasJugadores({ detalle }: { detalle: PartidoDetalle }) {
                 >
                   {f.numero_camiseta}
                 </td>
-                <td
+                <td translate="no"
                   className={`truncate py-2 pl-1 ${
                     f.descalificado
                       ? "text-navy/50 line-through"
@@ -471,7 +471,7 @@ function TimelineDetalle({ detalle }: { detalle: PartidoDetalle }) {
         }`}
       >
         {esLocal && (
-          <span className="line-clamp-2 min-w-0 break-words text-sm leading-tight text-navy">
+          <span translate={e.jugador_nombre ? "no" : undefined} className="line-clamp-2 min-w-0 break-words text-sm leading-tight text-navy">
             {e.jugador_nombre ?? TIPO_EVENTO_LABEL[e.tipo]}
           </span>
         )}
@@ -483,7 +483,7 @@ function TimelineDetalle({ detalle }: { detalle: PartidoDetalle }) {
           {ICONO_EVENTO[e.tipo]}
         </span>
         {!esLocal && (
-          <span className="line-clamp-2 min-w-0 break-words text-sm leading-tight text-navy">
+          <span translate={e.jugador_nombre ? "no" : undefined} className="line-clamp-2 min-w-0 break-words text-sm leading-tight text-navy">
             {e.jugador_nombre ?? TIPO_EVENTO_LABEL[e.tipo]}
           </span>
         )}
@@ -524,9 +524,9 @@ function TimelineDetalle({ detalle }: { detalle: PartidoDetalle }) {
       {/* Encabezado de columnas: sin esto, con pocos eventos no se entiende
           qué lado es cada uno. */}
       <div className="mb-2 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b border-navy/10 pb-2 text-xs font-semibold uppercase tracking-wide text-navy/50">
-        <span className="truncate text-right">{detalle.equipos.local.nombre}</span>
+        <span translate="no" className="truncate text-right">{detalle.equipos.local.nombre}</span>
         <span className="w-12" />
-        <span className="truncate text-left">{detalle.equipos.visitante.nombre}</span>
+        <span translate="no" className="truncate text-left">{detalle.equipos.visitante.nombre}</span>
       </div>
 
       <ul>
@@ -562,7 +562,7 @@ function PlantelesPreview({
 }) {
   const columna = (nombre: string, plantel: PlantelItem[]) => (
     <Card className="overflow-hidden">
-      <p className="truncate bg-cream/60 px-3 py-2 text-xs font-semibold uppercase text-navy/60">
+      <p translate="no" className="truncate bg-cream/60 px-3 py-2 text-xs font-semibold uppercase text-navy/60">
         {nombre}
       </p>
       {plantel.length === 0 ? (
@@ -574,7 +574,7 @@ function PlantelesPreview({
               <span className="flex h-6 w-7 shrink-0 items-center justify-center rounded bg-gold/20 font-display text-xs text-gold-dark">
                 {j.numero_camiseta}
               </span>
-              <span className="truncate text-sm text-navy">{j.nombre}</span>
+              <span translate="no" className="truncate text-sm text-navy">{j.nombre}</span>
             </li>
           ))}
         </ul>

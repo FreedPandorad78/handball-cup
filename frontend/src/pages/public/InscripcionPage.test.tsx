@@ -35,7 +35,7 @@ function app() {
 
 async function llenar(user: ReturnType<typeof userEvent.setup>) {
   await user.type(await screen.findByLabelText("Tu nombre completo"), "Luis Gómez");
-  await user.type(screen.getByLabelText("Tu WhatsApp"), "300 123 4567");
+  await user.type(screen.getByLabelText("Tu WhatsApp"), "+57 300 123 4567");
   await user.type(screen.getByLabelText(/Tu correo/), "luis@gmail.com");
   await user.type(screen.getByLabelText("Crea una contraseña"), "clave-segura");
   await user.type(screen.getByLabelText("Código del torneo"), "mhc2026");
@@ -76,7 +76,7 @@ describe("InscripcionPage", () => {
     expect(await screen.findByText("MIS EQUIPOS")).toBeInTheDocument();
     expect(api.registro).toHaveBeenCalledWith({
       nombre: "Luis Gómez",
-      telefono: "300 123 4567",
+      telefono: "+57 300 123 4567",
       correo: "luis@gmail.com",
       password: "clave-segura",
       codigo: "mhc2026",

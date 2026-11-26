@@ -92,8 +92,8 @@ function Registro() {
         type="tel"
         inputMode="tel"
         autoComplete="tel"
-        placeholder="Ej.: 300 123 4567"
-        ayuda="Si no es de Colombia, empieza con + y el indicativo del país (ej.: +58 412 123 4567)."
+        placeholder="Ej.: +57 300 123 4567"
+        ayuda="Empieza con + y el indicativo del país: +57 si es de Colombia."
         maxLength={30}
         {...campo("telefono")}
       />

@@ -40,6 +40,11 @@ describe("StandingsTable", () => {
     expect(columna("PTS")).toHaveClass("sm:static");
   });
 
+  it("el traductor del navegador no cambia el nombre del equipo", () => {
+    render(<StandingsTable filas={[fila({ nombre_equipo: "PUNTA ARENAS" })]} />);
+    expect(screen.getByText("PUNTA ARENAS")).toHaveAttribute("translate", "no");
+  });
+
   it("la diferencia positiva lleva signo +", () => {
     render(<StandingsTable filas={[fila({ dg: 10 }), fila({ equipo_id: 2, dg: -3 })]} />);
     expect(screen.getByText("+10")).toBeInTheDocument();

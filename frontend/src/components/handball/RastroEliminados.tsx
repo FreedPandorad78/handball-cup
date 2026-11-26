@@ -74,7 +74,7 @@ export function RastroEliminados({
                 </span>
               </div>
 
-              <p className="mt-0.5 text-[11px] leading-relaxed text-navy/60">
+              <p translate="no" className="mt-0.5 text-[11px] leading-relaxed text-navy/60">
                 {nombreEquipo(e.equipo_id)}
               </p>
 

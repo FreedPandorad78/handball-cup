@@ -47,7 +47,7 @@ def _abrir(client, auth, codigo=CODIGO):
 def _registro(client, correo="profe@gmail.com", **cambios):
     payload = {
         "nombre": "Luis Pérez",
-        "telefono": "300 123 4567",
+        "telefono": "+57 300 123 4567",
         "correo": correo,
         "password": CLAVE,
         "codigo": CODIGO,
@@ -192,7 +192,7 @@ def test_registro_crea_entrenador_y_entra_directo(client, abiertas, auth):
     assert login.status_code == 200 and login.get_json()["role"] == "DELEGADO"
 
     cuenta = client.get(f"{API}/usuarios?rol=DELEGADO", headers=auth).get_json()["data"][0]
-    assert cuenta["telefono"] == "3001234567"
+    assert cuenta["telefono"] == "+573001234567"
 
 
 def test_registro_guarda_la_aceptacion_de_la_politica(client, abiertas, app):
@@ -236,9 +236,8 @@ def test_registro_validaciones(client, abiertas, cambios, campo):
 @pytest.mark.parametrize(
     "escrito, guardado",
     [
-        ("300 123 4567", "3001234567"),
         ("+57 300 123 4567", "+573001234567"),
-        ("57 300 123 4567", "+573001234567"),
+        ("0057 300 123 4567", "+573001234567"),
         ("+58 412 123 4567", "+584121234567"),
         ("0058 412 123 4567", "+584121234567"),
         ("+1 (305) 555-0123", "+13055550123"),
@@ -253,8 +252,9 @@ def test_registro_telefono_con_indicativo(client, abiertas, auth, escrito, guard
 @pytest.mark.parametrize(
     "escrito, pide_mas",
     [
-        ("412 123 4567", True),  # venezolano sin +: ¿de qué país es?
-        ("604 444 5555", True),  # fijo sin indicativo
+        ("300 123 4567", True),  # también el colombiano lleva el +57
+        ("57 300 123 4567", True),
+        ("412 123 4567", True),  # ¿de qué país es?
         ("98 765 4321", True),
         ("+57 300 123 456", False),  # al colombiano le falta una cifra
         ("+12 34", False),
@@ -265,7 +265,7 @@ def test_registro_telefono_extranjero_sin_mas(client, abiertas, escrito, pide_ma
     r = _registro(client, telefono=escrito)
     assert r.status_code == 422
     mensaje = r.get_json()["error"]["details"]["telefono"]
-    assert ("con + y el indicativo" in mensaje) == pide_mas
+    assert ("con + y el indicativo del país" in mensaje) == pide_mas
 
 
 def test_registro_tiene_freno_por_ip(client, abiertas):
@@ -984,7 +984,7 @@ def test_alerta_si_un_documento_esta_en_otro_equipo(client, auth, profe, abierta
 def test_la_gestion_inscribe_a_nombre_de_un_entrenador(client, auth, profe):
     cuentas = client.get(f"{API}/inscripcion/entrenadores", headers=auth).get_json()["data"]
     assert [c["correo"] for c in cuentas] == ["profe@gmail.com"]
-    assert cuentas[0]["total_inscripciones"] == 0 and cuentas[0]["telefono"] == "3001234567"
+    assert cuentas[0]["total_inscripciones"] == 0 and cuentas[0]["telefono"] == "+573001234567"
     # Aunque ya hayan cerrado.
     client.put(f"{API}/inscripcion/config", headers=auth, json={"abiertas": False})
     r = client.post(

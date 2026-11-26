@@ -177,7 +177,7 @@ function RosterDetail({ equipo }: { equipo: Equipo }) {
                   {iniciales(j.nombre)}
                 </span>
               )}
-              <span className="text-sm font-medium text-navy">{j.nombre}</span>
+              <span translate="no" className="text-sm font-medium text-navy">{j.nombre}</span>
             </li>
           ))}
         </ul>

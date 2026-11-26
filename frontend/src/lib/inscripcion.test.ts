@@ -155,14 +155,15 @@ describe("números de documento", () => {
 });
 
 describe("errorTelefono", () => {
-  it("acepta el celular colombiano sin indicativo y cualquier número con +", () => {
-    for (const ok of ["300 123 4567", "+57 300 123 4567", "57 300 123 4567", "+58 412 123 4567", "0058 412 1234567", "+1 (305) 555-0123"]) {
+  it("acepta cualquier número con + y el indicativo", () => {
+    for (const ok of ["+57 300 123 4567", "0057 300 123 4567", "+58 412 123 4567", "0058 412 1234567", "+1 (305) 555-0123"]) {
       expect(errorTelefono(ok)).toBeNull();
     }
   });
-  it("pide el + a los números que no son celulares colombianos", () => {
+  it("pide el + a todos, también a los colombianos", () => {
+    expect(errorTelefono("300 123 4567")).toMatch(/con \+ y el indicativo/);
+    expect(errorTelefono("57 300 123 4567")).toMatch(/con \+ y el indicativo/);
     expect(errorTelefono("412 123 4567")).toMatch(/con \+ y el indicativo/);
-    expect(errorTelefono("604 444 5555")).toMatch(/con \+ y el indicativo/);
   });
   it("rechaza lo que no es un número", () => {
     expect(errorTelefono("")).toBe("Escribe tu número de WhatsApp.");

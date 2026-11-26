@@ -317,7 +317,7 @@ function FeaturedStrip({
             color={partido.equipo_local?.color}
             size="lg"
           />
-          <span className="line-clamp-2 text-xs font-semibold leading-tight text-cream sm:text-sm">
+          <span translate="no" className="line-clamp-2 text-xs font-semibold leading-tight text-cream sm:text-sm">
             {nombre("local")}
           </span>
         </div>
@@ -347,7 +347,7 @@ function FeaturedStrip({
             color={partido.equipo_visitante?.color}
             size="lg"
           />
-          <span className="line-clamp-2 text-xs font-semibold leading-tight text-cream sm:text-sm">
+          <span translate="no" className="line-clamp-2 text-xs font-semibold leading-tight text-cream sm:text-sm">
             {nombre("visitante")}
           </span>
         </div>
@@ -521,7 +521,7 @@ function MiniStandings({
                       <span className="w-4 text-center font-display text-base text-navy/40">
                         {i + 1}
                       </span>
-                      <span className="min-w-0 flex-1 truncate font-medium text-navy">
+                      <span translate="no" className="min-w-0 flex-1 truncate font-medium text-navy">
                         {f.nombre_equipo}
                       </span>
                       <span className="w-8 text-center tabular-nums text-navy/60">{f.pj}</span>
@@ -566,11 +566,11 @@ function MiniGoleadores({ goleadores }: { goleadores: Goleador[] }) {
             </span>
           )}
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-navy">
+            <p translate="no" className="truncate text-sm font-semibold text-navy">
               {g.nombre_jugador}
             </p>
             <p className="truncate text-xs text-navy/50">
-              {g.nombre_equipo} · {CATEGORIA_LABEL[g.categoria]}
+              <span translate="no">{g.nombre_equipo}</span> · {CATEGORIA_LABEL[g.categoria]}
               {g.grupo ? ` · Gr. ${g.grupo}` : ""}
             </p>
           </div>
