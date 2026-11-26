@@ -233,6 +233,41 @@ def test_registro_validaciones(client, abiertas, cambios, campo):
     assert campo in r.get_json()["error"]["details"]
 
 
+@pytest.mark.parametrize(
+    "escrito, guardado",
+    [
+        ("300 123 4567", "3001234567"),
+        ("+57 300 123 4567", "+573001234567"),
+        ("57 300 123 4567", "+573001234567"),
+        ("+58 412 123 4567", "+584121234567"),
+        ("0058 412 123 4567", "+584121234567"),
+        ("+1 (305) 555-0123", "+13055550123"),
+    ],
+)
+def test_registro_telefono_con_indicativo(client, abiertas, auth, escrito, guardado):
+    assert _registro(client, telefono=escrito).status_code == 201
+    cuenta = client.get(f"{API}/usuarios?rol=DELEGADO", headers=auth).get_json()["data"][0]
+    assert cuenta["telefono"] == guardado
+
+
+@pytest.mark.parametrize(
+    "escrito, pide_mas",
+    [
+        ("412 123 4567", True),  # venezolano sin +: ¿de qué país es?
+        ("604 444 5555", True),  # fijo sin indicativo
+        ("98 765 4321", True),
+        ("+57 300 123 456", False),  # al colombiano le falta una cifra
+        ("+12 34", False),
+        ("+58 412 + 123", False),
+    ],
+)
+def test_registro_telefono_extranjero_sin_mas(client, abiertas, escrito, pide_mas):
+    r = _registro(client, telefono=escrito)
+    assert r.status_code == 422
+    mensaje = r.get_json()["error"]["details"]["telefono"]
+    assert ("con + y el indicativo" in mensaje) == pide_mas
+
+
 def test_registro_tiene_freno_por_ip(client, abiertas):
     for i in range(rate_limit.MAX_INTENTOS):
         _registro(client, correo=f"p{i}@gmail.com")

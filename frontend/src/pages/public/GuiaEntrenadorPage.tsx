@@ -75,7 +75,7 @@ export function GuiaEntrenadorPage() {
           <Paso numero={1} titulo="Crea tu cuenta">
             <p>
               Entra al enlace que te mandaron (o toca <Tecla>Inscribir mi equipo</Tecla> aquí arriba) y
-              llena: tu nombre completo, tu WhatsApp, tu correo, una contraseña y el código del torneo.
+              llena: tu nombre completo, tu WhatsApp (si no es de Colombia, con + y el indicativo del país), tu correo, una contraseña y el código del torneo.
             </p>
             <p>
               Lee la política de datos, marca la casilla y toca <Tecla>Crear cuenta y empezar</Tecla>.

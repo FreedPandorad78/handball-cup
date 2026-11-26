@@ -6,6 +6,7 @@ import {
   limpiarDocumento,
   limpiarNombre,
   numeroWhatsApp,
+  errorTelefono,
   aniosDeNacimiento,
   camisetasOcupadas,
   enlaceWhatsApp,
@@ -150,6 +151,23 @@ describe("números de documento", () => {
   it("a un documento de solo números no le entran letras al escribir", () => {
     expect(limpiarDocumento("TI", "10a20.3b45")).toBe("1020.345");
     expect(limpiarDocumento("PASAPORTE", "AB12#34")).toBe("AB1234");
+  });
+});
+
+describe("errorTelefono", () => {
+  it("acepta el celular colombiano sin indicativo y cualquier número con +", () => {
+    for (const ok of ["300 123 4567", "+57 300 123 4567", "57 300 123 4567", "+58 412 123 4567", "0058 412 1234567", "+1 (305) 555-0123"]) {
+      expect(errorTelefono(ok)).toBeNull();
+    }
+  });
+  it("pide el + a los números que no son celulares colombianos", () => {
+    expect(errorTelefono("412 123 4567")).toMatch(/con \+ y el indicativo/);
+    expect(errorTelefono("604 444 5555")).toMatch(/con \+ y el indicativo/);
+  });
+  it("rechaza lo que no es un número", () => {
+    expect(errorTelefono("")).toBe("Escribe tu número de WhatsApp.");
+    expect(errorTelefono("123")).toBe("Escribe tu número de WhatsApp.");
+    expect(errorTelefono("+57 300 123 456")).toMatch(/después del \+57 van 10 cifras/);
   });
 });
 

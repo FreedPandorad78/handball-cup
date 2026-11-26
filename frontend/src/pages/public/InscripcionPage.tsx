@@ -10,7 +10,7 @@ import { ErrorState } from "../../components/ui/ErrorState";
 import { Input } from "../../components/ui/Input";
 import { LoadingState } from "../../components/ui/LoadingState";
 import { PasswordInput } from "../../components/ui/PasswordInput";
-import { errorNombre, limpiarNombre, MIN_JUGADORES } from "../../lib/inscripcion";
+import { errorNombre, errorTelefono, limpiarNombre, MIN_JUGADORES } from "../../lib/inscripcion";
 import { panelInicial } from "../../lib/roles";
 import { EnlaceGuiaEntrenador } from "../../components/guia/EnlaceGuiaEntrenador";
 
@@ -42,7 +42,8 @@ function Registro() {
     const faltan: Record<string, string> = {};
     const errNombre = errorNombre(datos.nombre);
     if (errNombre) faltan.nombre = errNombre;
-    if (datos.telefono.replace(/\D/g, "").length < 7) faltan.telefono = "Escribe tu número de WhatsApp.";
+    const errTelefono = errorTelefono(datos.telefono);
+    if (errTelefono) faltan.telefono = errTelefono;
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(datos.correo.trim())) {
       faltan.correo = "Escribe un correo válido, por ejemplo nombre@gmail.com.";
     }
@@ -92,6 +93,8 @@ function Registro() {
         inputMode="tel"
         autoComplete="tel"
         placeholder="Ej.: 300 123 4567"
+        ayuda="Si no es de Colombia, empieza con + y el indicativo del país (ej.: +58 412 123 4567)."
+        maxLength={30}
         {...campo("telefono")}
       />
       <Input

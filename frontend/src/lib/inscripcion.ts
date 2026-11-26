@@ -117,6 +117,28 @@ export function errorNombre(valor: string): string | null {
   return null;
 }
 
+/**
+ * Mensaje si el WhatsApp del entrenador no sirve; null si sirve. Igual que el
+ * backend (validar_telefono): el celular colombiano va sin indicativo y
+ * cualquier otro número tiene que empezar con + y el indicativo del país.
+ */
+export function errorTelefono(valor: string): string | null {
+  let limpio = valor.trim().replace(/[^\d+]/g, "");
+  if (limpio.startsWith("00")) limpio = `+${limpio.slice(2)}`;
+  const general = "Escribe tu número de WhatsApp.";
+  if (!limpio || limpio.slice(1).includes("+")) return general;
+  if (limpio.startsWith("+")) {
+    const digitos = limpio.slice(1);
+    if (digitos.length < 8 || digitos.length > 15) return general;
+    if (digitos.startsWith("57") && digitos.length !== 12) return "Revisa el número: después del +57 van 10 cifras.";
+    return null;
+  }
+  if (limpio.length < 7) return general;
+  if (limpio.length === 10 && limpio.startsWith("3")) return null;
+  if (limpio.length === 12 && limpio.startsWith("573")) return null;
+  return "Si tu número no es de Colombia, escríbelo con + y el indicativo del país, por ejemplo +58 412 123 4567.";
+}
+
 export const TIPO_PERSONA_LABEL: Record<TipoPersona, string> = {
   JUGADOR: "Jugador",
   ENTRENADOR: "Entrenador",
