@@ -11,6 +11,7 @@ solo se rechaza lo que no se puede usar.
 """
 
 import io
+import threading
 import warnings
 
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -30,6 +31,13 @@ TAMANOS = {
 FORMATOS_ACEPTADOS = {"JPEG", "PNG", "WEBP", "MPO"}  # MPO: JPEG de algunas cámaras
 CALIDAD_JPEG = 85
 
+# Cuántas fotos se procesan a la vez. Abrir una foto grande ocupa mucha
+# memoria; si llegan varias juntas el resto espera su turno (una fracción de
+# segundo) en vez de tumbar el servidor (Render Starter tiene 512 MB). En la
+# prueba de carga, 8 fotos originales de 24 MP a la vez llegaron a 1,4 GB.
+FOTOS_A_LA_VEZ = 2
+_TURNOS = threading.BoundedSemaphore(FOTOS_A_LA_VEZ)
+
 
 def _error(mensaje):
     return ValidationError(message=mensaje, details={"archivo": mensaje})
@@ -44,12 +52,28 @@ def procesar_foto(contenido, tipo):
     if len(contenido) > MAX_BYTES_FOTO:
         raise _error("La foto pesa más de 10 MB. Toma otra o elige una más liviana.")
 
-    lado_max, lado_min = TAMANOS[tipo]
+    with _TURNOS:
+        return _procesar(contenido, *TAMANOS[tipo])
+
+
+def _medida_para_abrir(ancho, alto, lado_max):
+    """Lo más chico que se puede abrir la foto sin quedar por debajo del
+    tamaño final (el lado mayor en `lado_max`, con sus proporciones)."""
+    factor = min(1.0, lado_max / max(ancho, alto))
+    return max(1, int(ancho * factor)), max(1, int(alto * factor))
+
+
+def _procesar(contenido, lado_max, lado_min):
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("error", Image.DecompressionBombWarning)
             imagen = Image.open(io.BytesIO(contenido))
             formato = imagen.format
+            original = imagen.size
+            # Las JPEG se pueden abrir ya reducidas (a 1/2, 1/4 u 1/8): una
+            # foto de 24 MP ocupa ~18 MB en memoria en vez de ~73 MB. Nunca
+            # queda por debajo del tamaño final. En PNG/WEBP no hace nada.
+            imagen.draft(imagen.mode, _medida_para_abrir(*original, lado_max))
             imagen.load()
     except (UnidentifiedImageError, Image.DecompressionBombError, Image.DecompressionBombWarning, OSError):
         raise _error(
@@ -60,7 +84,8 @@ def procesar_foto(contenido, tipo):
         raise _error("Ese formato de foto no sirve. Usa JPG o PNG.")
 
     imagen = ImageOps.exif_transpose(imagen)
-    if min(imagen.size) < lado_min:
+    # Con el tamaño original: abrirla reducida no la vuelve «muy pequeña».
+    if min(original) < lado_min:
         raise _error(
             "La foto es muy pequeña y no se distingue. Tómala más de cerca o con mejor resolución."
         )
