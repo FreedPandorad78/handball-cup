@@ -25,13 +25,17 @@ export function PublicLayout() {
   // a quien ya estaba dentro y llegaba acá desde el panel.
   const { isAuthenticated, role } = useAuth();
   const staffHref = isAuthenticated ? panelInicial(role) : "/staff/login";
+  // «Entrar» y no «Ingreso staff»: los entrenadores también entran por aquí y
+  // no se reconocían como «staff».
   const staffLabel = !isAuthenticated
-    ? "Ingreso staff"
+    ? "Entrar"
     : role === "PLANILLERO"
       ? "Ir a la planilla"
       : role === "DELEGADO"
         ? "Mis equipos"
-        : "Ir al panel";
+        : role === "ESTADISTICAS"
+          ? "Ir a reportes"
+          : "Ir al panel";
 
   return (
     <div className="flex min-h-screen flex-col bg-cream">

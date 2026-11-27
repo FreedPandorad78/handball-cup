@@ -258,3 +258,41 @@ def test_organizador_puede_y_otros_roles_no(client, auth, equipos):
         assert client.get(f"{API}/fixture", headers=h).status_code == 403
         assert client.post(f"{API}/fixture/generar", headers=h, json=_config()).status_code == 403
     assert client.get(f"{API}/fixture").status_code == 401
+
+
+# --- Calendario editable: intercambiar dos partidos (2026-11-27) ------------------
+
+
+def _generado(client, auth, equipos):
+    equipos(4)
+    r = client.post(f"{API}/fixture/generar", headers=auth, json=_config())
+    assert r.status_code == 201, r.get_json()
+    return sorted(client.get(f"{API}/partidos", headers=auth).get_json()["data"], key=lambda p: (p["fecha"], p["hora"], p["cancha"]))
+
+
+def test_intercambiar_dos_partidos_cambia_dia_hora_y_cancha(client, auth, equipos):
+    partidos = _generado(client, auth, equipos)
+    a, b = partidos[0], partidos[-1]
+    r = client.post(f"{API}/fixture/intercambiar", headers=auth, json={"a": a["id"], "b": b["id"]})
+    assert r.status_code == 200, r.get_json()
+    nuevo = {p["id"]: p for p in client.get(f"{API}/partidos", headers=auth).get_json()["data"]}
+    assert (nuevo[a["id"]]["fecha"], nuevo[a["id"]]["hora"], nuevo[a["id"]]["cancha"]) == (b["fecha"], b["hora"], b["cancha"])
+    assert (nuevo[b["id"]]["fecha"], nuevo[b["id"]]["hora"], nuevo[b["id"]]["cancha"]) == (a["fecha"], a["hora"], a["cancha"])
+    # Los equipos no cambian: solo el lugar en el calendario.
+    assert nuevo[a["id"]]["equipo_local_id"] == a["equipo_local_id"]
+
+
+def test_intercambiar_solo_partidos_sin_empezar(client, auth, equipos, app):
+    partidos = _generado(client, auth, equipos)
+    a, b = partidos[0], partidos[1]
+    from app.extensions import db
+    from app.models import Partido
+
+    with app.app_context():
+        db.session.get(Partido, a["id"]).estado = "EN_CURSO"
+        db.session.commit()
+    r = client.post(f"{API}/fixture/intercambiar", headers=auth, json={"a": a["id"], "b": b["id"]})
+    assert r.status_code == 409 and "no han empezado" in r.get_json()["error"]["message"]
+    assert client.post(f"{API}/fixture/intercambiar", headers=auth, json={"a": b["id"], "b": b["id"]}).status_code == 422
+    assert client.post(f"{API}/fixture/intercambiar", headers=auth, json={"a": b["id"], "b": 999999}).status_code == 404
+    assert client.post(f"{API}/fixture/intercambiar", headers=auth, json={"a": b["id"]}).status_code == 422

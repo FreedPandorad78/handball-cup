@@ -19,10 +19,13 @@ import { Select } from "../../components/ui/Select";
 import { useDialogo } from "../../components/ui/useDialogo";
 import { categoriaLabel, type Categoria } from "../../lib/categories";
 import { formatFechaLarga } from "../../lib/format";
+import { TablerosGrupos } from "../../components/fixture/TablerosGrupos";
+import { CalendarioFixture } from "../../components/fixture/CalendarioFixture";
 import {
   LETRAS_GRUPO,
   diasEntre,
   gruposSolos,
+  horariosDelDia,
   partidosDeGrupo,
   sortearGrupos,
 } from "../../lib/fixture";
@@ -89,18 +92,28 @@ function GruposCategoria({
   );
   const [grupos, setGrupos] = useState(original);
   const [guardando, setGuardando] = useState(false);
-  useEffect(() => setGrupos(original), [original]);
+  // Cuántos grupos hay (puede haber uno vacío mientras se arman a mano) y un
+  // contador de sorteos para repetir la animación.
+  const [nGrupos, setNGrupos] = useState(() => new Set(Object.values(original)).size);
+  const [sorteo, setSorteo] = useState(0);
+  useEffect(() => {
+    setGrupos(original);
+    setNGrupos(new Set(Object.values(original)).size);
+  }, [original]);
+  const sortear = (cuantosGrupos: number) => {
+    setNGrupos(cuantosGrupos);
+    setGrupos(sortearGrupos(cat.equipos.map((x) => x.id), cuantosGrupos));
+    setSorteo((s) => s + 1);
+  };
 
   const n = cat.equipos.length;
-  const cuantos = new Set(Object.values(grupos)).size;
   const maxGrupos = Math.max(1, Math.min(LETRAS_GRUPO.length, Math.floor(n / 2)));
   const cambiado = cat.equipos.some((e) => grupos[e.id] !== original[e.id]);
   const solos = gruposSolos(grupos);
   const conFixture = cat.partidos_grupos > 0;
-  // Las letras que se pueden elegir, más las que ya tenga algún equipo.
-  const opcionesGrupo = [
-    ...new Set([...LETRAS_GRUPO.slice(0, Math.max(maxGrupos, cuantos)), ...Object.values(grupos)]),
-  ].sort();
+  // Los tableros: las letras de los grupos elegidos, más alguna que ya tenga un equipo.
+  const letras = [...new Set([...LETRAS_GRUPO.slice(0, Math.max(1, nGrupos)), ...Object.values(grupos)])].sort();
+  const vacios = letras.filter((g) => !Object.values(grupos).includes(g));
 
   const tamanos = LETRAS_GRUPO.map((g) => [g, Object.values(grupos).filter((x) => x === g).length] as const).filter(
     ([, c]) => c > 0,
@@ -171,52 +184,34 @@ function GruposCategoria({
                   value: String(i + 1),
                   label: i === 0 ? "1 grupo" : `${i + 1} grupos`,
                 }))}
-                value={String(Math.min(cuantos, maxGrupos))}
-                onChange={(e) => setGrupos(sortearGrupos(cat.equipos.map((x) => x.id), Number(e.target.value)))}
+                value={String(Math.min(Math.max(1, nGrupos), maxGrupos))}
+                onChange={(e) => sortear(Number(e.target.value))}
               />
             </div>
-            {cuantos > 1 && (
-              <Button
-                variant="outline"
-                onClick={() => setGrupos(sortearGrupos(cat.equipos.map((x) => x.id), cuantos))}
-              >
-                Sortear de nuevo
+            {nGrupos > 1 && (
+              <Button variant="outline" onClick={() => sortear(nGrupos)}>
+                Sortear
               </Button>
             )}
           </div>
-          {cuantos > 1 && (
-            <p className="text-xs text-navy/60">
-              Al elegir el número de grupos se sortean los equipos. Si quieres, cambia a mano el grupo de
-              cualquiera.
-            </p>
-          )}
 
-          <ul className="divide-y divide-navy/10 rounded-lg border border-navy/10">
-            {cat.equipos.map((e) => (
-              <li key={e.id} className="flex items-center justify-between gap-3 px-3 py-2">
-                <span className="min-w-0 truncate text-sm text-navy">{e.nombre}</span>
-                <label className="flex shrink-0 items-center gap-1 text-sm text-navy/70">
-                  <span className="sr-only">Grupo de {e.nombre}</span>
-                  Grupo
-                  <select
-                    className="rounded-lg border border-navy/15 bg-white px-2 py-1 text-base text-navy sm:text-sm"
-                    value={grupos[e.id]}
-                    onChange={(ev) => setGrupos({ ...grupos, [e.id]: ev.target.value })}
-                  >
-                    {opcionesGrupo.map((g) => (
-                      <option key={g} value={g}>
-                        {g}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </li>
-            ))}
-          </ul>
+          <TablerosGrupos
+            equipos={cat.equipos}
+            grupos={grupos}
+            letras={letras}
+            sorteo={sorteo}
+            onCambio={setGrupos}
+          />
 
           <p className="text-sm text-navy/70">
             {tamanos.map(([g, c]) => `Grupo ${g}: ${c} equipos`).join(" · ")} → {totalPartidos} partidos
           </p>
+          {vacios.length > 0 && (
+            <p className="text-sm text-amber-800" role="status">
+              {vacios.length === 1 ? `El grupo ${vacios[0]} está vacío` : `Los grupos ${vacios.join(", ")} están vacíos`}:
+              mueve equipos ahí o elige menos grupos.
+            </p>
+          )}
           {solos.length > 0 && (
             <p className="text-sm text-red-700" role="alert">
               {solos.length === 1 ? `El grupo ${solos[0]} tiene` : `Los grupos ${solos.join(", ")} tienen`} un
@@ -225,10 +220,16 @@ function GruposCategoria({
           )}
           {cambiado && (
             <div className="flex flex-wrap gap-2">
-              <Button onClick={guardar} loading={guardando} disabled={solos.length > 0}>
+              <Button onClick={guardar} loading={guardando} disabled={solos.length > 0 || vacios.length > 0}>
                 Guardar grupos
               </Button>
-              <Button variant="ghost" onClick={() => setGrupos(original)}>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setGrupos(original);
+                  setNGrupos(new Set(Object.values(original)).size);
+                }}
+              >
                 Deshacer
               </Button>
             </div>
@@ -471,6 +472,8 @@ export function FixtureAdminPage() {
   const [calculando, setCalculando] = useState(false);
   const [creando, setCreando] = useState(false);
   const [alert, setAlert] = useState<AlertState | null>(null);
+  // Cambia al crear o borrar partidos: el calendario del paso 4 se vuelve a cargar.
+  const [versionCalendario, setVersionCalendario] = useState(0);
   const { confirmar, dialogo } = useDialogo();
 
   useEffect(() => {
@@ -524,17 +527,18 @@ export function FixtureAdminPage() {
     const ok = await confirmar({
       titulo: `¿Crear los ${plan.partidos.length} partidos?`,
       mensaje:
-        "Quedan programados y se ven en el sitio público. Después puedes cambiar la hora o la cancha de cualquiera en Partidos.",
+        "Quedan programados y se ven en el sitio público. Después puedes moverlos a tu gusto en el paso 4.",
       confirmar: "Sí, crear el fixture",
     });
     if (!ok) return;
     setCreando(true);
     try {
       const { creados } = await fixtureApi.generar(config);
-      setAlert({ tone: "success", message: `Listo: se crearon ${creados} partidos.` });
+      setAlert({ tone: "success", message: `Listo: se crearon ${creados} partidos. Acomódalos a tu gusto en el paso 4.` });
       setPlan(null);
       setElegidas(null);
       setCategorias(await fixtureApi.estado());
+      setVersionCalendario((v) => v + 1);
     } catch (err) {
       setAlert({ tone: "error", message: getErrorMessage(err) });
     } finally {
@@ -555,6 +559,7 @@ export function FixtureAdminPage() {
       setAlert({ tone: "success", message: `Se borraron ${borrados} partidos.` });
       setPlan(null);
       setCategorias(await fixtureApi.estado());
+      setVersionCalendario((v) => v + 1);
     } catch (err) {
       setAlert({ tone: "error", message: getErrorMessage(err) });
     }
@@ -649,6 +654,16 @@ export function FixtureAdminPage() {
           </>
         )}
       </Paso>
+
+      {categorias.some((c) => c.partidos_grupos > 0) && (
+        <Paso n={4} titulo="Acomoda el calendario">
+          <CalendarioFixture
+            key={versionCalendario}
+            canchasConfig={ajustes.canchas}
+            horasConfig={horariosDelDia(ajustes.hora_inicio, ajustes.hora_fin, ajustes.minutos_por_partido)}
+          />
+        </Paso>
+      )}
     </div>
   );
 }

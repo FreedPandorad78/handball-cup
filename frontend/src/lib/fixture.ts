@@ -48,3 +48,18 @@ export function gruposSolos(grupos: Record<number, string>): string[] {
     .filter((g) => cuenta[g] === 1)
     .sort();
 }
+
+/**
+ * Horas de inicio de los partidos de un día según los ajustes del fixture
+ * ("08:00", cada 80 min, hasta "18:00"): los huecos del calendario editable.
+ */
+export function horariosDelDia(inicio: string, fin: string, cadaMinutos: number): string[] {
+  const re = /^\d{2}:\d{2}/;
+  if (!re.test(inicio) || !re.test(fin) || !(cadaMinutos > 0)) return [];
+  const aMin = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
+  const horas: string[] = [];
+  for (let t = aMin(inicio); t <= aMin(fin) && horas.length < 30; t += cadaMinutos) {
+    horas.push(`${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`);
+  }
+  return horas;
+}

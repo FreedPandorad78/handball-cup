@@ -365,3 +365,28 @@ def borrar(categoria):
         db.session.delete(p)
     db.session.commit()
     return {"borrados": len(partidos)}
+
+
+def intercambiar(a_id, b_id):
+    """Intercambia día, hora y cancha de dos partidos (el calendario editable).
+
+    Se hace en un solo paso: moverlos uno por uno chocaría con la regla de
+    «una cancha, un partido a la vez». Solo partidos que no han empezado.
+    """
+    if a_id == b_id:
+        raise ValidationError(details={"b": "Elige dos partidos distintos."})
+    partidos = {p.id: p for p in Partido.query.filter(Partido.id.in_([a_id, b_id])).all()}
+    if len(partidos) != 2:
+        from app.utils.errors import NotFoundError
+
+        raise NotFoundError("Partido no encontrado")
+    a, b = partidos[a_id], partidos[b_id]
+    for p in (a, b):
+        if _valor(p.estado) != EstadoPartidoEnum.PROGRAMADO.value:
+            raise ConflictError("Solo se mueven partidos que todavía no han empezado.")
+    a.fecha, b.fecha = b.fecha, a.fecha
+    a.hora, b.hora = b.hora, a.hora
+    a.cancha, b.cancha = b.cancha, a.cancha
+    db.session.commit()
+    return [a.to_dict(), b.to_dict()]
+

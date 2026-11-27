@@ -46,7 +46,7 @@ export function LoginPage() {
       <div className="w-full max-w-sm">
         <div className="mb-6 flex flex-col items-center text-center">
           <img src={LOGO_MHC} alt="Medellín Handball Cup" className="h-16 w-auto" />
-          <h1 className="heading mt-3 text-3xl text-cream">Ingreso staff</h1>
+          <h1 className="heading mt-3 text-3xl text-cream">Entrar</h1>
           <p className="text-sm text-cream/60">
             Organización, planilleros y entrenadores · Medellín Handball Cup
           </p>

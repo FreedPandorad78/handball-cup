@@ -53,26 +53,20 @@ export function GuiaPlanilleroPage() {
               </p>
             )}
           </Paso>
-          <Paso numero={2} titulo="Verifica que es el partido correcto">
+          <Paso numero={2} titulo="Inicia el partido correcto">
             <p>
-              En la lista elige el partido por <strong>categoría, hora y cancha</strong>.
-              Hay equipos con el mismo nombre en distintas categorías, así que no
-              te guíes solo por el nombre.
+              En <strong>«Tu mesa»</strong>, en «Hoy te toca», busca tu partido por{" "}
+              <strong>categoría, hora y cancha</strong> (hay equipos con el mismo nombre en varias
+              categorías) y toca <Tecla>Iniciar partido</Tecla>. Hasta que no lo inicies, no se
+              registra nada.
             </p>
           </Paso>
-          <Paso numero={3} titulo="Revisa los planteles y dorsales">
+          <Paso numero={3} titulo="Revisa los planteles">
             <p>
-              Confirma que los jugadores en pantalla coinciden con los que están
-              en cancha. Si falta alguien o un dorsal no cuadra,{" "}
-              <strong>avisa al organizador</strong>: los jugadores solo los puede
-              crear o corregir un admin.
-            </p>
-          </Paso>
-          <Paso numero={4} titulo="Inicia el partido">
-            <p>
-              El botón <Tecla>Iniciar</Tecla> pasa el partido de{" "}
-              <Tecla>PROGRAMADO</Tecla> a <Tecla>EN CURSO</Tecla>. Hasta que no lo
-              hagas, el sistema no deja registrar nada.
+              Al abrir la planilla, confirma que los jugadores en pantalla son los que están en cancha.
+              Un jugador sin número aparece como «s/n» y se reconoce por el nombre. Si falta alguien,{" "}
+              <strong>avisa al organizador</strong>: con el partido en juego no se cambian números ni
+              jugadores.
             </p>
           </Paso>
         </ol>

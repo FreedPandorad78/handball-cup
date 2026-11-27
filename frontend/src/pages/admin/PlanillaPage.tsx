@@ -12,7 +12,7 @@ import type {
   TiempoMuerto,
   TipoEvento,
 } from "../../api/types";
-import { CATEGORIA_LABEL, ROL_MESA_LABEL } from "../../api/types";
+import { ROL_MESA_LABEL } from "../../api/types";
 import { useAsync } from "../../hooks/useAsync";
 import {
   confirmarEvento,
@@ -24,6 +24,7 @@ import { useAutoRefresco } from "../../hooks/useAutoRefresco";
 import { usePanelRutas } from "../../hooks/usePanelRutas";
 import { camiseta, textoSobre } from "../../lib/format";
 import { MarcaEvento } from "../../components/handball/MarcaEvento";
+import { PlanillaInicio } from "./PlanillaInicio";
 
 /** «#7» o, si todavía no tiene número, su nombre (un «#s/n» no dice quién fue). */
 function quien(jugador: { numero_camiseta: number | null; nombre: string }): string {
@@ -39,14 +40,12 @@ import {
   quitarDeCola,
   type Envio,
 } from "../../lib/colaEnvios";
-import { SectionTitle } from "../../components/ui/SectionTitle";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { Select } from "../../components/ui/Select";
 import { Input } from "../../components/ui/Input";
 import { LoadingState } from "../../components/ui/LoadingState";
 import { ErrorState } from "../../components/ui/ErrorState";
-import { EmptyState } from "../../components/ui/EmptyState";
 import { EventTimeline } from "../../components/handball/EventTimeline";
 import { useDialogo } from "../../components/ui/useDialogo";
 
@@ -74,84 +73,19 @@ interface EstadoJugador {
 /* ============ Selección de partido ============ */
 
 export function PlanillaPage() {
-  // `mios` deja solo los partidos donde este planillero está en la mesa (para
-  // ADMIN no filtra nada). Antes se listaban TODOS los partidos en curso y el
-  // planillero de una cancha podía abrir el acta de otra sin notarlo.
-  const { data, loading, error, reload } = useAsync(
-    () => partidosApi.list({ estado: "EN_CURSO", mios: true }),
-    [],
-  );
+  // La lista (jugando ahora, hoy con «Iniciar», próximos) vive en PlanillaInicio.
   const [seleccionado, setSeleccionado] = useState<Partido | null>(null);
-
-  if (loading) return <LoadingState />;
-  if (error) return <ErrorState message={error} onRetry={reload} />;
 
   if (seleccionado) {
     return (
       <PlanillaActiva
         key={seleccionado.id}
         partidoId={seleccionado.id}
-        onVolver={() => {
-          setSeleccionado(null);
-          reload();
-        }}
+        onVolver={() => setSeleccionado(null)}
       />
     );
   }
-
-  return (
-    <div className="space-y-4">
-      <SectionTitle>Planilla en vivo</SectionTitle>
-      {!data || data.length === 0 ? (
-        <EmptyState
-          title="No hay partidos en curso"
-          message="Aquí aparecen los partidos en curso de tu mesa. Si estás esperando uno, pídele al organizador que te asigne."
-        />
-      ) : (
-        <div className="space-y-2">
-          <p className="text-sm text-navy/60">Toca el partido para planillar:</p>
-          {data.map((p) => (
-            <Card
-              key={p.id}
-              className="flex cursor-pointer items-center justify-between gap-3 p-4 transition-transform hover:-translate-y-0.5 hover:ring-2 hover:ring-gold"
-              onClick={() => setSeleccionado(p)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  setSeleccionado(p);
-                }
-              }}
-              aria-label={`Planillar ${p.equipo_local?.nombre ?? "local"} vs ${p.equipo_visitante?.nombre ?? "visitante"}`}
-            >
-              {/* La guía del planillero manda verificar el partido por
-                  categoría, hora y cancha —hay equipos con el mismo nombre en
-                  varias categorías— y la lista no mostraba ninguna de las tres. */}
-              <span className="min-w-0">
-                <span className="block truncate font-semibold text-navy">
-                  {p.equipo_local?.nombre ?? `#${p.equipo_local_id}`} vs{" "}
-                  {p.equipo_visitante?.nombre ?? `#${p.equipo_visitante_id}`}
-                </span>
-                <span className="mt-0.5 block truncate text-xs text-navy/60">
-                  {CATEGORIA_LABEL[p.categoria]} · {p.hora}
-                  {p.cancha ? ` · ${p.cancha}` : ""}
-                </span>
-              </span>
-              <span className="shrink-0 text-right">
-                <span className="heading block text-2xl text-navy">
-                  {p.goles_local ?? 0}:{p.goles_visitante ?? 0}
-                </span>
-                <span className="block text-[10px] font-semibold uppercase tracking-wide text-navy/50">
-                  {ETAPA_LABEL[p.etapa] ?? p.etapa}
-                </span>
-              </span>
-            </Card>
-          ))}
-        </div>
-      )}
-    </div>
-  );
+  return <PlanillaInicio onAbrir={setSeleccionado} />;
 }
 
 /* ============ Planilla activa ============ */

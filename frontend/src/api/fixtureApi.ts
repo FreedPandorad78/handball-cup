@@ -81,6 +81,11 @@ export const fixtureApi = {
     return unwrap(res.data);
   },
 
+  /** Intercambia día, hora y cancha de dos partidos sin empezar (calendario editable). */
+  async intercambiar(a: number, b: number): Promise<void> {
+    await client.post("/fixture/intercambiar", { a, b });
+  },
+
   async borrar(categoria: Categoria): Promise<{ borrados: number }> {
     const res = await client.delete<{ data: { borrados: number } }>("/fixture", {
       params: { categoria },

@@ -47,3 +47,12 @@ describe("ayudas", () => {
     expect(gruposSolos({ 1: "A", 2: "A" })).toEqual([]);
   });
 });
+
+describe("horariosDelDia", () => {
+  it("de la primera hora hasta la última, cada N minutos", async () => {
+    const { horariosDelDia } = await import("./fixture");
+    expect(horariosDelDia("08:00", "11:00", 80)).toEqual(["08:00", "09:20", "10:40"]);
+    expect(horariosDelDia("08:00", "08:00", 80)).toEqual(["08:00"]);
+    expect(horariosDelDia("x", "11:00", 80)).toEqual([]);
+  });
+});

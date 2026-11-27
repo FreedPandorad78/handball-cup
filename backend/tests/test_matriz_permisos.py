@@ -64,6 +64,7 @@ MATRIZ = {
     ("POST", "/fixture/previsualizar"): GES,
     ("POST", "/fixture/generar"): GES,
     ("DELETE", "/fixture"): GES,
+    ("POST", "/fixture/intercambiar"): GES,
     ("GET", "/galeria"): PUB,
     ("GET", "/galeria/anios"): PUB,
     ("POST", "/galeria"): GES,

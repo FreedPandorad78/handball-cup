@@ -12,6 +12,8 @@ const api = vi.hoisted(() => ({
   borrar: vi.fn(),
 }));
 vi.mock("../../api/fixtureApi", () => ({ fixtureApi: api }));
+// El calendario del paso 4 lee los partidos (aquí no hay ninguno).
+vi.mock("../../api/partidosApi", () => ({ partidosApi: { list: vi.fn(async () => []), update: vi.fn() } }));
 
 import { FixtureAdminPage } from "./FixtureAdminPage";
 
@@ -90,7 +92,7 @@ describe("FixtureAdminPage", () => {
     await user.click(screen.getByRole("button", { name: "Crear los 1 partidos" }));
     await user.click(await screen.findByRole("button", { name: "Sí, crear el fixture" }));
     await waitFor(() => expect(api.generar).toHaveBeenCalledWith(config));
-    expect(await screen.findByText("Listo: se crearon 1 partidos.")).toBeInTheDocument();
+    expect(await screen.findByText(/Listo: se crearon 1 partidos\./)).toBeInTheDocument();
   });
 
   it("cambiar un ajuste borra la vista previa vieja y se recuerda", async () => {
@@ -150,13 +152,34 @@ describe("FixtureAdminPage", () => {
     const user = userEvent.setup();
     app();
     await user.selectOptions(await screen.findByLabelText("¿Cuántos grupos?"), "2");
-    // Todos al A menos uno.
-    for (const nombre of ["Halcones", "Leones", "Pumas", "Tigres"]) {
-      await user.selectOptions(screen.getByLabelText(new RegExp(`Grupo de ${nombre}`)), "A");
-    }
-    await user.selectOptions(screen.getByLabelText(/Grupo de Tigres/), "B");
+    // Toca un equipo y luego el grupo: todos al A menos uno.
+    const moverA = async (nombre: string, letra: string) => {
+      const grupo = screen.getByRole("region", { name: `Grupo ${letra}` });
+      if (within(grupo).queryByRole("button", { name: new RegExp(nombre) })) return; // ya está ahí
+      await user.click(screen.getByRole("button", { name: new RegExp(nombre) }));
+      await user.click(within(grupo).getByRole("button", { name: "Mover aquí" }));
+    };
+    for (const nombre of ["Halcones", "Leones", "Pumas", "Tigres"]) await moverA(nombre, "A");
+    // Igual que al principio (todos en A): avisa el grupo vacío y no hay nada que guardar.
+    expect(screen.getByRole("status")).toHaveTextContent("El grupo B está vacío");
+    await moverA("Tigres", "B");
     expect(screen.getByRole("alert")).toHaveTextContent("El grupo B tiene un solo equipo");
     expect(screen.getByRole("button", { name: "Guardar grupos" })).toBeDisabled();
+  });
+
+  it("mover un equipo a otro grupo se guarda tal cual", async () => {
+    api.estado.mockResolvedValue([cat({ equipos: equipos(4).map((e, i) => ({ ...e, grupo: i < 2 ? "A" : "B" })) })]);
+    api.guardarGrupos.mockResolvedValue([cat({ equipos: equipos(4) })]);
+    const user = userEvent.setup();
+    app();
+    // Halcones (A) se cambia con Pumas (B): dos movimientos.
+    await user.click(await screen.findByRole("button", { name: /Halcones/ }));
+    expect(screen.getByText("Ahora toca el grupo al que va Halcones.")).toBeInTheDocument();
+    await user.click(within(screen.getByRole("region", { name: "Grupo B" })).getByRole("button", { name: "Mover aquí" }));
+    await user.click(screen.getByRole("button", { name: /Pumas/ }));
+    await user.click(within(screen.getByRole("region", { name: "Grupo A" })).getByRole("button", { name: "Mover aquí" }));
+    await user.click(screen.getByRole("button", { name: "Guardar grupos" }));
+    await waitFor(() => expect(api.guardarGrupos).toHaveBeenCalledWith("CADETE_MASCULINO", { 1: "B", 2: "A", 3: "A", 4: "B" }));
   });
 
   it("borra un fixture sin jugar tras confirmar", async () => {

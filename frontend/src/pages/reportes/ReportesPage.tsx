@@ -11,15 +11,8 @@ import { LoadingState } from "../../components/ui/LoadingState";
 import { Select } from "../../components/ui/Select";
 import { categoriaLabel, categoriaOptions, type Categoria } from "../../lib/categories";
 import { faseLabel } from "../../lib/fases";
-import { formatFecha, formatFechaLarga } from "../../lib/format";
-
-const HOJAS = [
-  ["Posiciones", "la tabla de cada categoría y grupo"],
-  ["Goleadores", "todos, de mayor a menor"],
-  ["Resultados", "cada partido con su marcador"],
-  ["Jugadores", "goles y sanciones de cada uno"],
-  ["Jugadas", "cada gol y sanción, minuto a minuto"],
-] as const;
+import { formatFecha, formatFechaLarga, hoyLocal } from "../../lib/format";
+import type { Partido } from "../../api/types";
 
 function DescargarExcel() {
   const [categoria, setCategoria] = useState<Categoria | "">("");
@@ -45,17 +38,9 @@ function DescargarExcel() {
     <Card className="space-y-4 p-5">
       <div>
         <h2 className="heading text-2xl text-navy">Excel del torneo</h2>
-        <p className="mt-1 text-sm text-navy/70">Un solo archivo con estas hojas:</p>
-        <ul className="mt-2 grid gap-1 text-sm text-navy/80 sm:grid-cols-2">
-          {HOJAS.map(([hoja, que]) => (
-            <li key={hoja}>
-              <strong>{hoja}:</strong> {que}
-            </li>
-          ))}
-        </ul>
-        <p className="mt-2 text-xs text-navy/60">
-          Solo cuentan los partidos terminados. Cada hoja trae filtros en el encabezado para ordenar y
-          buscar.
+        <p className="mt-1 text-sm text-navy/70">
+          Posiciones, goleadores, resultados, jugadores y cada jugada, en un solo archivo. Solo cuentan los
+          partidos terminados.
         </p>
       </div>
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
@@ -68,12 +53,12 @@ function DescargarExcel() {
           />
         </div>
         <Button loading={bajando} onClick={descargar}>
-          ⬇ Descargar Excel
+          Descargar Excel
         </Button>
       </div>
       {listo && (
         <p className="text-sm text-emerald-700" role="status">
-          ✓ Listo. Búscalo en las descargas de tu equipo.
+          Listo. Búscalo en las descargas de tu equipo.
         </p>
       )}
       {error && (
@@ -85,16 +70,20 @@ function DescargarExcel() {
   );
 }
 
-function Actas({ base }: { base: string }) {
-  const { data: partidos, loading, error, reload } = useAsync(
-    () => partidosApi.list({ estado: "FINALIZADO" }),
-    [],
-  );
-  const [fecha, setFecha] = useState("");
-  const [categoria, setCategoria] = useState<Categoria | "">("");
+/** Hoy si ya hay actas de hoy; si no, el último día que tuvo partidos terminados. */
+export function diaInicial(terminados: Partido[], hoy: string): string {
+  const fechas = [...new Set(terminados.map((p) => p.fecha))].sort();
+  if (fechas.includes(hoy)) return hoy;
+  const pasadas = fechas.filter((f) => f <= hoy);
+  return pasadas[pasadas.length - 1] ?? fechas[fechas.length - 1] ?? "";
+}
 
-  if (loading) return <LoadingState label="Cargando partidos…" />;
-  if (error || !partidos) return <ErrorState message={error ?? undefined} onRetry={reload} />;
+function Actas({ base, partidos: todos }: { base: string; partidos: Partido[] }) {
+  const partidos = todos.filter((p) => p.estado === "FINALIZADO");
+  // Abre en el día que más se usa (hoy o el último con partidos): así el botón
+  // de imprimir las actas del día está a la vista sin buscar nada.
+  const [fecha, setFecha] = useState(() => diaInicial(partidos, hoyLocal()));
+  const [categoria, setCategoria] = useState<Categoria | "">("");
 
   const fechas = [...new Set(partidos.map((p) => p.fecha))].sort().reverse();
   const visibles = partidos
@@ -108,10 +97,9 @@ function Actas({ base }: { base: string }) {
   return (
     <Card className="space-y-4 p-5">
       <div>
-        <h2 className="heading text-2xl text-navy">Actas de los partidos</h2>
+        <h2 className="heading text-2xl text-navy">Actas</h2>
         <p className="mt-1 text-sm text-navy/70">
-          Abre un acta y toca <strong>«Imprimir / Guardar PDF»</strong>. Para tenerla en PDF, elige
-          «Guardar como PDF» en la ventana de impresión (también funciona en el celular).
+          Para el PDF, en la ventana de imprimir elige «Guardar como PDF». También funciona en el celular.
         </p>
       </div>
 
@@ -183,16 +171,44 @@ function Actas({ base }: { base: string }) {
   );
 }
 
+function Resumen({ partidos }: { partidos: Partido[] }) {
+  const terminados = partidos.filter((p) => p.estado === "FINALIZADO");
+  const enJuego = partidos.filter((p) => p.estado === "EN_CURSO").length;
+  const goles = terminados.reduce((s, p) => s + (p.goles_local ?? 0) + (p.goles_visitante ?? 0), 0);
+  const tarjetas: [string, string, string][] = [
+    ["Terminados", `${terminados.length}`, `de ${partidos.length} partidos`],
+    ["En juego", `${enJuego}`, enJuego > 0 ? "Su acta sale al terminar" : "Ninguno ahora"],
+    ["Goles", `${goles}`, "en los terminados"],
+  ];
+  return (
+    // Una sola fila también en el celular: así las actas quedan en la primera pantalla.
+    <dl className="grid grid-cols-3 gap-2 sm:gap-3">
+      {tarjetas.map(([titulo, valor, nota]) => (
+        <Card key={titulo} className="p-3 sm:p-4">
+          <dt className="text-[11px] font-semibold uppercase tracking-wide text-navy/60 sm:text-xs">{titulo}</dt>
+          <dd className="heading text-3xl text-navy sm:text-4xl">{valor}</dd>
+          <dd className="text-[11px] leading-tight text-navy/60 sm:text-xs">{nota}</dd>
+        </Card>
+      ))}
+    </dl>
+  );
+}
+
 /**
- * Reportes del torneo: el Excel y las actas en PDF. La usan Estadísticas (en
- * /reportes) y la gestión (dentro de su panel); `base` dice dónde están las
- * actas de cada uno.
+ * Reportes del torneo: primero cómo va el torneo y las actas del día (lo que
+ * más se usa), después el Excel. La usan Estadísticas (en /reportes) y la
+ * gestión (dentro de su panel); `base` dice dónde están las actas de cada uno.
  */
 export function ReportesPage({ base = "/reportes" }: { base?: string }) {
+  const { data: partidos, loading, error, reload } = useAsync(() => partidosApi.list(), []);
+  if (loading) return <LoadingState label="Cargando reportes…" />;
+  if (error || !partidos) return <ErrorState message={error ?? undefined} onRetry={reload} />;
   return (
     <div className="space-y-6">
+      <h1 className="heading text-4xl text-navy">Reportes</h1>
+      <Resumen partidos={partidos} />
+      <Actas base={base} partidos={partidos} />
       <DescargarExcel />
-      <Actas base={base} />
     </div>
   );
 }

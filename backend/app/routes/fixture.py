@@ -3,6 +3,7 @@ from flask import Blueprint, request
 from app.schemas.fixture_schema import parse_categoria, validate_config, validate_grupos
 from app.services import fixture_service
 from app.utils.auth import ROLES_GESTION, role_required
+from app.utils.errors import ValidationError
 from app.utils.responses import success
 
 fixture_bp = Blueprint("fixture", __name__)
@@ -40,3 +41,18 @@ def generar():
 def borrar():
     categoria = parse_categoria(request.args.get("categoria"))
     return success(fixture_service.borrar(categoria))
+
+
+@fixture_bp.post("/fixture/intercambiar")
+@role_required(*ROLES_GESTION)
+def intercambiar():
+    """`{a, b}`: intercambia día, hora y cancha de dos partidos sin empezar."""
+    data = request.get_json(silent=True) or {}
+    ids = []
+    for clave in ("a", "b"):
+        valor = data.get(clave)
+        if isinstance(valor, bool) or not isinstance(valor, int):
+            raise ValidationError(details={clave: "Falta el partido."})
+        ids.append(valor)
+    return success(fixture_service.intercambiar(*ids))
+

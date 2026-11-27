@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import type { Partido } from "../../api/types";
@@ -25,7 +25,7 @@ vi.mock("../../api/jugadoresApi", () => ({
   },
 }));
 
-import { ReportesPage } from "./ReportesPage";
+import { ReportesPage, diaInicial } from "./ReportesPage";
 import { ActasDelDiaPage } from "./ActasDelDiaPage";
 
 const equipo = (id: number, nombre: string) => ({
@@ -108,7 +108,9 @@ describe("ReportesPage", () => {
     api.descargar.mockResolvedValue(undefined);
     const user = userEvent.setup();
     app();
-    const categoria = (await screen.findAllByLabelText("Categoría"))[0];
+    // El selector de la tarjeta del Excel (la de las actas tiene el suyo).
+    const excel = (await screen.findByRole("heading", { name: "Excel del torneo" })).closest("div")!.parentElement!;
+    const categoria = within(excel).getByLabelText("Categoría");
     await user.selectOptions(categoria, "INFANTIL_FEMENINO");
     await user.click(screen.getByRole("button", { name: /Descargar Excel/ }));
     await waitFor(() => expect(api.descargar).toHaveBeenCalledWith("INFANTIL_FEMENINO"));
@@ -123,10 +125,28 @@ describe("ReportesPage", () => {
     expect(await screen.findByRole("alert")).toBeInTheDocument();
   });
 
+  it("abre en el último día con actas, con el botón de imprimir a la vista", async () => {
+    app();
+    // El 17 es el último día con partidos terminados: arranca ahí.
+    expect(await screen.findByLabelText("Día")).toHaveValue("2026-12-17");
+    expect(screen.getAllByRole("link", { name: "Ver acta" })).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "Imprimir el acta de este día" })).toBeInTheDocument();
+  });
+
+  it("muestra cómo va el torneo: terminados, en juego y goles", async () => {
+    api.partidos = [...api.partidos, partido({ id: 4, estado: "EN_CURSO", goles_local: null, goles_visitante: null })];
+    app();
+    const terminados = await screen.findByText("Terminados");
+    expect(terminados.parentElement).toHaveTextContent("3de 4 partidos");
+    expect(screen.getByText("En juego").parentElement).toHaveTextContent("1Su acta sale al terminar");
+    expect(screen.getByText("Goles").parentElement).toHaveTextContent("117");
+  });
+
   it("lista las actas, filtra por día y ofrece imprimir todas las de ese día", async () => {
     const user = userEvent.setup();
     app();
-    expect(await screen.findAllByRole("link", { name: "Ver acta" })).toHaveLength(3);
+    await user.selectOptions(await screen.findByLabelText("Día"), "");
+    expect(screen.getAllByRole("link", { name: "Ver acta" })).toHaveLength(3);
     expect(screen.getByText(/N\.º 1$/)).toBeInTheDocument();
 
     await user.selectOptions(screen.getByLabelText("Día"), "2026-12-16");
@@ -181,3 +201,13 @@ describe("ActasDelDiaPage", () => {
     expect(screen.queryByRole("button", { name: /Imprimir/ })).not.toBeInTheDocument();
   });
 });
+
+describe("diaInicial", () => {
+  const p = (fecha: string) => ({ fecha }) as Partido;
+  it("hoy si hay actas de hoy; si no, el último día pasado con actas", () => {
+    expect(diaInicial([p("2026-12-16"), p("2026-12-17")], "2026-12-17")).toBe("2026-12-17");
+    expect(diaInicial([p("2026-12-16"), p("2026-12-18")], "2026-12-17")).toBe("2026-12-16");
+    expect(diaInicial([], "2026-12-17")).toBe("");
+  });
+});
+
