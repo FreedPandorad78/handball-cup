@@ -150,3 +150,17 @@ export function compararCamiseta(a: number | null | undefined, b: number | null 
   if (b == null) return -1;
   return a - b;
 }
+
+/** Hoy en la hora del celular, como "YYYY-MM-DD" (toISOString usaría UTC: de noche en Colombia ya sería mañana). */
+export function hoyLocal(ahora: Date = new Date()): string {
+  const m = String(ahora.getMonth() + 1).padStart(2, "0");
+  const d = String(ahora.getDate()).padStart(2, "0");
+  return `${ahora.getFullYear()}-${m}-${d}`;
+}
+
+/** Días enteros entre dos fechas "YYYY-MM-DD" (b - a). */
+export function diasEntre(a: string, b: string): number {
+  const [ya, ma, da] = a.split("-").map(Number);
+  const [yb, mb, db] = b.split("-").map(Number);
+  return Math.round((Date.UTC(yb, mb - 1, db) - Date.UTC(ya, ma - 1, da)) / 86_400_000);
+}

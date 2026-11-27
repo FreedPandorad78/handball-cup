@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { getErrorDetails, getErrorMessage } from "../../api/client";
 import { inscripcionesApi, type ConfigInscripcion, type CuentaEntrenador } from "../../api/inscripcionesApi";
 import { useAsync } from "../../hooks/useAsync";
@@ -247,7 +247,10 @@ export function InscripcionesAdminPage() {
     return { config, inscripciones };
   }, []);
   const [config, setConfig] = useState<ConfigInscripcion | null>(null);
-  const [filtro, setFiltro] = useState<EstadoInscripcion | "">("");
+  // El panel de inicio enlaza con ?estado=ENVIADA para abrir ya filtrado.
+  const [params] = useSearchParams();
+  const pedido = params.get("estado") as EstadoInscripcion | null;
+  const [filtro, setFiltro] = useState<EstadoInscripcion | "">(pedido && ORDEN.includes(pedido) ? pedido : "");
   const [nueva, setNueva] = useState(false);
   useEffect(() => {
     if (data) setConfig(data.config);

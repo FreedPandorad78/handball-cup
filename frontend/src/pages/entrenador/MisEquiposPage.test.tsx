@@ -8,13 +8,20 @@ const api = vi.hoisted(() => ({
   lista: [] as InscripcionResumen[],
   abiertas: true,
   create: vi.fn(),
+  camisetas: vi.fn(),
+  partidos: [] as unknown[],
+  posiciones: [] as unknown[],
 }));
+
+vi.mock("../../api/partidosApi", () => ({ partidosApi: { list: vi.fn(async () => api.partidos) } }));
+vi.mock("../../api/estadisticasApi", () => ({ estadisticasApi: { posiciones: vi.fn(async () => api.posiciones) } }));
 
 vi.mock("../../api/inscripcionesApi", () => ({
   inscripcionesApi: {
     list: vi.fn(async () => api.lista),
     estado: vi.fn(async () => ({ abiertas: api.abiertas, anio_edicion: 2026 })),
     create: api.create,
+    camisetas: api.camisetas,
   },
 }));
 
@@ -107,5 +114,39 @@ describe("MisEquiposPage", () => {
     app();
     expect(await screen.findByText(/inscripciones de equipos nuevos están cerradas/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Inscribir otro equipo/ })).not.toBeInTheDocument();
+  });
+
+  it("con el equipo aprobado muestra el próximo partido, el grupo y los números pendientes", async () => {
+    api.lista = [fila({ id: 4, nombre_equipo: "Halcones", estado: "APROBADA", editable: false, equipo_id: 50, delegado_nombre: "Laura Méndez" })];
+    const equipo = (id: number, nombre: string) => ({ id, nombre });
+    api.partidos = [
+      { id: 1, equipo_local_id: 50, equipo_visitante_id: 60, equipo_local: equipo(50, "Halcones"), equipo_visitante: equipo(60, "Pumas"), fecha: "2026-12-16", hora: "08:00", cancha: "Coliseo", estado: "PROGRAMADO" },
+      { id: 2, equipo_local_id: 70, equipo_visitante_id: 50, equipo_local: equipo(70, "Leones"), equipo_visitante: equipo(50, "Halcones"), fecha: "2026-12-17", hora: "10:20", cancha: "Coliseo", estado: "PROGRAMADO" },
+      { id: 3, equipo_local_id: 60, equipo_visitante_id: 70, equipo_local: equipo(60, "Pumas"), equipo_visitante: equipo(70, "Leones"), fecha: "2026-12-16", hora: "09:00", cancha: "Coliseo", estado: "PROGRAMADO" },
+    ];
+    api.posiciones = [
+      { equipo_id: 60, grupo: "A", categoria: "CADETE_MASCULINO", pj: 1, pts: 2 },
+      { equipo_id: 50, grupo: "A", categoria: "CADETE_MASCULINO", pj: 1, pts: 0 },
+    ];
+    api.camisetas.mockResolvedValue({ equipo_id: 50, jugando_ahora: false, jugadores: [
+      { id: 1, nombre: "Ana", numero_camiseta: 7 }, { id: 2, nombre: "Eva", numero_camiseta: null },
+    ] });
+    app();
+    expect(await screen.findByRole("heading", { name: "Hola, Laura" })).toBeInTheDocument();
+    expect(screen.getByText("Próximo partido")).toBeInTheDocument();
+    expect(screen.getByText("Pumas")).toBeInTheDocument();
+    expect(screen.getByText(/Coliseo/)).toBeInTheDocument();
+    expect(screen.getByText("2.º")).toBeInTheDocument();
+    expect(screen.getByText("0 pts · 1 jugados")).toBeInTheDocument();
+    expect(await screen.findByText("1 jugador todavía no tiene número de camiseta.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Poner números de camiseta" })).toHaveAttribute("href", "/entrenador/equipos/4");
+  });
+
+  it("en una inscripción a medias dice cuál es el próximo paso", async () => {
+    api.lista = [fila({ id: 1 })];
+    app();
+    expect(await screen.findByText(/Inscribe al menos 7 jugadores/)).toBeInTheDocument();
+    expect(screen.getByText("Próximo paso:")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Continuar" })).toBeInTheDocument();
   });
 });
