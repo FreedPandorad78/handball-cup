@@ -92,18 +92,17 @@ export function GuiaPlanilleroPage() {
               elegir minutos del 1er tiempo.
             </p>
           </Paso>
-          <Paso numero={2} titulo="Registrá un gol">
+          <Paso numero={2} titulo="Registra un gol">
             <p>
               Con el modo en <Tecla>Gol</Tecla>, toca al jugador que anotó. El
               marcador se actualiza solo.
             </p>
           </Paso>
-          <Paso numero={3} titulo="Registrá una sanción">
+          <Paso numero={3} titulo="Registra una sanción">
             <p>
               Cambia el modo a <Tecla>Sanción</Tecla> y toca al jugador: se abre el
-              menú con <strong>Amonestación</strong> (🟨),{" "}
-              <strong>Exclusión 2 min</strong> (⏱️) y{" "}
-              <strong>Descalificación</strong> (🟥).
+              menú con <strong>Amonestación</strong>, <strong>Exclusión 2 min</strong> y{" "}
+              <strong>Descalificación</strong>.
             </p>
           </Paso>
           <Paso numero={4} titulo="Tiempos muertos">
@@ -115,7 +114,7 @@ export function GuiaPlanilleroPage() {
           <Paso numero={5} titulo="¿Te equivocaste? Deshaz enseguida">
             <p>
               <Tecla>Deshacer</Tecla> borra el <strong>último evento que registraste tú</strong>
-              (no toca lo que anotó el otro planillero de la mesa). Usalo en el momento: si registrás otras cosas encima, tendrás que
+              (no toca lo que anotó el otro planillero de la mesa). Úsalo en el momento: si registras otras cosas encima, tendrás que
               deshacerlas también para llegar al error.
             </p>
           </Paso>
@@ -193,38 +192,33 @@ export function GuiaPlanilleroPage() {
       </Seccion>
 
       <Seccion eyebrow="Importante" titulo="Reglas que aplica el sistema solo">
-        <ul className="space-y-3 text-sm text-navy/75">
-          <li className="flex gap-2">
-            <span aria-hidden="true">🟥</span>
+        <ul className="list-disc space-y-3 pl-5 text-sm text-navy/75 marker:text-gold-dark">
+          <li>
             <span>
               <strong>Jugador descalificado queda bloqueado.</strong> No podrás
               registrarle más goles ni sanciones en ese partido.
             </span>
           </li>
-          <li className="flex gap-2">
-            <span aria-hidden="true">⏱️</span>
+          <li>
             <span>
               <strong>Tercera exclusión = descalificación automática.</strong> Al
               cargar la tercera exclusión de 2 minutos, el sistema genera la roja
               solo. No la registres a mano.
             </span>
           </li>
-          <li className="flex gap-2">
-            <span aria-hidden="true">🟨</span>
+          <li>
             <span>
               <strong>Una amonestación por jugador.</strong> La segunda amarilla
               al mismo jugador se rechaza.
             </span>
           </li>
-          <li className="flex gap-2">
-            <span aria-hidden="true">🚫</span>
+          <li>
             <span>
               <strong>Acciones bloqueadas por estado.</strong> No se registra nada
               si el partido está programado, en descanso o finalizado.
             </span>
           </li>
-          <li className="flex gap-2">
-            <span aria-hidden="true">👁️</span>
+          <li>
             <span>
               <strong>El público no ve nada hasta el final.</strong> Marcador y
               eventos permanecen ocultos mientras el partido está en curso.
@@ -234,25 +228,25 @@ export function GuiaPlanilleroPage() {
       </Seccion>
 
       <Seccion eyebrow="Consejos" titulo="Buenas prácticas en cancha">
-        <ul className="space-y-2 text-sm text-navy/75">
+        <ul className="list-disc space-y-2 pl-5 text-sm text-navy/75 marker:text-gold-dark">
           <li>
-            ✅ <strong>Confirma el minuto antes de tocar al jugador.</strong> Es el
+            <strong>Confirma el minuto antes de tocar al jugador.</strong> Es el
             error más común: registrar con el minuto anterior.
           </li>
           <li>
-            ✅ <strong>Usa Deshacer de inmediato.</strong> Corregir después cuesta
+            <strong>Usa Deshacer de inmediato.</strong> Corregir después cuesta
             más.
           </li>
           <li>
-            ✅ <strong>Verifica el encabezado del partido</strong> cada vez que
+            <strong>Verifica el encabezado del partido</strong> cada vez que
             vuelves a la planilla, sobre todo si hay varios en la misma cancha.
           </li>
           <li>
-            ✅ <strong>Carga los árbitros al inicio</strong>, no al final: así el
+            <strong>Carga los árbitros al inicio</strong>, no al final: así el
             cierre es rápido.
           </li>
           <li>
-            ❌ <strong>No cierres el partido</strong> hasta que el árbitro confirme
+            <strong>No cierres el partido</strong> hasta que el árbitro confirme
             el resultado.
           </li>
         </ul>

@@ -144,7 +144,7 @@ function Actas({ base }: { base: string }) {
               to={enlaceDia}
               className="flex min-h-[48px] items-center justify-center rounded-xl bg-navy px-4 text-center font-semibold text-cream hover:bg-navy/90"
             >
-              🖨 {visibles.length === 1 ? "Imprimir el acta de este día" : `Imprimir las ${visibles.length} actas de este día`}
+              {visibles.length === 1 ? "Imprimir el acta de este día" : `Imprimir las ${visibles.length} actas de este día`}
             </Link>
           )}
 

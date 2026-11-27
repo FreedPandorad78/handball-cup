@@ -16,7 +16,7 @@ import { LoadingState } from "../../components/ui/LoadingState";
 import { Select } from "../../components/ui/Select";
 import { useDialogo } from "../../components/ui/useDialogo";
 import { EstadoInscripcionBadge } from "../../components/inscripcion/EstadoInscripcionBadge";
-import { FotoPersona } from "../../components/inscripcion/FotoPersona";
+import { useFotoUrl } from "../../components/inscripcion/FotoPersona";
 import { NumerosCamiseta } from "../../components/inscripcion/NumerosCamiseta";
 import { PersonaModal, type ModoPersona } from "../../components/inscripcion/PersonaModal";
 import { AyudaWhatsApp } from "../../layouts/EntrenadorLayout";
@@ -103,7 +103,7 @@ function FilaPersona({
         <div className="mt-3 flex flex-wrap gap-2">
           {faltan > 0 && (
             <Button size="sm" onClick={onFotos}>
-              📷 Subir fotos
+              Subir fotos
             </Button>
           )}
           <Button size="sm" variant="outline" onClick={onEditar}>
@@ -349,12 +349,41 @@ function PasoEnviar({
 
 // --- Vista de solo lectura (enviada o aprobada) ------------------------------
 
+/** Miniatura chica de una foto guardada (vista de solo lectura). */
+function FotoChica({ inscripcion, persona, tipo }: { inscripcion: Inscripcion; persona: Persona; tipo: "cara" | "documento" }) {
+  const tiene = tipo === "cara" ? persona.tiene_foto_cara : persona.tiene_foto_documento;
+  const { url } = useFotoUrlSiHay(inscripcion.id, persona, tipo, tiene);
+  const titulo = tipo === "cara" ? "Foto de la cara" : "Foto del documento";
+  return (
+    <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-navy/10 bg-navy/5 text-[10px] text-navy/50">
+      {url ? <img src={url} alt={`${titulo} de ${persona.nombre}`} className="h-full w-full object-cover" /> : tiene ? "…" : "Falta"}
+    </span>
+  );
+}
+
+function useFotoUrlSiHay(id: number, persona: Persona, tipo: "cara" | "documento", tiene: boolean) {
+  // El hook siempre se llama (reglas de React); si no hay foto, se ignora el resultado.
+  const r = useFotoUrl(id, persona, tipo);
+  return tiene ? r : { url: null, fallo: false };
+}
+
 function VistaEnviada({ inscripcion }: { inscripcion: Inscripcion }) {
+  const aprobada = inscripcion.estado === "APROBADA";
+  // Ya aprobada, lo principal son los números: la lista queda plegada.
+  const [abierta, setAbierta] = useState(!aprobada);
   const grupos: [string, TipoPersona][] = [
     ["Jugadores", "JUGADOR"],
     ["Entrenador", "ENTRENADOR"],
     ["Asistentes técnicos", "ASISTENTE"],
   ];
+  const total = inscripcion.personas.length;
+  if (!abierta) {
+    return (
+      <Button variant="outline" fullWidth onClick={() => setAbierta(true)}>
+        Ver los {total} inscritos y sus fotos
+      </Button>
+    );
+  }
   return (
     <div className="space-y-5">
       {grupos.map(([titulo, tipo]) => {
@@ -365,24 +394,23 @@ function VistaEnviada({ inscripcion }: { inscripcion: Inscripcion }) {
             <h2 className="heading mb-2 text-xl text-navy">
               {titulo} · {lista.length}
             </h2>
-            <ul className="space-y-2">
+            <ul className="divide-y divide-navy/5 rounded-xl border border-navy/10 bg-white">
               {lista.map((p) => (
-                <li key={p.id} className="rounded-xl border border-navy/10 bg-white p-3">
-                  <p className="font-semibold text-navy">
-                    {/* Ya aprobada, el número vigente es el de «Números de camiseta» (puede haber cambiado). */}
-                    {p.numero_camiseta != null && inscripcion.estado !== "APROBADA" && (
-                      <span className="mr-2 text-gold-dark">#{p.numero_camiseta}</span>
-                    )}
-                    {p.nombre}
-                  </p>
-                  <p className="text-xs text-navy/60">
-                    {TIPO_DOCUMENTO_LABEL[p.tipo_documento]} {p.numero_documento} · Nació el{" "}
-                    {formatoFecha(p.fecha_nacimiento)}
-                  </p>
-                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                    <FotoPersona inscripcionId={inscripcion.id} persona={p} tipo="cara" editable={false} onSubida={() => {}} />
-                    <FotoPersona inscripcionId={inscripcion.id} persona={p} tipo="documento" editable={false} onSubida={() => {}} />
+                <li key={p.id} className="flex items-center gap-3 p-3">
+                  <div className="min-w-0 flex-1">
+                    <p translate="no" className="break-words font-semibold text-navy">
+                      {/* Ya aprobada, el número vigente es el de «Números de camiseta» (puede haber cambiado). */}
+                      {p.numero_camiseta != null && !aprobada && (
+                        <span className="mr-2 text-gold-dark">#{p.numero_camiseta}</span>
+                      )}
+                      {p.nombre}
+                    </p>
+                    <p className="text-xs text-navy/60">
+                      {TIPO_DOCUMENTO_LABEL[p.tipo_documento]} {p.numero_documento} · {formatoFecha(p.fecha_nacimiento)}
+                    </p>
                   </div>
+                  <FotoChica inscripcion={inscripcion} persona={p} tipo="cara" />
+                  <FotoChica inscripcion={inscripcion} persona={p} tipo="documento" />
                 </li>
               ))}
             </ul>
@@ -487,7 +515,6 @@ export function InscripcionEquipoPage({
         {cabecera}
         {params.get("enviada") && inscripcion.estado === "ENVIADA" && (
           <div className="rounded-xl bg-emerald-600 p-4 text-center text-white" role="status">
-            <p className="text-3xl" aria-hidden="true">🎉</p>
             <p className="heading text-2xl">¡Inscripción enviada!</p>
             <p className="text-sm text-white/90">
               La organización la va a revisar. Si hay que corregir algo, lo verás aquí en «Mis equipos».
@@ -571,9 +598,8 @@ export function InscripcionEquipoPage({
         {paso === "jugadores" && (
           <div className="space-y-4">
             <p className="text-sm text-navy/70">
-              Agrega a los jugadores de uno en uno: primero sus datos y después las dos fotos.
-              Mínimo {MIN_JUGADORES}, máximo {MAX_JUGADORES}. Llevas{" "}
-              <strong className="text-navy">{jugadores.length}</strong>.
+              Agrega a cada jugador con sus datos y sus dos fotos. Mínimo {MIN_JUGADORES}, máximo{" "}
+              {MAX_JUGADORES}. Llevas <strong className="text-navy">{jugadores.length}</strong>.
             </p>
             <ListaPersonas personas={jugadores} editable onModo={setModal} onQuitar={quitar} />
             {jugadores.length < MAX_JUGADORES ? (

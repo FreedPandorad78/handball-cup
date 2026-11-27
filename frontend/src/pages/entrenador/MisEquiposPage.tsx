@@ -13,7 +13,7 @@ import { Select } from "../../components/ui/Select";
 import { EstadoInscripcionBadge } from "../../components/inscripcion/EstadoInscripcionBadge";
 import { EnlaceGuiaEntrenador } from "../../components/guia/EnlaceGuiaEntrenador";
 import { categoriaLabel, categoriaOptions, type Categoria } from "../../lib/categories";
-import { ESTADO_INSCRIPCION, MIN_JUGADORES, resumenProgreso } from "../../lib/inscripcion";
+import { ESTADO_INSCRIPCION, resumenProgreso } from "../../lib/inscripcion";
 
 function TarjetaEquipo({ inscripcion }: { inscripcion: InscripcionResumen }) {
   const { porcentaje, texto } = resumenProgreso(inscripcion);
@@ -59,7 +59,13 @@ function TarjetaEquipo({ inscripcion }: { inscripcion: InscripcionResumen }) {
           enCurso ? "bg-gold text-navy hover:bg-gold-dark" : "border border-navy/25 text-navy hover:bg-navy/5"
         }`}
       >
-        {enCurso ? (inscripcion.estado === "OBSERVADA" ? "Corregir" : "Continuar") : "Ver inscripción"}
+        {enCurso
+          ? inscripcion.estado === "OBSERVADA"
+            ? "Corregir"
+            : "Continuar"
+          : inscripcion.estado === "APROBADA"
+            ? "Ver equipo y números de camiseta"
+            : "Ver inscripción"}
       </Link>
     </Card>
   );
@@ -151,8 +157,7 @@ export function MisEquiposPage() {
       <div>
         <h1 className="heading text-3xl text-navy">Mis equipos</h1>
         <p className="mt-1 text-sm text-navy/70">
-          Inscribe cada equipo con sus jugadores (mínimo {MIN_JUGADORES}), tu cuerpo técnico y las
-          fotos de todos. Lo que vas llenando queda guardado: puedes seguir otro día.
+          Lo que llenes se guarda solo: puedes seguir otro día.
         </p>
         <div className="mt-3">
           <EnlaceGuiaEntrenador texto="¿Dudas? Mira la guía paso a paso" />
@@ -161,8 +166,7 @@ export function MisEquiposPage() {
 
       {inscripciones.length === 0 ? (
         <Card className="p-6 text-center">
-          <p className="text-4xl" aria-hidden="true">🤾</p>
-          <h2 className="heading mt-2 text-2xl text-navy">Todavía no has inscrito equipos</h2>
+          <h2 className="heading text-2xl text-navy">Todavía no has inscrito equipos</h2>
           {abiertas ? (
             <>
               <p className="mt-1 text-sm text-navy/70">Empieza con el nombre del equipo y la categoría.</p>

@@ -32,12 +32,10 @@ export function SiteFooter() {
           <h3 className="heading text-lg text-gold">Contacto</h3>
           <ul className="mt-3 space-y-2 text-sm text-cream/70">
             <li className="flex items-center gap-2">
-              <span aria-hidden="true">📍</span>
               {CONTACTO.ubicacion}
             </li>
             {CONTACTO.email ? (
               <li className="flex items-center gap-2">
-                <span aria-hidden="true">✉️</span>
                 <a
                   href={`mailto:${CONTACTO.email}`}
                   className="min-w-0 break-all hover:text-gold focus:outline-none focus-visible:underline"
@@ -47,7 +45,6 @@ export function SiteFooter() {
               </li>
             ) : (
               <li className="flex items-center gap-2 text-cream/40">
-                <span aria-hidden="true">✉️</span>
                 Correo próximamente
               </li>
             )}

@@ -83,8 +83,7 @@ export function NumerosCamiseta({ inscripcionId }: { inscripcionId: number }) {
     <Card className="p-4">
       <h2 className="heading text-xl text-navy">Números de camiseta</h2>
       <p className="mt-1 text-sm text-navy/70">
-        Ponlos o cámbialos cuando quieras antes de cada partido. Si un jugador todavía no tiene número, déjalo
-        vacío: en la planilla sale «s/n».
+        Ponlos o cámbialos antes de cada partido. Si alguien todavía no tiene número, déjalo vacío.
       </p>
       {bloqueado && (
         <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800" role="status">

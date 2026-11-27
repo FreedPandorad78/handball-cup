@@ -165,8 +165,7 @@ export function InscripcionPage() {
         <ErrorState message={error ?? undefined} onRetry={reload} />
       ) : !data.abiertas ? (
         <Card className="p-6 text-center">
-          <p className="text-4xl" aria-hidden="true">🔒</p>
-          <h2 className="heading mt-2 text-2xl text-navy">Las inscripciones están cerradas</h2>
+          <h2 className="heading text-2xl text-navy">Las inscripciones están cerradas</h2>
           <p className="mt-2 text-sm text-navy/70">
             Cuando se abran, la organización te dará el código del torneo. Si ya creaste tu cuenta,
             puedes entrar a ver tus equipos.

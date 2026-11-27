@@ -46,7 +46,6 @@ export function StaffLayout() {
                 }`
               }
             >
-              <span aria-hidden="true">📘</span>
               Guía
             </NavLink>
             <Button

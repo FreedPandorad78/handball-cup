@@ -180,7 +180,7 @@ function GruposCategoria({
                 variant="outline"
                 onClick={() => setGrupos(sortearGrupos(cat.equipos.map((x) => x.id), cuantos))}
               >
-                🎲 Sortear de nuevo
+                Sortear de nuevo
               </Button>
             )}
           </div>

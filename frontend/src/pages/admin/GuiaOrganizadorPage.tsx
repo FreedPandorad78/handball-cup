@@ -30,11 +30,11 @@ export function GuiaOrganizadorPage() {
         </p>
         <div className="mt-4 grid gap-2 sm:grid-cols-2">
           <Link to="/admin/guia-planillero" className={tarjeta}>
-            <span className="font-semibold text-navy">📋 Guía del planillero</span>
+            <span className="font-semibold text-navy">Guía del planillero</span>
             <span className="text-xs text-navy/60">Cómo llevar el acta en cancha.</span>
           </Link>
           <Link to="/guia-entrenador" className={tarjeta}>
-            <span className="font-semibold text-navy">🧑‍🏫 Guía para entrenadores</span>
+            <span className="font-semibold text-navy">Guía para entrenadores</span>
             <span className="text-xs text-navy/60">
               Pública: es la que reciben los entrenadores con la invitación.
             </span>

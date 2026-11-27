@@ -23,6 +23,7 @@ import { useConexion } from "../../hooks/useConexion";
 import { useAutoRefresco } from "../../hooks/useAutoRefresco";
 import { usePanelRutas } from "../../hooks/usePanelRutas";
 import { camiseta, textoSobre } from "../../lib/format";
+import { MarcaEvento } from "../../components/handball/MarcaEvento";
 
 /** «#7» o, si todavía no tiene número, su nombre (un «#s/n» no dice quién fue). */
 function quien(jugador: { numero_camiseta: number | null; nombre: string }): string {
@@ -104,7 +105,7 @@ export function PlanillaPage() {
       {!data || data.length === 0 ? (
         <EmptyState
           title="No hay partidos en curso"
-          message="Acá aparecen los partidos EN_CURSO de tu mesa. Si estás esperando uno, pídele al organizador que te asigne."
+          message="Aquí aparecen los partidos en curso de tu mesa. Si estás esperando uno, pídele al organizador que te asigne."
         />
       ) : (
         <div className="space-y-2">
@@ -825,7 +826,7 @@ function PlanillaActiva({
         </div>
         {enDescanso && (
           <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800">
-            ⏸️ En descanso: el registro está pausado. Inicia el 2do tiempo para
+            En descanso: el registro está pausado. Inicia el 2do tiempo para
             continuar.
           </p>
         )}
@@ -1102,7 +1103,7 @@ function EstadoEnvios({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-semibold text-amber-900">
-          {!enLinea && "📴 Sin conexión. "}
+          {!enLinea && "Sin conexión. "}
           {pendientes.length === 0
             ? "Todo lo registrado ya está guardado."
             : `${pendientes.length} registro(s) sin enviar. Se guardan en el celular y se reintentan solos.`}
@@ -1150,8 +1151,8 @@ function ActionModeToggle({
   onChange: (m: Modo) => void;
 }) {
   const opciones: [Modo, string][] = [
-    ["GOL", "⚽ Gol"],
-    ["SANCION", "🟨 Sanción"],
+    ["GOL", "Gol"],
+    ["SANCION", "Sanción"],
   ];
   return (
     <div className="grid grid-cols-2 gap-1 rounded-xl bg-navy/5 p-1" role="tablist">
@@ -1323,7 +1324,7 @@ function TeamPlayerColumn({
         disabled={busy || tmUsados >= 3}
         className="min-h-[40px] w-full border-b border-navy/10 text-xs font-semibold text-navy/70 transition-colors hover:bg-navy/5 disabled:opacity-40"
       >
-        ⏱️ Tiempo muerto ({tmUsados}/3)
+        Tiempo muerto ({tmUsados}/3)
       </button>
       <div className="space-y-1.5 p-2">
         {jugadores.length === 0 && (
@@ -1397,9 +1398,15 @@ function PlayerActionRow({
         </span>
         <span className="mt-0.5 flex items-center gap-1.5 text-xs leading-none">
           {(estado?.goles ?? 0) > 0 && (
-            <span className="text-sm font-bold text-gold-dark">{estado!.goles}⚽</span>
+            <span className="text-sm font-bold text-gold-dark" title="Goles">
+              {estado!.goles} {estado!.goles === 1 ? "gol" : "goles"}
+            </span>
           )}
-          {estado?.amonestado && <span title="Amonestado">🟨</span>}
+          {estado?.amonestado && (
+            <span title="Amonestado" className="inline-flex">
+              <MarcaEvento tipo="TARJETA_AMARILLA" className="h-3.5 w-2.5" />
+            </span>
+          )}
           {(estado?.exclusiones ?? 0) > 0 && (
             <span className="text-navy/60" title="Exclusiones 2 min">
               2′×{estado!.exclusiones}
@@ -1430,17 +1437,17 @@ function QuickSanctionMenu({
   const opciones: { tipo: TipoEvento; label: string; clase: string }[] = [
     {
       tipo: "TARJETA_AMARILLA",
-      label: "🟨 Amonestación",
+      label: "Amonestación",
       clase: "border-amber-400 text-amber-700 hover:bg-amber-50",
     },
     {
       tipo: "EXCLUSION_2MIN",
-      label: "⏱️ Exclusión 2 min",
+      label: "Exclusión 2 min",
       clase: "border-navy/30 text-navy hover:bg-navy/5",
     },
     {
       tipo: "TARJETA_ROJA",
-      label: "🟥 Descalificación",
+      label: "Descalificación",
       clase: "border-red-400 text-red-700 hover:bg-red-50",
     },
   ];
@@ -1473,8 +1480,9 @@ function QuickSanctionMenu({
               key={o.tipo}
               onClick={() => onElegir(o.tipo)}
               disabled={busy}
-              className={`min-h-[52px] rounded-xl border-2 bg-white text-base font-bold transition-colors active:scale-[0.98] disabled:opacity-50 ${o.clase}`}
+              className={`flex min-h-[52px] items-center justify-center gap-2 rounded-xl border-2 bg-white text-base font-bold transition-colors active:scale-[0.98] disabled:opacity-50 ${o.clase}`}
             >
+              <MarcaEvento tipo={o.tipo} />
               {o.label}
             </button>
           ))}

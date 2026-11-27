@@ -124,14 +124,14 @@ export function TransmisionesPage() {
         <h2 className="heading mb-4 text-2xl text-navy">Contacto</h2>
         <Card className="flex flex-col gap-3 p-5 text-sm sm:flex-row sm:flex-wrap sm:gap-6">
           <span className="flex items-center gap-2 text-navy">
-            <span aria-hidden="true">📍</span> {CONTACTO.ubicacion}
+            {CONTACTO.ubicacion}
           </span>
           {CONTACTO.email && (
             <a
               href={`mailto:${CONTACTO.email}`}
               className="flex items-center gap-2 text-navy hover:text-gold-dark"
             >
-              <span aria-hidden="true">✉️</span> {CONTACTO.email}
+              {CONTACTO.email}
             </a>
           )}
         </Card>

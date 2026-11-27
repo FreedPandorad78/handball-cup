@@ -163,7 +163,8 @@ export function FotoPersona({
         <p className="text-sm font-semibold text-navy">
           {titulo} {tiene ? <span className="text-emerald-600">✓</span> : <span className="text-amber-600">· falta</span>}
         </p>
-        <p className="mt-0.5 text-xs text-navy/60">{consejo}</p>
+        {/* El consejo sirve al tomar la foto; en la vista de solo lectura se repetía en cada persona. */}
+        {editable && <p className="mt-0.5 text-xs text-navy/60">{consejo}</p>}
         {editable && (
           <>
             {/* Sin `capture`: así el celular ofrece «Tomar foto» o elegir de la galería. */}
@@ -194,7 +195,6 @@ export function FotoPersona({
                 </>
               ) : (
                 <>
-                  <span aria-hidden="true">📷</span>
                   {tiene ? "Cambiar foto" : "Tomar o elegir foto"}
                 </>
               )}
@@ -205,9 +205,9 @@ export function FotoPersona({
           <div className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-2" role="alert">
             <div className="flex gap-2">
               <img src={pendiente.vista} alt="La foto que elegiste" className="h-16 w-16 shrink-0 rounded object-cover" />
-              <ul className="min-w-0 flex-1 space-y-1 text-xs text-amber-900">
+              <ul className="min-w-0 flex-1 list-disc space-y-1 pl-4 text-xs text-amber-900">
                 {pendiente.avisos.map((a) => (
-                  <li key={a}>⚠️ {a}</li>
+                  <li key={a}>{a}</li>
                 ))}
               </ul>
             </div>
@@ -220,7 +220,6 @@ export function FotoPersona({
                 }}
                 className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-navy px-3 text-sm font-semibold text-cream hover:bg-navy/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
               >
-                <span aria-hidden="true">📷</span>
                 Tomar otra
               </button>
               <button

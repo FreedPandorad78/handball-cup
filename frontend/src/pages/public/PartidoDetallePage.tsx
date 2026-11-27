@@ -17,13 +17,8 @@ import { ErrorState } from "../../components/ui/ErrorState";
 import { TeamCrest } from "../../components/handball/TeamCrest";
 import { useAutoRefresco } from "../../hooks/useAutoRefresco";
 import { faseLabel } from "../../lib/fases";
+import { MarcaEvento } from "../../components/handball/MarcaEvento";
 
-const ICONO_EVENTO: Record<string, string> = {
-  GOL: "⚽",
-  TARJETA_AMARILLA: "🟨",
-  EXCLUSION_2MIN: "⏱️",
-  TARJETA_ROJA: "🟥",
-};
 
 // Rutas desde las que se puede llegar al detalle. Si se entra por enlace
 // directo (sin estado de navegación) se vuelve al fixture, como antes.
@@ -269,11 +264,11 @@ function TotalesMitad({
   align: "left" | "right";
 }) {
   const items = [
-    { icon: "🟨", label: "Amonest.", value: totales.amonestaciones },
-    { icon: "⏱2", label: "Exclus.", value: totales.exclusiones_2min },
-    { icon: "🟥", label: "Descal.", value: totales.descalificaciones },
-    { icon: "⚽", label: "Goles", value: totales.goles },
-  ];
+    { tipo: "TARJETA_AMARILLA", label: "Amonest.", value: totales.amonestaciones },
+    { tipo: "EXCLUSION_2MIN", label: "Exclus.", value: totales.exclusiones_2min },
+    { tipo: "TARJETA_ROJA", label: "Descal.", value: totales.descalificaciones },
+    { tipo: "GOL", label: "Goles", value: totales.goles },
+  ] as const;
   return (
     <div className={align === "left" ? "pb-3 sm:pb-0 sm:pr-3" : "pt-3 sm:pt-0 sm:pl-3"}>
       <p translate="no"
@@ -286,8 +281,8 @@ function TotalesMitad({
       <div className="grid grid-cols-4 gap-1">
         {items.map((it) => (
           <div key={it.label} className="text-center">
-            <div className="text-sm" aria-hidden="true">
-              {it.icon}
+            <div className="flex h-5 items-center justify-center">
+              <MarcaEvento tipo={it.tipo} />
             </div>
             <div className="heading text-2xl text-navy">{it.value}</div>
             <div className="break-words text-[11px] uppercase leading-tight text-navy/50">
@@ -364,7 +359,7 @@ function EstadisticasJugadores({ detalle }: { detalle: PartidoDetalle }) {
               <th className="w-9 py-2 text-center font-semibold" scope="col" abbr="Amonestaciones" title="Amonestaciones"><span translate="no">A</span></th>
               <th className="w-9 py-2 text-center font-semibold" scope="col" abbr="Exclusiones de 2 minutos" title="Exclusiones de 2 minutos"><span translate="no">2'</span></th>
               <th className="w-9 py-2 text-center font-semibold" scope="col" abbr="Descalificaciones" title="Descalificaciones"><span translate="no">D</span></th>
-              <th className="w-9 py-2 text-center font-semibold" scope="col" abbr="Goles" title="Goles">⚽</th>
+              <th className="w-9 py-2 text-center font-semibold" scope="col" abbr="Goles" title="Goles"><span translate="no">G</span></th>
             </tr>
           </thead>
           <tbody>
@@ -414,7 +409,7 @@ function EstadisticasJugadores({ detalle }: { detalle: PartidoDetalle }) {
         <strong className="font-semibold text-navy/70">A</strong> amonestaciones ·{" "}
         <strong className="font-semibold text-navy/70">2'</strong> exclusiones de
         2 minutos · <strong className="font-semibold text-navy/70">D</strong>{" "}
-        descalificaciones · <span aria-hidden="true">⚽</span> goles
+        descalificaciones · <strong className="font-semibold text-navy/70">G</strong> goles
       </p>
     </section>
   );
@@ -475,12 +470,8 @@ function TimelineDetalle({ detalle }: { detalle: PartidoDetalle }) {
             {e.jugador_nombre ?? TIPO_EVENTO_LABEL[e.tipo]}
           </span>
         )}
-        <span
-          className="shrink-0 text-base leading-none"
-          title={TIPO_EVENTO_LABEL[e.tipo]}
-          aria-hidden="true"
-        >
-          {ICONO_EVENTO[e.tipo]}
+        <span className="shrink-0" title={TIPO_EVENTO_LABEL[e.tipo]}>
+          <MarcaEvento tipo={e.tipo} />
         </span>
         {!esLocal && (
           <span translate={e.jugador_nombre ? "no" : undefined} className="line-clamp-2 min-w-0 break-words text-sm leading-tight text-navy">

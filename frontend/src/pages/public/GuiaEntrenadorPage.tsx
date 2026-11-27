@@ -3,16 +3,17 @@ import { Faq, Paso, Seccion, Tecla } from "../../components/guia/GuiaPartes";
 import { EstadoInscripcionBadge } from "../../components/inscripcion/EstadoInscripcionBadge";
 import { AyudaWhatsApp } from "../../layouts/EntrenadorLayout";
 import { CATEGORIAS, categoriaLabel } from "../../lib/categories";
-import {
-  ESTADO_INSCRIPCION,
-  MAX_ASISTENTES,
-  MAX_CAMISETA,
-  MAX_JUGADORES,
-  MIN_JUGADORES,
-} from "../../lib/inscripcion";
+import { MAX_ASISTENTES, MAX_JUGADORES, MIN_JUGADORES } from "../../lib/inscripcion";
 import type { EstadoInscripcion } from "../../api/inscripcionesApi";
 
-const ESTADOS: EstadoInscripcion[] = ["BORRADOR", "ENVIADA", "OBSERVADA", "APROBADA"];
+// En la guía cada estado se explica en general (en la página del equipo, el
+// texto de «Aprobada» habla de lo que hay «aquí abajo», que acá no aplica).
+const ESTADOS: [EstadoInscripcion, string][] = [
+  ["BORRADOR", "La estás llenando. Todavía no la ve nadie."],
+  ["ENVIADA", "La organización la está revisando."],
+  ["OBSERVADA", "Te pidieron un cambio. Corrígelo y vuelve a enviarla."],
+  ["APROBADA", "Tu equipo ya está en el torneo."],
+];
 
 const boton =
   "inline-flex min-h-[48px] items-center justify-center rounded-xl px-5 text-sm font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-gold";
@@ -32,7 +33,7 @@ export function GuiaEntrenadorPage() {
         </p>
         <h1 className="heading mt-1 text-4xl text-navy sm:text-5xl">Guía para entrenadores</h1>
         <p className="mt-2 text-sm text-navy/70">
-          Cómo inscribir tu equipo desde el celular, paso a paso. No tiene que ser de una vez:{" "}
+          Cómo inscribir tu equipo desde el celular. No tiene que ser de una vez:{" "}
           <strong>todo se va guardando</strong>.
         </p>
         <div className="mt-4 flex flex-wrap gap-2">
@@ -46,24 +47,27 @@ export function GuiaEntrenadorPage() {
       </header>
 
       <Seccion eyebrow="Antes de empezar" titulo="Ten esto a mano">
-        <ul className="space-y-3 text-sm text-navy/80">
+        <ul className="list-disc space-y-2 pl-5 text-sm text-navy/80 marker:text-gold-dark">
           <li>
-            🔑 <strong>El código del torneo.</strong> Te lo da la organización junto con el enlace.
+            <strong>El código del torneo.</strong> Te lo da la organización con el enlace.
           </li>
           <li>
-            👥 <strong>Entre {MIN_JUGADORES} y {MAX_JUGADORES} jugadores</strong>, y de cada uno: nombre
-            completo, número de camiseta (de 1 a {MAX_CAMISETA}), tipo y número de documento, y fecha de
-            nacimiento.
+            <strong>Entre {MIN_JUGADORES} y {MAX_JUGADORES} jugadores</strong> con su nombre completo,
+            documento y fecha de nacimiento.
           </li>
           <li>
-            📸 <strong>Dos fotos de cada persona:</strong> una de la cara y una del documento. Puedes
-            tomarlas en el momento con el celular.
+            <strong>Dos fotos de cada persona:</strong> la cara y el documento. Puedes tomarlas en el
+            momento.
           </li>
           <li>
-            🧑‍🏫 <strong>Tus datos como entrenador</strong> (también con tus dos fotos) y, si quieres, hasta{" "}
-            {MAX_ASISTENTES} asistentes.
+            <strong>Tus datos</strong> como entrenador y, si tienes, los de hasta {MAX_ASISTENTES}{" "}
+            asistentes.
           </li>
         </ul>
+        <p className="mt-3 text-sm text-navy/70">
+          El número de camiseta es opcional: lo puedes poner o cambiar después, cuando el equipo ya
+          esté aprobado.
+        </p>
         <p className="mt-3 rounded-lg bg-navy/5 p-3 text-xs text-navy/70">
           Categorías: {CATEGORIAS.map(categoriaLabel).join(", ")}. Si tienes equipos en varias
           categorías, inscribe cada uno por separado con la misma cuenta.
@@ -74,51 +78,39 @@ export function GuiaEntrenadorPage() {
         <ol className="space-y-5">
           <Paso numero={1} titulo="Crea tu cuenta">
             <p>
-              Entra al enlace que te mandaron (o toca <Tecla>Inscribir mi equipo</Tecla> aquí arriba) y
-              llena: tu nombre completo, tu WhatsApp (con + y el indicativo del país, por ejemplo +57 si es de Colombia), tu correo, una contraseña y el código del torneo.
+              Toca <Tecla>Inscribir mi equipo</Tecla> y llena tus datos. El WhatsApp va con + y el
+              indicativo del país: <strong>+57</strong> si es de Colombia.
             </p>
             <p>
-              Lee la política de datos, marca la casilla y toca <Tecla>Crear cuenta y empezar</Tecla>.
-              Con ese <strong>correo y contraseña</strong> vas a volver a entrar.
+              Con tu <strong>correo y contraseña</strong> vas a volver a entrar.
             </p>
           </Paso>
           <Paso numero={2} titulo="Crea el equipo">
             <p>
-              Toca <Tecla>Inscribir mi primer equipo</Tecla>, escribe el nombre del equipo, elige la
-              categoría y toca <Tecla>Crear y seguir</Tecla>.
+              Toca <Tecla>Inscribir mi primer equipo</Tecla>, escribe el nombre y elige la categoría.
             </p>
           </Paso>
           <Paso numero={3} titulo="Agrega a los jugadores">
             <p>
-              Toca <Tecla>+ Agregar jugador</Tecla>, llena sus datos y toca{" "}
-              <Tecla>Guardar y seguir con las fotos</Tecla>. Sube la foto de la cara y la del documento.
+              Toca <Tecla>+ Agregar jugador</Tecla>, llena sus datos y luego sube sus dos fotos.
             </p>
             <p>
-              Luego toca <Tecla>Agregar un jugador más</Tecla> para seguir con el siguiente, o{" "}
-              <Tecla>Listo</Tecla> cuando termines. Si no tienes las fotos de alguien, toca{" "}
-              <Tecla>Subir las fotos después</Tecla> y vuelve cuando las tengas.
+              ¿No tienes las fotos de alguien? Toca <Tecla>Subir las fotos después</Tecla> y vuelve
+              cuando las tengas.
             </p>
           </Paso>
           <Paso numero={4} titulo="Agrega al cuerpo técnico">
             <p>
-              Toca <Tecla>Siguiente</Tecla> para pasar a «Cuerpo técnico» y luego{" "}
-              <Tecla>+ Agregar mis datos</Tecla>: tu nombre ya viene escrito, completa tu documento,
-              tu fecha de nacimiento y tus fotos.
-            </p>
-            <p>
-              Si tienes asistentes, agrégalos con <Tecla>+ Agregar asistente</Tecla> (máximo{" "}
-              {MAX_ASISTENTES}).
+              En «Cuerpo técnico» toca <Tecla>+ Agregar mis datos</Tecla> y completa tu documento y
+              tus fotos. Si tienes asistentes, agrégalos ahí mismo.
             </p>
           </Paso>
           <Paso numero={5} titulo="Revisa y envía">
             <p>
-              En «Revisar y enviar» la página te dice si <strong>falta algo</strong> y te lleva a
-              arreglarlo. Cuando diga <strong>«✓ Está todo completo»</strong>, marca la casilla y toca{" "}
+              La página te dice si <strong>falta algo</strong>. Cuando esté completa, toca{" "}
               <Tecla>Enviar inscripción</Tecla>.
             </p>
-            <p>
-              Después de enviarla ya no puedes cambiarla, mientras la organización la revisa.
-            </p>
+            <p>Mientras la organización la revisa, no se puede cambiar.</p>
           </Paso>
         </ol>
       </Seccion>
@@ -126,39 +118,38 @@ export function GuiaEntrenadorPage() {
       <Seccion eyebrow="Fotos" titulo="Para que no te las devuelvan">
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="rounded-xl border border-navy/10 p-3">
-            <p className="font-semibold text-navy">🙂 Foto de la cara</p>
+            <p className="font-semibold text-navy">Foto de la cara</p>
             <p className="mt-1 text-sm text-navy/70">
-              De frente y con buena luz, sin gafas oscuras ni gorra. Como para un carné.
+              De frente, con buena luz, sin gafas oscuras ni gorra. Como para un carné.
             </p>
           </div>
           <div className="rounded-xl border border-navy/10 p-3">
-            <p className="font-semibold text-navy">🪪 Foto del documento</p>
+            <p className="font-semibold text-navy">Foto del documento</p>
             <p className="mt-1 text-sm text-navy/70">
-              El documento completo y derecho, que se lean el nombre y la fecha de nacimiento. Sin
-              reflejos del flash.
+              Completo y derecho, que se lean el nombre y la fecha. Sin flash.
             </p>
           </div>
         </div>
         <p className="mt-3 text-xs text-navy/60">
-          No te preocupes por el tamaño: el celular las achica solo antes de subirlas.
+          Si una foto sale borrosa, oscura o sin la cara, la página te avisa para que la repitas.
         </p>
       </Seccion>
 
       <Seccion eyebrow="Después de enviarla" titulo="Qué significa cada estado">
-        <ul className="space-y-3">
-          {ESTADOS.map((e) => (
-            <li key={e} className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-3">
-              <span className="sm:w-48">
+        {/* Columna fija para la etiqueta: así todos los textos arrancan en la misma línea. */}
+        <dl className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-center">
+          {ESTADOS.map(([e, texto]) => (
+            <div key={e} className="contents">
+              <dt>
                 <EstadoInscripcionBadge estado={e} />
-              </span>
-              <span className="text-sm text-navy/70">{ESTADO_INSCRIPCION[e].descripcion}</span>
-            </li>
+              </dt>
+              <dd className="-mt-2 text-sm text-navy/70 sm:mt-0">{texto}</dd>
+            </div>
           ))}
-        </ul>
-        <p className="mt-4 text-sm text-navy/70">
-          Si te piden corregir algo, entra a <strong>Mis equipos</strong> y toca{" "}
-          <Tecla>Corregir</Tecla>. Cada persona marcada trae una nota con lo que hay que cambiar.
-          Corrígelo y vuelve a enviarla.
+        </dl>
+        <p className="mt-4 border-t border-navy/10 pt-3 text-sm text-navy/70">
+          Si te piden un cambio, entra a <strong>Mis equipos</strong> y toca <Tecla>Corregir</Tecla>.
+          Cada persona que hay que revisar trae una nota.
         </p>
       </Seccion>
 
@@ -188,6 +179,11 @@ export function GuiaEntrenadorPage() {
             política de datos
           </Link>
           .
+        </Faq>
+        <Faq pregunta="¿Y los números de camiseta?">
+          Son opcionales al inscribir. Cuando el equipo esté aprobado, entra a <strong>Mis equipos</strong>,
+          abre tu equipo y ponlos o cámbialos en «Números de camiseta». Puedes cambiarlos antes de cada
+          partido.
         </Faq>
         <Faq pregunta="Un jugador no tiene documento colombiano">
           Elige «Pasaporte» u «Otro documento» y escribe el número tal como aparece en el documento.

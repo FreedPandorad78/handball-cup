@@ -79,8 +79,12 @@ function Configuracion({ config, onGuardada }: { config: ConfigInscripcion; onGu
       <Alert alert={alerta} onDismiss={() => setAlerta(null)} />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="heading text-2xl text-navy">
-            {config.abiertas ? "🟢 Inscripciones abiertas" : "🔴 Inscripciones cerradas"}
+          <p className="heading flex items-center gap-2 text-2xl text-navy">
+            <span
+              aria-hidden="true"
+              className={`inline-block h-3 w-3 rounded-full ${config.abiertas ? "bg-emerald-500" : "bg-red-500"}`}
+            />
+            {config.abiertas ? "Inscripciones abiertas" : "Inscripciones cerradas"}
           </p>
           <p className="text-sm text-navy/60">
             {config.abiertas

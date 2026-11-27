@@ -16,7 +16,6 @@ export function AyudaWhatsApp({ mensaje, className = "" }: { mensaje: string; cl
       rel="noopener noreferrer"
       className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-emerald-600 px-3 text-sm font-semibold text-white hover:bg-emerald-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 ${className}`}
     >
-      <span aria-hidden="true">💬</span>
       Ayuda
     </a>
   );
