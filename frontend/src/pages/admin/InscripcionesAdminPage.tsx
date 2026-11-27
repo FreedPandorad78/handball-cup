@@ -16,7 +16,8 @@ import { Select } from "../../components/ui/Select";
 import { SectionTitle } from "../../components/ui/SectionTitle";
 import { EstadoInscripcionBadge } from "../../components/inscripcion/EstadoInscripcionBadge";
 import { categoriaLabel, categoriaOptions, type Categoria } from "../../lib/categories";
-import { ESTADO_INSCRIPCION } from "../../lib/inscripcion";
+import { ESTADO_INSCRIPCION, errorNombre, errorTelefono, limpiarNombre } from "../../lib/inscripcion";
+import { PasswordInput } from "../../components/ui/PasswordInput";
 import type { EstadoInscripcion } from "../../api/inscripcionesApi";
 
 /** Mensaje listo para mandar a los entrenadores por WhatsApp. */
@@ -143,6 +144,90 @@ function Configuracion({ config, onGuardada }: { config: ConfigInscripcion; onGu
   );
 }
 
+const CUENTA_VACIA = { nombre: "", correo: "", telefono: "", password: "" };
+
+/** Plan B: crear la cuenta del entrenador que no pudo hacerlo solo. */
+function CuentaEntrenadorNueva({ onCreada, onCancelar }: { onCreada: (c: CuentaEntrenador) => void; onCancelar: () => void }) {
+  const [datos, setDatos] = useState(CUENTA_VACIA);
+  const [errores, setErrores] = useState<Record<string, string>>({});
+  const [error, setError] = useState<string | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  const campo = (k: keyof typeof CUENTA_VACIA) => ({
+    value: datos[k],
+    onChange: (e: { target: { value: string } }) => setDatos((d) => ({ ...d, [k]: e.target.value })),
+    error: errores[k],
+  });
+
+  const crear = async () => {
+    setError(null);
+    const faltan: Record<string, string> = {};
+    const errN = errorNombre(datos.nombre);
+    if (errN) faltan.nombre = errN;
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(datos.correo.trim())) faltan.correo = "Escribe un correo válido.";
+    const errT = errorTelefono(datos.telefono);
+    if (errT) faltan.telefono = errT;
+    if (datos.password.length < 8) faltan.password = "Mínimo 8 caracteres.";
+    setErrores(faltan);
+    if (Object.keys(faltan).length) return;
+    setGuardando(true);
+    try {
+      onCreada(
+        await inscripcionesApi.crearEntrenador({
+          nombre: datos.nombre.normalize("NFC").trim().split(/\s+/).join(" "),
+          correo: datos.correo.trim(),
+          telefono: datos.telefono.trim(),
+          password: datos.password,
+        }),
+      );
+    } catch (err) {
+      setErrores(getErrorDetails(err));
+      setError(getErrorMessage(err));
+      setGuardando(false);
+    }
+  };
+
+  // No es un <form> propio: vive dentro del formulario de la inscripción.
+  return (
+    <div className="space-y-3 rounded-xl border border-navy/10 bg-cream p-3">
+      <p className="text-sm font-semibold text-navy">Cuenta nueva de entrenador</p>
+      {error && (
+        <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">
+          {error}
+        </p>
+      )}
+      <Input
+        label="Nombre completo"
+        maxLength={100}
+        {...campo("nombre")}
+        onChange={(e) => setDatos((d) => ({ ...d, nombre: limpiarNombre(e.target.value) }))}
+      />
+      <Input label="Correo (con él va a entrar)" type="email" autoCapitalize="none" {...campo("correo")} />
+      <Input
+        label="WhatsApp"
+        type="tel"
+        placeholder="Ej.: +57 300 123 4567"
+        ayuda="Con + y el indicativo del país: +57 si es de Colombia."
+        maxLength={30}
+        {...campo("telefono")}
+      />
+      <PasswordInput
+        label="Contraseña temporal"
+        autoComplete="new-password"
+        ayuda="Mínimo 8 caracteres. Pásasela al entrenador por un medio privado."
+        {...campo("password")}
+      />
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        <Button variant="ghost" onClick={onCancelar} disabled={guardando}>
+          Cancelar
+        </Button>
+        <Button variant="secondary" onClick={crear} loading={guardando}>
+          Crear cuenta
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 /** Plan B: el organizador abre la inscripción a nombre de un entrenador. */
 function NuevaPorEntrenador({ onCerrar }: { onCerrar: () => void }) {
   const navigate = useNavigate();
@@ -153,8 +238,11 @@ function NuevaPorEntrenador({ onCerrar }: { onCerrar: () => void }) {
   const [errores, setErrores] = useState<Record<string, string>>({});
   const [errorGeneral, setErrorGeneral] = useState<string | null>(null);
   const [creando, setCreando] = useState(false);
+  const [cuentaNueva, setCuentaNueva] = useState(false);
+  const [creadas, setCreadas] = useState<CuentaEntrenador[]>([]);
+  const [recienCreada, setRecienCreada] = useState<CuentaEntrenador | null>(null);
 
-  const activas = (cuentas ?? []).filter((c: CuentaEntrenador) => c.activo);
+  const activas = [...(cuentas ?? []), ...creadas].filter((c: CuentaEntrenador) => c.activo);
   const opciones = activas.map((c) => ({ value: String(c.id), label: `${c.nombre} · ${c.correo}` }));
 
   const crear = async (e: FormEvent) => {
@@ -206,11 +294,31 @@ function NuevaPorEntrenador({ onCerrar }: { onCerrar: () => void }) {
             onChange={(e) => setDelegado(e.target.value)}
             error={errores.delegado_id}
           />
-          <p className="text-xs text-navy/60">
-            ¿No aparece? Primero necesita una cuenta: que la cree él en{" "}
-            <strong>{window.location.origin}/inscripcion</strong> con el código del torneo, o que el
-            administrador se la cree en Cuentas.
-          </p>
+          {recienCreada && (
+            <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800" role="status">
+              Cuenta creada. Pásale a {recienCreada.nombre} su correo ({recienCreada.correo}) y la contraseña por
+              un medio privado.
+            </p>
+          )}
+          {cuentaNueva ? (
+            <CuentaEntrenadorNueva
+              onCancelar={() => setCuentaNueva(false)}
+              onCreada={(c) => {
+                setCreadas((l) => [...l, c]);
+                setDelegado(String(c.id));
+                setRecienCreada(c);
+                setCuentaNueva(false);
+              }}
+            />
+          ) : (
+            <button
+              type="button"
+              onClick={() => setCuentaNueva(true)}
+              className="text-sm font-semibold text-navy underline hover:text-gold-dark"
+            >
+              ¿No aparece? Créale la cuenta aquí
+            </button>
+          )}
           <Input
             label="Nombre del equipo"
             value={nombre}
@@ -229,7 +337,7 @@ function NuevaPorEntrenador({ onCerrar }: { onCerrar: () => void }) {
             <Button variant="ghost" onClick={onCerrar} disabled={creando}>
               Cancelar
             </Button>
-            <Button type="submit" loading={creando} disabled={opciones.length === 0}>
+            <Button type="submit" loading={creando} disabled={opciones.length === 0 || cuentaNueva}>
               Crear y llenar
             </Button>
           </div>

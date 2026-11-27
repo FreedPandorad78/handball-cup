@@ -228,7 +228,9 @@ class Partido(db.Model):
             "minuto_minimo": self.minuto_minimo(),
             # Datos del acta visibles en el detalle (nulos hasta finalizar).
             "planillero_nombre": self.planillero_nombre,
-            "planilleros": [a.to_dict() for a in self.planilleros_asignados],
+            # La mesa trae el usuario con que entra cada planillero: no es
+            # público (revisión de roles 2026-11-27). El sitio público no la usa.
+            "planilleros": [] if public else [a.to_dict() for a in self.planilleros_asignados],
             "observaciones": self.observaciones,
             "arbitros": [a.to_dict() for a in self.arbitros],
             "created_at": self.created_at.isoformat() if self.created_at else None,

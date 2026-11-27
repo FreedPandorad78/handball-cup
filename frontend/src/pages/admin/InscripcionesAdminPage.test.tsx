@@ -7,6 +7,7 @@ import type { ConfigInscripcion, CuentaEntrenador, InscripcionResumen } from "..
 const api = vi.hoisted(() => ({
   config: null as unknown as ConfigInscripcion,
   lista: [] as InscripcionResumen[],
+  crearEntrenador: vi.fn(),
   entrenadores: [] as CuentaEntrenador[],
   guardarConfig: vi.fn(),
   create: vi.fn(),
@@ -17,6 +18,7 @@ vi.mock("../../api/inscripcionesApi", () => ({
     config: vi.fn(async () => api.config),
     list: vi.fn(async () => api.lista),
     entrenadores: vi.fn(async () => api.entrenadores),
+    crearEntrenador: api.crearEntrenador,
     guardarConfig: api.guardarConfig,
     create: api.create,
   },
@@ -158,4 +160,39 @@ describe("InscripcionesAdminPage", () => {
     );
     expect(await screen.findByText("EN /admin/inscripciones/12/llenar?paso=jugadores")).toBeInTheDocument();
   });
+
+  it("si el entrenador no tiene cuenta, el organizador se la crea ahí mismo", async () => {
+    api.entrenadores = [];
+    api.crearEntrenador.mockResolvedValue({ id: 9, nombre: "Marta Ríos", correo: "marta@gmail.com", telefono: "+573112223344", activo: true, total_inscripciones: 0 });
+    api.create.mockResolvedValue({ id: 13 });
+    const user = userEvent.setup();
+    app();
+    await user.click(await screen.findByRole("button", { name: "+ Inscribir a nombre de un entrenador" }));
+    const dialogo = screen.getByRole("dialog", { name: "Inscribir a nombre de un entrenador" });
+    await user.click(await within(dialogo).findByRole("button", { name: "¿No aparece? Créale la cuenta aquí" }));
+    await user.type(within(dialogo).getByLabelText("Nombre completo"), "Marta Ríos");
+    await user.type(within(dialogo).getByLabelText(/Correo/), "marta@gmail.com");
+    await user.type(within(dialogo).getByLabelText("WhatsApp"), "3112223344");
+    await user.type(within(dialogo).getByLabelText("Contraseña temporal"), "clave-temporal-1");
+    await user.click(within(dialogo).getByRole("button", { name: "Crear cuenta" }));
+    // Sin + pide el indicativo y no la crea.
+    expect(await within(dialogo).findByText(/con \+ y el indicativo/)).toBeInTheDocument();
+    expect(api.crearEntrenador).not.toHaveBeenCalled();
+    await user.clear(within(dialogo).getByLabelText("WhatsApp"));
+    await user.type(within(dialogo).getByLabelText("WhatsApp"), "+57 311 222 3344");
+    await user.click(within(dialogo).getByRole("button", { name: "Crear cuenta" }));
+    expect(api.crearEntrenador).toHaveBeenCalledWith({
+      nombre: "Marta Ríos", correo: "marta@gmail.com", telefono: "+57 311 222 3344", password: "clave-temporal-1",
+    });
+    expect(await within(dialogo).findByText(/Cuenta creada/)).toBeInTheDocument();
+    // Queda elegida: se sigue con el equipo.
+    expect(within(dialogo).getByLabelText("Entrenador")).toHaveValue("9");
+    await user.type(within(dialogo).getByLabelText("Nombre del equipo"), "Leones");
+    await user.selectOptions(within(dialogo).getByLabelText("Categoría"), "CADETE_FEMENINO");
+    await user.click(within(dialogo).getByRole("button", { name: "Crear y llenar" }));
+    await waitFor(() =>
+      expect(api.create).toHaveBeenCalledWith({ nombre_equipo: "Leones", categoria: "CADETE_FEMENINO", delegado_id: 9 }),
+    );
+  });
 });
+

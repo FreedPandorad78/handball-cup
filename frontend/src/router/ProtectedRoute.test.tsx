@@ -138,4 +138,36 @@ describe("rutas protegidas por rol", () => {
       vista.unmount();
     }
   });
+
+  // Matriz completa (revisión de roles 2026-11-27): cada rol × cada panel.
+  // Espeja la del backend (backend/tests/test_matriz_permisos.py).
+  const PANELES: [string, string, Rol[]][] = [
+    ["/admin/partidos", "PARTIDOS", ["ADMIN", "ORGANIZADOR"]],
+    ["/admin/cuentas", "CUENTAS", ["ADMIN"]],
+    ["/staff/planilla", "PLANILLA", ["ADMIN", "ORGANIZADOR", "PLANILLERO"]],
+    ["/reportes", "REPORTES", ["ADMIN", "ORGANIZADOR", "ESTADISTICAS"]],
+    ["/entrenador", "MIS EQUIPOS", ["DELEGADO"]],
+  ];
+  const TODOS: Rol[] = ["ADMIN", "ORGANIZADOR", "PLANILLERO", "DELEGADO", "ESTADISTICAS"];
+
+  for (const [ruta, texto, permitidos] of PANELES) {
+    for (const rol of TODOS) {
+      const puede = permitidos.includes(rol);
+      it(`${rol} ${puede ? "entra" : "no entra"} a ${ruta}`, () => {
+        sesion.role = rol;
+        app(ruta);
+        if (puede) expect(screen.getByText(texto)).toBeInTheDocument();
+        else {
+          expect(screen.queryByText(texto)).not.toBeInTheDocument();
+          expect(screen.getByText(SIN_PERMISO)).toBeInTheDocument();
+        }
+      });
+    }
+    it(`sin sesión ${ruta} pide entrar`, () => {
+      sesion.role = null;
+      app(ruta);
+      expect(screen.getByText("LOGIN")).toBeInTheDocument();
+    });
+  }
 });
+

@@ -176,6 +176,12 @@ export const inscripcionesApi = {
     return unwrap(res.data);
   },
 
+  /** Plan B: la gestión crea la cuenta de un entrenador (solo de entrenador). */
+  async crearEntrenador(input: Omit<RegistroInput, "codigo" | "acepta_politica">): Promise<CuentaEntrenador> {
+    const res = await client.post<{ data: CuentaEntrenador }>("/inscripcion/entrenadores", input);
+    return unwrap(res.data);
+  },
+
   async observar(id: number, input: ObservacionInput): Promise<Inscripcion> {
     const res = await client.post<{ data: Inscripcion }>(`${base(id)}/observar`, input);
     return unwrap(res.data);

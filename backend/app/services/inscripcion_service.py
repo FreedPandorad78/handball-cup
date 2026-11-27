@@ -168,6 +168,27 @@ def registrar_delegado(data):
     return usuario
 
 
+def crear_entrenador_por_gestion(data):
+    """Plan B: la gestión crea la cuenta de un entrenador (solo DELEGADO, nunca
+    otro rol). Funciona aunque las inscripciones estén cerradas. La política
+    de datos la acepta el entrenador al enviar la inscripción."""
+    try:
+        validar_username_libre(data["correo"])
+    except ConflictError:
+        raise ConflictError("Ya hay una cuenta con ese correo. Búscala en la lista de entrenadores.")
+    usuario = Usuario(
+        nombre=data["nombre"],
+        username=data["correo"],
+        rol=RolUsuarioEnum.DELEGADO,
+        telefono=data["telefono"],
+        activo=True,
+    )
+    usuario.set_password(data["password"])
+    db.session.add(usuario)
+    db.session.commit()
+    return next(e for e in listar_entrenadores() if e["id"] == usuario.id)
+
+
 # --- Acceso -----------------------------------------------------------------
 
 

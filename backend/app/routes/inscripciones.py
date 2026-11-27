@@ -119,6 +119,15 @@ def entrenadores():
     return success(inscripcion_service.listar_entrenadores())
 
 
+@inscripciones_bp.post("/inscripcion/entrenadores")
+@role_required(*ROLES_GESTION)
+def crear_entrenador():
+    """Plan B: el organizador crea la cuenta de un entrenador. Solo de
+    entrenador: las demás cuentas siguen siendo del ADMIN (/usuarios)."""
+    data = inscripcion_schema.validate_entrenador_por_gestion(request.get_json(silent=True))
+    return success(inscripcion_service.crear_entrenador_por_gestion(data), status_code=201)
+
+
 @inscripciones_bp.get("/inscripciones/<int:inscripcion_id>")
 @role_required(*ROLES_INSCRIPCION)
 def obtener(inscripcion_id):

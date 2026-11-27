@@ -124,12 +124,10 @@ def normalizar_telefono(valor):
     return validar_telefono(valor)[0]
 
 
-def validate_registro(data):
-    data = require_json(data)
-    errors = {}
-    cleaned = {}
-
-    nombre = _nombre_persona(data, errors, "tu nombre completo")
+def _datos_cuenta_entrenador(data, errors, cleaned, quien):
+    """Nombre, WhatsApp, correo y contraseña: lo mismo pide el registro público
+    y la cuenta que crea la gestión a nombre del entrenador."""
+    nombre = _nombre_persona(data, errors, quien)
     if nombre:
         cleaned["nombre"] = nombre
 
@@ -151,6 +149,13 @@ def validate_registro(data):
     else:
         cleaned["password"] = password
 
+
+def validate_registro(data):
+    data = require_json(data)
+    errors = {}
+    cleaned = {}
+    _datos_cuenta_entrenador(data, errors, cleaned, "tu nombre completo")
+
     codigo = data.get("codigo")
     if not isinstance(codigo, str) or not codigo.strip():
         errors["codigo"] = "Escribe el código del torneo que te dio la organización."
@@ -160,6 +165,17 @@ def validate_registro(data):
     if data.get("acepta_politica") is not True:
         errors["acepta_politica"] = "Debes aceptar la política de privacidad para continuar."
 
+    _lanzar_si_hay(errors)
+    return cleaned
+
+
+def validate_entrenador_por_gestion(data):
+    """La gestión crea la cuenta de un entrenador que no pudo hacerlo solo
+    (plan B). Sin código del torneo: quien la crea ya está autenticado."""
+    data = require_json(data)
+    errors = {}
+    cleaned = {}
+    _datos_cuenta_entrenador(data, errors, cleaned, "el nombre completo del entrenador")
     _lanzar_si_hay(errors)
     return cleaned
 

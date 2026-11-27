@@ -61,9 +61,10 @@ export function GuiaOrganizadorPage() {
           </Paso>
           <Paso numero={3} titulo="Si un entrenador no se las arregla">
             <p>
-              Toca <Tecla>+ Inscribir a nombre de un entrenador</Tecla>: eliges su cuenta (tiene que
-              haberla creado), escribes el equipo y la llenas tú. Puedes hacerlo aunque las
-              inscripciones estén cerradas.
+              Toca <Tecla>+ Inscribir a nombre de un entrenador</Tecla>, elige su cuenta, escribe el
+              equipo y llénala tú. Si todavía no tiene cuenta, créasela ahí mismo con{" "}
+              <Tecla>¿No aparece? Créale la cuenta aquí</Tecla> y pásale su correo y la contraseña por
+              WhatsApp. Funciona aunque las inscripciones estén cerradas.
             </p>
           </Paso>
         </ol>
