@@ -30,6 +30,7 @@ describe("AdminLayout · menú según el rol", () => {
     expect(screen.getByRole("link", { name: "Planilleros" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Cuentas" })).toBeInTheDocument();
     expect(screen.getByText(/alguien · Administrador/)).toBeInTheDocument();
+    expect(screen.getByText("Administración")).toBeInTheDocument();
   });
 
   it("el organizador ve la gestión pero no el manejo de cuentas", () => {
@@ -40,5 +41,7 @@ describe("AdminLayout · menú según el rol", () => {
     expect(screen.queryByRole("link", { name: "Planilleros" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Cuentas" })).not.toBeInTheDocument();
     expect(screen.getByText(/alguien · Organizador/)).toBeInTheDocument();
+    expect(screen.getByText("Organización")).toBeInTheDocument();
+    expect(screen.queryByText(/Panel Admin|Administración/)).not.toBeInTheDocument();
   });
 });

@@ -146,39 +146,50 @@ function AvanceInscripciones({ config, inscripciones }: { config: ConfigInscripc
           </Link>
         )}
       </div>
-      <Card className="divide-y divide-navy/5 p-0">
-        {filas.map((f) => (
-          <div key={f.categoria} className="grid grid-cols-1 gap-2 px-4 py-3 sm:grid-cols-[10rem_minmax(0,1fr)_auto] sm:items-center sm:gap-4">
-            <p className="text-sm font-semibold text-navy">{categoriaLabel(f.categoria)}</p>
-            <div
-              className="h-2 overflow-hidden rounded-full bg-navy/10"
-              role="img"
-              aria-label={`${f.aprobadas} de ${f.total} aprobadas`}
-            >
-              <div
-                className="h-full rounded-full bg-gold"
-                style={{ width: f.total ? `${(f.aprobadas / f.total) * 100}%` : "0%" }}
-              />
-            </div>
-            <p className="text-xs text-navy/60 sm:text-right">
-              {f.total === 0
-                ? "Sin inscripciones"
-                : [
-                    `${f.aprobadas} ${f.aprobadas === 1 ? "aprobada" : "aprobadas"}`,
-                    f.revision ? `${f.revision} en revisión` : "",
-                    f.llenando ? `${f.llenando} sin terminar` : "",
-                  ]
-                    .filter(Boolean)
-                    .join(" · ")}
-            </p>
-          </div>
-        ))}
+      {/* Solo conteos: no hay una meta de equipos por categoría, así que una
+          barra de avance no tenía contra qué compararse. */}
+      <Card className="overflow-hidden p-0">
+        {/* Anchos fijos: en un celular chico los títulos bajan a 2 líneas en vez de cortarse. */}
+        <table className="w-full table-fixed text-sm">
+          <thead>
+            <tr className="border-b border-navy/10 text-[11px] leading-tight text-navy/60 sm:text-xs">
+              <th scope="col" className="w-[37%] px-3 py-2 text-left font-semibold sm:px-4">Categoría</th>
+              <th scope="col" className="px-1 py-2 text-center font-semibold">Aprobadas</th>
+              <th scope="col" className="px-1 py-2 text-center font-semibold">En revisión</th>
+              <th scope="col" className="px-1 py-2 pr-3 text-center font-semibold sm:pr-4">Sin terminar</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-navy/5">
+            {filas.map((f) => (
+              <tr key={f.categoria}>
+                <th scope="row" className="break-words px-3 py-3 text-left font-semibold text-navy sm:px-4">
+                  {categoriaLabel(f.categoria)}
+                </th>
+                <Cifra n={f.aprobadas} fuerte />
+                <Cifra n={f.revision} />
+                <Cifra n={f.llenando} ultima />
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </Card>
       <p className="mt-2 text-xs text-navy/50">
         {aprobadas} {aprobadas === 1 ? "equipo aprobado" : "equipos aprobados"} en total. Los aprobados ya
         pueden ir al fixture.
       </p>
     </section>
+  );
+}
+
+function Cifra({ n, fuerte = false, ultima = false }: { n: number; fuerte?: boolean; ultima?: boolean }) {
+  return (
+    <td
+      className={`px-1 py-3 text-center tabular-nums ${ultima ? "pr-3 sm:pr-4" : ""} ${
+        n === 0 ? "text-navy/30" : fuerte ? "heading text-xl text-navy" : "font-semibold text-navy"
+      }`}
+    >
+      {n}
+    </td>
   );
 }
 

@@ -50,7 +50,8 @@ export function AdminLayout() {
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
           <div className="flex items-center gap-2">
             <img src={LOGO_MHC} alt="MHC" className="h-8 w-auto" />
-            <span className="heading text-lg leading-none">Panel Admin</span>
+            {/* Lo usan el admin y el organizador: el título dice cuál de los dos es. */}
+            <span className="heading text-lg leading-none">{isAdmin ? "Administración" : "Organización"}</span>
           </div>
           <div className="flex items-center gap-3">
             <span className="hidden text-xs text-cream/70 sm:inline">

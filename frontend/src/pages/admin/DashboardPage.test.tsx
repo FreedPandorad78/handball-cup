@@ -51,7 +51,8 @@ describe("DashboardPage (inicio del organizador)", () => {
     expect(screen.getByText("Hay partidos en juego")).toBeInTheDocument();
     expect(screen.getByText("En vivo")).toBeInTheDocument();
     expect(screen.getByText("Sin planillero")).toBeInTheDocument();
-    expect(screen.getByText("1 aprobada · 1 en revisión · 1 sin terminar")).toBeInTheDocument();
+    const cadete = screen.getByRole("row", { name: /Cadete Masculino/ });
+    expect(cadete).toHaveTextContent("Cadete Masculino111");
   });
 
   it("sin pendientes lo dice, y cuenta los días al próximo partido", async () => {
