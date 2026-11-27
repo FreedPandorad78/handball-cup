@@ -134,3 +134,19 @@ export function textoSobre(fondo: string): string {
 export function palabraMasLarga(nombre: string): number {
   return Math.max(0, ...nombre.split(/\s+/).map((p) => p.length));
 }
+
+/**
+ * Número de camiseta para mostrar: el jugador puede no tener todavía (en
+ * balonmano el número cambia y se pone después), y entonces va «s/n».
+ */
+export function camiseta(numero: number | null | undefined): string {
+  return numero == null ? "s/n" : String(numero);
+}
+
+/** Para ordenar por camiseta con los «s/n» al final. */
+export function compararCamiseta(a: number | null | undefined, b: number | null | undefined): number {
+  if (a == null && b == null) return 0;
+  if (a == null) return 1;
+  if (b == null) return -1;
+  return a - b;
+}

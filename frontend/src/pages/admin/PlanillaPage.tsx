@@ -22,7 +22,12 @@ import {
 import { useConexion } from "../../hooks/useConexion";
 import { useAutoRefresco } from "../../hooks/useAutoRefresco";
 import { usePanelRutas } from "../../hooks/usePanelRutas";
-import { textoSobre } from "../../lib/format";
+import { camiseta, textoSobre } from "../../lib/format";
+
+/** «#7» o, si todavía no tiene número, su nombre (un «#s/n» no dice quién fue). */
+function quien(jugador: { numero_camiseta: number | null; nombre: string }): string {
+  return jugador.numero_camiseta != null ? `#${jugador.numero_camiseta}` : jugador.nombre;
+}
 import { useWakeLock } from "../../hooks/useWakeLock";
 import {
   encolar,
@@ -439,12 +444,12 @@ function PlanillaActiva({
       const extra = res.descalificado ? " · Descalificado (3ª excl.)" : "";
       flash(
         "ok",
-        `${etiqueta(tipo)} · #${jugador.numero_camiseta} · min ${n}${extra}`,
+        `${etiqueta(tipo)} · ${quien(jugador)} · min ${n}${extra}`,
       );
     } catch (err) {
       if (esFalloTemporal(err)) {
         setPendientes(encolar(partido.id, { id: clave, tipo: "EVENTO", payload }));
-        flash("ok", `${etiqueta(tipo)} · #${jugador.numero_camiseta} · sin señal, queda pendiente`);
+        flash("ok", `${etiqueta(tipo)} · ${quien(jugador)} · sin señal, queda pendiente`);
       } else {
         // Lo rechazó una regla del acta (jugador descalificado, límite, etc.):
         // reintentarlo daría lo mismo, así que se deshace el pintado.
@@ -479,7 +484,7 @@ function PlanillaActiva({
     }
     const estado = estadoPorJugador.get(jugador.id);
     if (estado?.descalificado) {
-      flash("err", `#${jugador.numero_camiseta} está descalificado`);
+      flash("err", `${quien(jugador)} está descalificado`);
       return;
     }
     if (modo === "GOL") registrar(jugador, "GOL");
@@ -1371,14 +1376,16 @@ function PlayerActionRow({
       }`}
     >
       <span
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md font-display text-sm"
+        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md font-display ${
+          jugador.numero_camiseta == null ? "text-[10px]" : "text-sm"
+        }`}
         style={
           descalificado
             ? { backgroundColor: "#ef4444", color: "#ffffff" }
             : { backgroundColor: color ?? "#0f1923", color: textoSobre(color ?? "#0f1923") }
         }
       >
-        {jugador.numero_camiseta}
+        {camiseta(jugador.numero_camiseta)}
       </span>
       <span className="min-w-0 flex-1">
         <span
@@ -1452,7 +1459,7 @@ function QuickSanctionMenu({
         <div className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="flex h-8 w-8 items-center justify-center rounded-md bg-navy font-display text-sm text-cream">
-              {jugador.numero_camiseta}
+              {camiseta(jugador.numero_camiseta)}
             </span>
             <span className="font-semibold text-navy">{jugador.nombre}</span>
           </div>

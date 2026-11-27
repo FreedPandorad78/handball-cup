@@ -256,7 +256,7 @@ def libro_torneo(categoria=None, ahora=None):
         key=lambda j: (
             _valor(equipo_por_id[j.equipo_id].categoria),
             equipo_por_id[j.equipo_id].nombre,
-            j.numero_camiseta,
+            Jugador.clave_camiseta(j.numero_camiseta),
         ),
     ):
         eq = equipo_por_id[j.equipo_id]

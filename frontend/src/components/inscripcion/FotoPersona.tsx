@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ChangeEvent } from "react";
 import { getErrorMessage } from "../../api/client";
 import { inscripcionesApi, type Persona, type TipoFoto } from "../../api/inscripcionesApi";
 import { FotoInvalida, prepararFoto } from "../../lib/comprimirFoto";
+import { revisarFoto } from "../../lib/revisarFoto";
 import { cn } from "../../lib/cn";
 
 const TEXTOS: Record<TipoFoto, { titulo: string; consejo: string }> = {
@@ -97,8 +98,33 @@ export function FotoPersona({
 }) {
   const inputId = useId();
   const input = useRef<HTMLInputElement>(null);
-  const [subiendo, setSubiendo] = useState(false);
+  const [estado, setEstado] = useState<"revisando" | "subiendo" | null>(null);
+  const subiendo = estado !== null;
   const [error, setError] = useState<string | null>(null);
+  // Foto elegida que la revisión automática marcó: espera a que el
+  // entrenador decida si toma otra o la usa igual.
+  const [pendiente, setPendiente] = useState<{ archivo: File; avisos: string[]; vista: string } | null>(null);
+
+  const descartar = () =>
+    setPendiente((p) => {
+      if (p) URL.revokeObjectURL(p.vista);
+      return null;
+    });
+  useEffect(() => () => {
+    if (pendiente) URL.revokeObjectURL(pendiente.vista);
+  }, [pendiente]);
+
+  const subir = async (archivo: File) => {
+    setEstado("subiendo");
+    try {
+      const lista = await prepararFoto(archivo, tipo);
+      onSubida(await inscripcionesApi.subirFoto(inscripcionId, persona.id, tipo, lista));
+    } catch (err) {
+      setError(err instanceof FotoInvalida ? err.message : getErrorMessage(err));
+    } finally {
+      setEstado(null);
+    }
+  };
   const tiene = tipo === "cara" ? persona.tiene_foto_cara : persona.tiene_foto_documento;
   const { titulo, consejo } = TEXTOS[tipo];
 
@@ -108,15 +134,15 @@ export function FotoPersona({
     e.target.value = "";
     if (!archivo) return;
     setError(null);
-    setSubiendo(true);
-    try {
-      const lista = await prepararFoto(archivo, tipo);
-      onSubida(await inscripcionesApi.subirFoto(inscripcionId, persona.id, tipo, lista));
-    } catch (err) {
-      setError(err instanceof FotoInvalida ? err.message : getErrorMessage(err));
-    } finally {
-      setSubiendo(false);
+    descartar();
+    setEstado("revisando");
+    const avisos = await revisarFoto(archivo, tipo);
+    if (avisos.length > 0) {
+      setEstado(null);
+      setPendiente({ archivo, avisos, vista: URL.createObjectURL(archivo) });
+      return;
     }
+    await subir(archivo);
   };
 
   return (
@@ -164,7 +190,7 @@ export function FotoPersona({
               {subiendo ? (
                 <>
                   <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                  Subiendo…
+                  {estado === "revisando" ? "Revisando la foto…" : "Subiendo…"}
                 </>
               ) : (
                 <>
@@ -174,6 +200,42 @@ export function FotoPersona({
               )}
             </button>
           </>
+        )}
+        {pendiente && (
+          <div className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-2" role="alert">
+            <div className="flex gap-2">
+              <img src={pendiente.vista} alt="La foto que elegiste" className="h-16 w-16 shrink-0 rounded object-cover" />
+              <ul className="min-w-0 flex-1 space-y-1 text-xs text-amber-900">
+                {pendiente.avisos.map((a) => (
+                  <li key={a}>⚠️ {a}</li>
+                ))}
+              </ul>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  descartar();
+                  input.current?.click();
+                }}
+                className="inline-flex min-h-[40px] items-center gap-2 rounded-lg bg-navy px-3 text-sm font-semibold text-cream hover:bg-navy/90 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+              >
+                <span aria-hidden="true">📷</span>
+                Tomar otra
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const { archivo } = pendiente;
+                  descartar();
+                  void subir(archivo);
+                }}
+                className="inline-flex min-h-[40px] items-center rounded-lg border border-navy/20 px-3 text-sm font-semibold text-navy hover:bg-navy/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+              >
+                Usar esta igual
+              </button>
+            </div>
+          </div>
         )}
         {error && (
           <p className="mt-1 text-xs text-red-600" role="alert">

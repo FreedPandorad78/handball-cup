@@ -53,7 +53,7 @@ export interface Equipo {
 export interface Jugador {
   id: number;
   nombre: string;
-  numero_camiseta: number;
+  numero_camiseta: number | null;
   foto_url: string | null;
   equipo_id: number;
   created_at: string | null;
@@ -124,7 +124,7 @@ export interface Partido {
 export interface PlantelItem {
   id: number;
   nombre: string;
-  numero_camiseta: number;
+  numero_camiseta: number | null;
   foto_url?: string | null;
 }
 
@@ -138,7 +138,7 @@ export interface EquipoDetalle {
 
 export interface FilaJugador {
   jugador_id: number;
-  numero_camiseta: number;
+  numero_camiseta: number | null;
   nombre: string;
   amonestaciones: number;
   exclusiones_2min: number;

@@ -122,6 +122,14 @@ export interface ObservacionInput {
   personas: { id: number; observacion: string }[];
 }
 
+/** Números de camiseta del equipo ya aprobado (los jugadores reales del torneo). */
+export interface CamisetasEquipo {
+  equipo_id: number;
+  /** Con un partido en curso no se cambian números. */
+  jugando_ahora: boolean;
+  jugadores: { id: number; nombre: string; numero_camiseta: number | null }[];
+}
+
 const base = (id: number) => `/inscripciones/${id}`;
 const rutaFoto = (id: number, personaId: number, tipo: TipoFoto) =>
   `${base(id)}/personas/${personaId}/fotos/${tipo}`;
@@ -170,6 +178,19 @@ export const inscripcionesApi = {
 
   async observar(id: number, input: ObservacionInput): Promise<Inscripcion> {
     const res = await client.post<{ data: Inscripcion }>(`${base(id)}/observar`, input);
+    return unwrap(res.data);
+  },
+
+  async camisetas(id: number): Promise<CamisetasEquipo> {
+    const res = await client.get<{ data: CamisetasEquipo }>(`${base(id)}/camisetas`);
+    return unwrap(res.data);
+  },
+
+  async guardarCamisetas(
+    id: number,
+    jugadores: { id: number; numero_camiseta: number | null }[],
+  ): Promise<CamisetasEquipo> {
+    const res = await client.put<{ data: CamisetasEquipo }>(`${base(id)}/camisetas`, { jugadores });
     return unwrap(res.data);
   },
 

@@ -85,6 +85,16 @@ ERROR_TELEFONO_SIN_MAS = (
 )
 
 
+def validar_camiseta(numero, errors, campo="numero_camiseta"):
+    """Número de camiseta opcional: None/"" = sin número; si no, 1..MAX_CAMISETA."""
+    if numero is None or numero == "":
+        return None
+    if isinstance(numero, bool) or not isinstance(numero, int) or not 1 <= numero <= MAX_CAMISETA:
+        errors[campo] = f"El número de camiseta va de 1 a {MAX_CAMISETA}, o déjalo vacío."
+        return None
+    return numero
+
+
 def validar_telefono(valor):
     """Devuelve (telefono, error). El WhatsApp sirve para escribirle al
     entrenador y desde el número solo no se sabe de qué país es, así que
@@ -303,11 +313,10 @@ def validate_persona(data, tipo_actual=None, documento_actual=None):
             cleaned["fecha_nacimiento"] = fecha
 
     es_jugador = tipo == TipoPersonaEnum.JUGADOR.value
-    if es_jugador and ("numero_camiseta" in data or not partial):
-        numero = data.get("numero_camiseta")
-        if isinstance(numero, bool) or not isinstance(numero, int) or not 1 <= numero <= MAX_CAMISETA:
-            errors["numero_camiseta"] = f"Escribe el número de camiseta (de 1 a {MAX_CAMISETA})."
-        else:
+    if es_jugador and "numero_camiseta" in data:
+        # Opcional: en balonmano el número cambia; se puede poner después.
+        numero = validar_camiseta(data.get("numero_camiseta"), errors)
+        if "numero_camiseta" not in errors:
             cleaned["numero_camiseta"] = numero
     elif not es_jugador and data.get("numero_camiseta") is not None:
         errors["numero_camiseta"] = "Solo los jugadores llevan número de camiseta."
@@ -371,3 +380,23 @@ def validate_aprobar(data):
     if not isinstance(grupo, str) or not re.match(r"^[A-Za-z0-9]{1,10}$", grupo.strip()):
         raise ValidationError(details={"grupo": "El grupo lleva de 1 a 10 letras o números (por ejemplo «A»)."})
     return {"grupo": grupo.strip().upper()}
+
+
+def validate_camisetas(data):
+    """`{jugadores: [{id, numero_camiseta}]}` → `{id: numero o None}`.
+
+    Números del equipo ya aprobado; vacío/null = sin número («s/n»).
+    """
+    data = require_json(data)
+    filas = data.get("jugadores")
+    if not isinstance(filas, list) or not filas or len(filas) > 100:
+        raise ValidationError(details={"jugadores": "Envía la lista de jugadores con sus números."})
+    cambios = {}
+    errors = {}
+    for fila in filas:
+        jid = fila.get("id") if isinstance(fila, dict) else None
+        if isinstance(jid, bool) or not isinstance(jid, int) or jid in cambios:
+            raise ValidationError(details={"jugadores": "Hay un jugador inválido o repetido en la lista."})
+        cambios[jid] = validar_camiseta(fila.get("numero_camiseta"), errors, campo=str(jid))
+    _lanzar_si_hay(errors)
+    return cambios

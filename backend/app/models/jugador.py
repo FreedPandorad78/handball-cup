@@ -7,7 +7,10 @@ class Jugador(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     nombre = db.Column(db.String(150), nullable=False)
-    numero_camiseta = db.Column(db.Integer, nullable=False)
+    # Opcional: en balonmano el número cambia entre torneos y a veces entre
+    # partidos. El entrenador lo pone o lo cambia desde su panel; sin número el
+    # jugador aparece como «s/n». NULL no choca con NULL en la unicidad.
+    numero_camiseta = db.Column(db.Integer, nullable=True)
     foto_url = db.Column(db.String(500))
     equipo_id = db.Column(
         db.Integer, db.ForeignKey("equipos.id"), nullable=False, index=True
@@ -32,6 +35,16 @@ class Jugador(db.Model):
             "equipo_id", "numero_camiseta", name="uq_jugador_equipo_camiseta"
         ),
     )
+
+    @staticmethod
+    def orden_por_camiseta():
+        """Por número y los sin número («s/n») al final, igual en SQLite y Postgres."""
+        return (Jugador.numero_camiseta.is_(None), Jugador.numero_camiseta.asc(), Jugador.id.asc())
+
+    @staticmethod
+    def clave_camiseta(numero):
+        """Para ordenar en Python sin romper con None: sin número al final."""
+        return (numero is None, numero or 0)
 
     def to_dict(self):
         return {

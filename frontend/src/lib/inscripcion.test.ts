@@ -180,3 +180,12 @@ describe("numeroWhatsApp", () => {
     expect(numeroWhatsApp(null)).toBe("");
   });
 });
+
+describe("camiseta (s/n)", () => {
+  it("muestra el número o «s/n» y ordena los sin número al final", async () => {
+    const { camiseta, compararCamiseta } = await import("./format");
+    expect(camiseta(7)).toBe("7");
+    expect(camiseta(null)).toBe("s/n");
+    expect([null, 9, 3, null].sort(compararCamiseta)).toEqual([3, 9, null, null]);
+  });
+});

@@ -580,7 +580,7 @@ def _plantel(equipo_id):
 
     return (
         Jugador.query.filter_by(equipo_id=equipo_id)
-        .order_by(Jugador.numero_camiseta.asc())
+        .order_by(*Jugador.orden_por_camiseta())
         .all()
     )
 
@@ -631,7 +631,9 @@ def _stats_jugadores(eventos, plantel):
             r["descalificaciones"] += 1
             r["descalificado"] = True
     return sorted(
-        rows.values(), key=lambda x: (-x["goles"], x["numero_camiseta"])
+        # Sin número («s/n») al final, sin comparar None con enteros.
+        rows.values(),
+        key=lambda x: (-x["goles"], x["numero_camiseta"] is None, x["numero_camiseta"] or 0),
     )
 
 

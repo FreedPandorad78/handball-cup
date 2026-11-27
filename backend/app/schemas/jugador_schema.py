@@ -22,12 +22,15 @@ def _validate_fields(data, errors, partial):
         else:
             cleaned["nombre"] = nombre.strip()
 
-    if "numero_camiseta" in data or not partial:
-        numero = _validate_int_positivo(
-            data.get("numero_camiseta"), "numero_camiseta", errors
-        )
-        if numero is not None:
-            cleaned["numero_camiseta"] = numero
+    # Opcional: null (o "") deja al jugador sin número («s/n»).
+    if "numero_camiseta" in data:
+        valor = data.get("numero_camiseta")
+        if valor is None or valor == "":
+            cleaned["numero_camiseta"] = None
+        else:
+            numero = _validate_int_positivo(valor, "numero_camiseta", errors)
+            if numero is not None:
+                cleaned["numero_camiseta"] = numero
 
     if "equipo_id" in data or not partial:
         equipo_id = _validate_int_positivo(data.get("equipo_id"), "equipo_id", errors)

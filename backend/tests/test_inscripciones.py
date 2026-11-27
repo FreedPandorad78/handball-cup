@@ -413,7 +413,7 @@ def test_maximo_2_asistentes_y_1_entrenador(client, profe):
 @pytest.mark.parametrize(
     "data, campo",
     [
-        (_persona(1, numero_camiseta=None), "numero_camiseta"),
+        (_persona(1, numero_camiseta=0), "numero_camiseta"),
         (_persona(1, numero_camiseta=100), "numero_camiseta"),
         (_persona(91, tipo="ASISTENTE", numero_camiseta=5), "numero_camiseta"),
         (_persona(1, fecha_nacimiento=(date.today() + timedelta(days=1)).isoformat()), "fecha_nacimiento"),
@@ -1019,3 +1019,131 @@ def test_a_nombre_de_quien_debe_ser_un_entrenador(client, auth, profe):
 
 def test_solo_la_gestion_lista_entrenadores(client, profe):
     assert client.get(f"{API}/inscripcion/entrenadores", headers=profe).status_code == 403
+
+
+# --- Camiseta opcional (2026-11-27) ---------------------------------------------
+# En balonmano el número cambia: al inscribir es opcional y, ya aprobado, el
+# entrenador lo pone o lo cambia desde su panel.
+
+
+def test_jugador_sin_camiseta_se_inscribe(client, profe):
+    iid = _crear(client, profe)
+    sin = _persona(1)
+    del sin["numero_camiseta"]
+    r = _agregar(client, profe, iid, sin)
+    assert r.status_code == 201, r.get_json()
+    assert r.get_json()["data"]["numero_camiseta"] is None
+    # Otro sin número tampoco choca, y vacío cuenta como sin número.
+    assert _agregar(client, profe, iid, _persona(2, numero_camiseta=None)).status_code == 201
+    assert _agregar(client, profe, iid, _persona(3, numero_camiseta="")).status_code == 201
+    # El que sí lo pone sigue sin poder repetirlo.
+    assert _agregar(client, profe, iid, _persona(4, numero_camiseta=10)).status_code == 201
+    assert _agregar(client, profe, iid, _persona(5, numero_camiseta=10)).status_code == 409
+
+
+def _aprobada_con_sin_numero(client, auth, profe):
+    """Aprobada con 7 jugadores: el 1 y el 2 sin número, del 3 al 7 con su número."""
+    iid = _crear(client, profe, "Halcones")
+    personas = [_persona(n, numero_camiseta=None if n <= 2 else n) for n in range(1, 8)]
+    personas.append(_persona(99, tipo="ENTRENADOR", nombre="Luis Pérez", tipo_documento="CC"))
+    for data in personas:
+        r = _agregar(client, profe, iid, data)
+        assert r.status_code == 201, r.get_json()
+        pid = r.get_json()["data"]["id"]
+        _subir(client, profe, iid, pid, "cara")
+        _subir(client, profe, iid, pid, "documento")
+    assert client.post(f"{API}/inscripciones/{iid}/enviar", headers=profe, json={"acepta_politica": True}).status_code == 200
+    r = client.post(f"{API}/inscripciones/{iid}/aprobar", headers=auth, json={})
+    assert r.status_code == 200, r.get_json()
+    return iid, r.get_json()["data"]["equipo_id"]
+
+
+def test_aprobar_con_jugadores_sin_numero(client, auth, profe):
+    iid, eid = _aprobada_con_sin_numero(client, auth, profe)
+    jugadores = client.get(f"{API}/jugadores?equipo_id={eid}").get_json()["data"]
+    # Con número primero, en orden; los «s/n» al final.
+    assert [j["numero_camiseta"] for j in jugadores] == [3, 4, 5, 6, 7, None, None]
+    assert client.get(f"{API}/equipos/{eid}").status_code == 200
+
+
+def test_el_entrenador_pone_e_intercambia_numeros(client, auth, profe):
+    iid, eid = _aprobada_con_sin_numero(client, auth, profe)
+    r = client.get(f"{API}/inscripciones/{iid}/camisetas", headers=profe)
+    assert r.status_code == 200
+    data = r.get_json()["data"]
+    assert data["jugando_ahora"] is False
+    por_numero = {j["numero_camiseta"]: j["id"] for j in data["jugadores"] if j["numero_camiseta"]}
+    sin = [j["id"] for j in data["jugadores"] if j["numero_camiseta"] is None]
+
+    # Intercambio 3 <-> 4, número a los que no tenían y quitarle el suyo al 7.
+    cambios = [
+        {"id": por_numero[3], "numero_camiseta": 4},
+        {"id": por_numero[4], "numero_camiseta": 3},
+        {"id": sin[0], "numero_camiseta": 10},
+        {"id": sin[1], "numero_camiseta": 11},
+        {"id": por_numero[7], "numero_camiseta": None},
+    ]
+    r = client.put(f"{API}/inscripciones/{iid}/camisetas", headers=profe, json={"jugadores": cambios})
+    assert r.status_code == 200, r.get_json()
+    nuevos = {j["id"]: j["numero_camiseta"] for j in r.get_json()["data"]["jugadores"]}
+    assert nuevos[por_numero[3]] == 4 and nuevos[por_numero[4]] == 3
+    assert nuevos[sin[0]] == 10 and nuevos[por_numero[7]] is None
+    # Lo público ya muestra los números nuevos.
+    publicos = {j["id"]: j["numero_camiseta"] for j in client.get(f"{API}/jugadores?equipo_id={eid}").get_json()["data"]}
+    assert publicos == nuevos
+
+
+def test_numeros_repetidos_o_invalidos_no_se_guardan(client, auth, profe):
+    iid, eid = _aprobada_con_sin_numero(client, auth, profe)
+    jugadores = client.get(f"{API}/inscripciones/{iid}/camisetas", headers=profe).get_json()["data"]["jugadores"]
+    con5 = next(j["id"] for j in jugadores if j["numero_camiseta"] == 5)
+    sin = next(j["id"] for j in jugadores if j["numero_camiseta"] is None)
+
+    r = client.put(f"{API}/inscripciones/{iid}/camisetas", headers=profe, json={"jugadores": [{"id": sin, "numero_camiseta": 5}]})
+    assert r.status_code == 409 and "El número 5 quedó repetido" in r.get_json()["error"]["message"]
+    r = client.put(f"{API}/inscripciones/{iid}/camisetas", headers=profe, json={"jugadores": [{"id": sin, "numero_camiseta": 100}]})
+    assert r.status_code == 422
+    r = client.put(f"{API}/inscripciones/{iid}/camisetas", headers=profe, json={"jugadores": [{"id": 999999, "numero_camiseta": 1}]})
+    assert r.status_code == 422
+    # Nada cambió.
+    despues = client.get(f"{API}/inscripciones/{iid}/camisetas", headers=profe).get_json()["data"]["jugadores"]
+    assert despues == jugadores and con5
+
+
+def test_camisetas_solo_del_dueno_y_ya_aprobada(client, auth, profe):
+    iid, eid = _aprobada_con_sin_numero(client, auth, profe)
+    otro = _entrenador(client, "otro@gmail.com")
+    assert client.get(f"{API}/inscripciones/{iid}/camisetas", headers=otro).status_code == 404
+    jid = client.get(f"{API}/inscripciones/{iid}/camisetas", headers=profe).get_json()["data"]["jugadores"][0]["id"]
+    r = client.put(f"{API}/inscripciones/{iid}/camisetas", headers=otro, json={"jugadores": [{"id": jid, "numero_camiseta": 50}]})
+    assert r.status_code == 404
+    # La gestión sí puede.
+    r = client.put(f"{API}/inscripciones/{iid}/camisetas", headers=auth, json={"jugadores": [{"id": jid, "numero_camiseta": 50}]})
+    assert r.status_code == 200
+    # Sin aprobar todavía: no hay equipo del torneo al que ponerle números.
+    borrador = _crear(client, profe, "Otro Equipo")
+    assert client.get(f"{API}/inscripciones/{borrador}/camisetas", headers=profe).status_code == 409
+
+
+def test_no_se_cambian_numeros_con_el_partido_en_juego(client, auth, profe, app):
+    iid, eid = _aprobada_con_sin_numero(client, auth, profe)
+    from datetime import date, time
+
+    from app.extensions import db
+    from app.models import Equipo, Partido
+
+    with app.app_context():
+        rival = Equipo(nombre="Rival", categoria="CADETE_MASCULINO", grupo="A")
+        db.session.add(rival)
+        db.session.flush()
+        db.session.add(Partido(
+            equipo_local_id=eid, equipo_visitante_id=rival.id, fecha=date(2026, 12, 16), hora=time(8, 0),
+            cancha="Coliseo", categoria="CADETE_MASCULINO", grupo="A", fase="GRUPOS", estado="EN_CURSO",
+        ))
+        db.session.commit()
+    data = client.get(f"{API}/inscripciones/{iid}/camisetas", headers=profe).get_json()["data"]
+    assert data["jugando_ahora"] is True
+    jid = data["jugadores"][0]["id"]
+    r = client.put(f"{API}/inscripciones/{iid}/camisetas", headers=profe, json={"jugadores": [{"id": jid, "numero_camiseta": 50}]})
+    assert r.status_code == 409 and "jugando un partido ahora" in r.get_json()["error"]["message"]
+

@@ -32,6 +32,7 @@ from app.models import (
     Inscripcion,
     InscripcionPersona,
     Jugador,
+    Partido,
     RolUsuarioEnum,
     TipoPersonaEnum,
     Usuario,
@@ -642,3 +643,82 @@ def aprobar(actor, inscripcion_id, data, revisor):
     _marcar_revisada(inscripcion, revisor)
     db.session.commit()
     return detalle(actor, inscripcion.id)
+
+
+# --- Números de camiseta del equipo aprobado -------------------------------------
+#
+# En balonmano el número no es fijo: al inscribir es opcional y, ya aprobado el
+# equipo, el entrenador (o la gestión) los pone o los cambia entre partidos.
+
+
+def _equipo_de(inscripcion):
+    if _valor(inscripcion.estado) != EstadoInscripcionEnum.APROBADA.value or not inscripcion.equipo_id:
+        raise ConflictError("Los números se manejan aquí cuando la inscripción ya está aprobada.")
+    equipo = db.session.get(Equipo, inscripcion.equipo_id)
+    if equipo is None:
+        raise NotFoundError("El equipo ya no está en el torneo.")
+    return equipo
+
+
+def _jugando_ahora(equipo_id):
+    from app.models.partido import EstadoPartidoEnum
+
+    return (
+        Partido.query.filter(
+            db.or_(Partido.equipo_local_id == equipo_id, Partido.equipo_visitante_id == equipo_id),
+            Partido.estado == EstadoPartidoEnum.EN_CURSO,
+        ).first()
+        is not None
+    )
+
+
+def camisetas(actor, inscripcion_id):
+    inscripcion = get_inscripcion(actor, inscripcion_id)
+    equipo = _equipo_de(inscripcion)
+    jugadores = (
+        Jugador.query.filter_by(equipo_id=equipo.id).order_by(*Jugador.orden_por_camiseta()).all()
+    )
+    return {
+        "equipo_id": equipo.id,
+        "jugando_ahora": _jugando_ahora(equipo.id),
+        "jugadores": [
+            {"id": j.id, "nombre": j.nombre, "numero_camiseta": j.numero_camiseta} for j in jugadores
+        ],
+    }
+
+
+def actualizar_camisetas(actor, inscripcion_id, cambios):
+    inscripcion = get_inscripcion(actor, inscripcion_id, bloquear=True)
+    equipo = _equipo_de(inscripcion)
+    if _jugando_ahora(equipo.id):
+        raise ConflictError(
+            "El equipo está jugando un partido ahora. Cambia los números cuando termine."
+        )
+    jugadores = {j.id: j for j in Jugador.query.filter_by(equipo_id=equipo.id).all()}
+    if set(cambios) - set(jugadores):
+        raise ValidationError(details={"jugadores": "Hay jugadores que no son de este equipo."})
+
+    finales = {jid: cambios.get(jid, j.numero_camiseta) for jid, j in jugadores.items()}
+    dueno = {}
+    for jid, numero in finales.items():
+        if numero is None:
+            continue
+        if numero in dueno:
+            a, b = jugadores[dueno[numero]].nombre, jugadores[jid].nombre
+            raise ConflictError(f"El número {numero} quedó repetido: {a} y {b}.")
+        dueno[numero] = jid
+
+    # En dos pasos para que se puedan intercambiar (7 ↔ 9) sin chocar con la
+    # unicidad de la base, que se revisa fila por fila.
+    cambiados = [j for jid, j in jugadores.items() if jid in cambios and cambios[jid] != j.numero_camiseta]
+    for j in cambiados:
+        j.numero_camiseta = None
+    db.session.flush()
+    for j in cambiados:
+        j.numero_camiseta = cambios[j.id]
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        raise ConflictError("Hay un número repetido en el equipo. Revisa los números.")
+    return camisetas(actor, inscripcion_id)

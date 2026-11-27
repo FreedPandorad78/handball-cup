@@ -17,6 +17,7 @@ import { Select } from "../../components/ui/Select";
 import { useDialogo } from "../../components/ui/useDialogo";
 import { EstadoInscripcionBadge } from "../../components/inscripcion/EstadoInscripcionBadge";
 import { FotoPersona } from "../../components/inscripcion/FotoPersona";
+import { NumerosCamiseta } from "../../components/inscripcion/NumerosCamiseta";
 import { PersonaModal, type ModoPersona } from "../../components/inscripcion/PersonaModal";
 import { AyudaWhatsApp } from "../../layouts/EntrenadorLayout";
 import { categoriaLabel, categoriaOptions, type Categoria } from "../../lib/categories";
@@ -70,10 +71,17 @@ function FilaPersona({
   return (
     <li className="rounded-xl border border-navy/10 bg-white p-3">
       <div className="flex items-start gap-3">
-        {persona.numero_camiseta != null && (
+        {persona.numero_camiseta != null ? (
           <span className="heading flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-navy text-xl text-cream">
             {persona.numero_camiseta}
           </span>
+        ) : (
+          persona.tipo === "JUGADOR" && (
+            // Sin número todavía (es opcional): el círculo se queda para que la lista no baile.
+            <span className="heading flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-navy/10 text-sm text-navy/60">
+              s/n
+            </span>
+          )
         )}
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold text-navy">{persona.nombre}</p>
@@ -361,7 +369,10 @@ function VistaEnviada({ inscripcion }: { inscripcion: Inscripcion }) {
               {lista.map((p) => (
                 <li key={p.id} className="rounded-xl border border-navy/10 bg-white p-3">
                   <p className="font-semibold text-navy">
-                    {p.numero_camiseta != null && <span className="mr-2 text-gold-dark">#{p.numero_camiseta}</span>}
+                    {/* Ya aprobada, el número vigente es el de «Números de camiseta» (puede haber cambiado). */}
+                    {p.numero_camiseta != null && inscripcion.estado !== "APROBADA" && (
+                      <span className="mr-2 text-gold-dark">#{p.numero_camiseta}</span>
+                    )}
                     {p.nombre}
                   </p>
                   <p className="text-xs text-navy/60">
@@ -497,6 +508,7 @@ export function InscripcionEquipoPage({
             />
           )}
         </Card>
+        {inscripcion.estado === "APROBADA" && <NumerosCamiseta inscripcionId={inscripcion.id} />}
         <VistaEnviada inscripcion={inscripcion} />
       </div>
     );

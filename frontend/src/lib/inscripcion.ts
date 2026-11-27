@@ -41,7 +41,7 @@ export const ESTADO_INSCRIPCION: Record<
   },
   APROBADA: {
     label: "Aprobada",
-    descripcion: "¡Listo! Tu equipo ya está inscrito en el torneo.",
+    descripcion: "¡Listo! Tu equipo ya está inscrito en el torneo. Aquí abajo puedes poner o cambiar los números de camiseta.",
     clase: "bg-emerald-100 text-emerald-800",
   },
 };

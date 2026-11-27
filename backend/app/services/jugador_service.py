@@ -6,6 +6,8 @@ from app.utils.errors import ConflictError, NotFoundError
 
 
 def _check_camiseta_unica(equipo_id, numero_camiseta, exclude_id=None):
+    if numero_camiseta is None:  # sin número: no choca con nadie
+        return
     query = Jugador.query.filter_by(
         equipo_id=equipo_id, numero_camiseta=numero_camiseta
     )
@@ -23,7 +25,7 @@ def list_jugadores(equipo_id=None, categoria=None):
         query = query.filter(Jugador.equipo_id == equipo_id)
     if categoria:
         query = query.join(Equipo).filter(Equipo.categoria == categoria)
-    return [j.to_dict() for j in query.order_by(Jugador.numero_camiseta.asc()).all()]
+    return [j.to_dict() for j in query.order_by(*Jugador.orden_por_camiseta()).all()]
 
 
 def get_jugador_or_404(jugador_id):
@@ -39,11 +41,11 @@ def get_jugador(jugador_id):
 
 def create_jugador(data):
     get_equipo_or_404(data["equipo_id"])  # valida existencia del equipo
-    _check_camiseta_unica(data["equipo_id"], data["numero_camiseta"])
+    _check_camiseta_unica(data["equipo_id"], data.get("numero_camiseta"))
 
     jugador = Jugador(
         nombre=data["nombre"],
-        numero_camiseta=data["numero_camiseta"],
+        numero_camiseta=data.get("numero_camiseta"),
         equipo_id=data["equipo_id"],
         foto_url=data.get("foto_url"),
     )

@@ -3,7 +3,7 @@ import type { Categoria, Jugador } from "./types";
 
 export interface JugadorInput {
   nombre: string;
-  numero_camiseta: number;
+  numero_camiseta: number | null;
   equipo_id: number;
   foto_url?: string | null;
 }

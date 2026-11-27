@@ -9,7 +9,7 @@ import type {
 } from "../../api/types";
 import { CATEGORIA_LABEL, TIPO_EVENTO_LABEL } from "../../api/types";
 import { useAsync } from "../../hooks/useAsync";
-import { formatFechaLarga, palabraMasLarga } from "../../lib/format";
+import { camiseta, formatFechaLarga, palabraMasLarga } from "../../lib/format";
 import { Card } from "../../components/ui/Card";
 import { EstadoBadge } from "../../components/ui/Badge";
 import { LoadingState } from "../../components/ui/LoadingState";
@@ -387,7 +387,7 @@ function EstadisticasJugadores({ detalle }: { detalle: PartidoDetalle }) {
                     f.descalificado ? "text-red-600" : "text-navy/60"
                   }`}
                 >
-                  {f.numero_camiseta}
+                  {camiseta(f.numero_camiseta)}
                 </td>
                 <td translate="no"
                   className={`truncate py-2 pl-1 ${
@@ -572,7 +572,7 @@ function PlantelesPreview({
           {plantel.map((j) => (
             <li key={j.id} className="flex items-center gap-2 px-3 py-2">
               <span className="flex h-6 w-7 shrink-0 items-center justify-center rounded bg-gold/20 font-display text-xs text-gold-dark">
-                {j.numero_camiseta}
+                {camiseta(j.numero_camiseta)}
               </span>
               <span translate="no" className="truncate text-sm text-navy">{j.nombre}</span>
             </li>

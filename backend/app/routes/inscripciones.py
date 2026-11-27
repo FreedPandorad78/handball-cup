@@ -236,3 +236,20 @@ def aprobar(inscripcion_id):
     return success(
         inscripcion_service.aprobar(_actor(), inscripcion_id, data, get_jwt_identity())
     )
+
+
+# --- Números de camiseta del equipo aprobado (entrenador o gestión) -------------
+
+
+@inscripciones_bp.get("/inscripciones/<int:inscripcion_id>/camisetas")
+@role_required(*ROLES_INSCRIPCION)
+def camisetas(inscripcion_id):
+    return success(inscripcion_service.camisetas(_actor(), inscripcion_id))
+
+
+@inscripciones_bp.put("/inscripciones/<int:inscripcion_id>/camisetas")
+@role_required(*ROLES_INSCRIPCION)
+def actualizar_camisetas(inscripcion_id):
+    """`{jugadores: [{id, numero_camiseta|null}]}`: pone o cambia números."""
+    cambios = inscripcion_schema.validate_camisetas(request.get_json(silent=True))
+    return success(inscripcion_service.actualizar_camisetas(_actor(), inscripcion_id, cambios))

@@ -4,7 +4,7 @@ import { jugadoresApi } from "../../api/jugadoresApi";
 import type { Categoria, Equipo } from "../../api/types";
 import { CATEGORIAS, CATEGORIA_LABEL } from "../../api/types";
 import { useAsync } from "../../hooks/useAsync";
-import { iniciales } from "../../lib/format";
+import { camiseta, iniciales } from "../../lib/format";
 import { SectionTitle } from "../../components/ui/SectionTitle";
 import { FilterPills } from "../../components/ui/FilterPills";
 import { LoadingState } from "../../components/ui/LoadingState";
@@ -163,8 +163,8 @@ function RosterDetail({ equipo }: { equipo: Equipo }) {
         <ul className="divide-y divide-navy/5">
           {data.map((j) => (
             <li key={j.id} className="flex items-center gap-3 py-2">
-              <span className="flex h-7 w-7 items-center justify-center rounded-md bg-gold/20 font-display text-sm text-gold-dark">
-                {j.numero_camiseta}
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-gold/20 font-display text-sm text-gold-dark">
+                {camiseta(j.numero_camiseta)}
               </span>
               {j.foto_url ? (
                 <img

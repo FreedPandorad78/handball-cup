@@ -5,7 +5,7 @@ import { jugadoresApi } from "../../api/jugadoresApi";
 import type { Evento, Jugador, Partido, TiempoMuerto } from "../../api/types";
 import { CATEGORIA_LABEL, TIPO_EVENTO_LABEL } from "../../api/types";
 import { useAsync } from "../../hooks/useAsync";
-import { formatFechaLarga } from "../../lib/format";
+import { camiseta, compararCamiseta, formatFechaLarga } from "../../lib/format";
 import { faseLabel } from "../../lib/fases";
 import { Button } from "../../components/ui/Button";
 import { LoadingState } from "../../components/ui/LoadingState";
@@ -236,7 +236,7 @@ function Plantel({
   eventos: Evento[];
 }) {
   const ordenados = [...jugadores].sort(
-    (a, b) => a.numero_camiseta - b.numero_camiseta,
+    (a, b) => compararCamiseta(a.numero_camiseta, b.numero_camiseta),
   );
   return (
     <section className="evitar-corte">
@@ -266,7 +266,7 @@ function Plantel({
               .join(" ");
             return (
               <tr key={j.id} className="border-t border-navy/10">
-                <td className="py-1 font-semibold">{j.numero_camiseta}</td>
+                <td className="py-1 font-semibold">{camiseta(j.numero_camiseta)}</td>
                 <td className="py-1">{j.nombre}</td>
                 <td className="py-1 text-center font-semibold">
                   {r.goles || ""}
@@ -338,7 +338,7 @@ function Cronologia({
                       : partido.equipo_visitante?.nombre}
                   </td>
                   <td className="py-1">
-                    {j ? `${j.numero_camiseta} · ${j.nombre}` : "—"}
+                    {j ? `${camiseta(j.numero_camiseta)} · ${j.nombre}` : "—"}
                   </td>
                   <td className="py-1">{TIPO_EVENTO_LABEL[e.tipo]}</td>
                 </tr>

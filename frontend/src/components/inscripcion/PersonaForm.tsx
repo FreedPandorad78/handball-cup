@@ -61,10 +61,12 @@ export function PersonaForm({
     const e: Record<string, string> = {};
     const errNombre = errorNombre(nombre);
     if (errNombre) e.nombre = errNombre;
-    if (esJugador) {
+    // La camiseta es opcional: en balonmano el número cambia y se puede
+    // poner después, ya aprobado el equipo, desde «Mis equipos».
+    if (esJugador && camiseta.trim() !== "") {
       const n = Number(camiseta);
       if (!Number.isInteger(n) || n < 1 || n > MAX_CAMISETA) {
-        e.numero_camiseta = `Escribe el número de camiseta (de 1 a ${MAX_CAMISETA}).`;
+        e.numero_camiseta = `El número va de 1 a ${MAX_CAMISETA}, o déjalo vacío.`;
       } else if (camisetasOcupadas?.has(n)) {
         e.numero_camiseta = `La camiseta ${n} ya la tiene otro jugador.`;
       }
@@ -93,7 +95,7 @@ export function PersonaForm({
         tipo_documento: tipoDocumento as TipoDocumento,
         numero_documento: documento.trim(),
         fecha_nacimiento: fechaDePartes(fecha) as string,
-        ...(esJugador ? { numero_camiseta: Number(camiseta) } : {}),
+        ...(esJugador ? { numero_camiseta: camiseta.trim() === "" ? null : Number(camiseta) } : {}),
       });
     } catch (err) {
       const detalles = getErrorDetails(err);
@@ -124,6 +126,7 @@ export function PersonaForm({
         {esJugador && (
           <Input
             label="Camiseta"
+            ayuda="Opcional"
             type="number"
             inputMode="numeric"
             min={1}
