@@ -42,7 +42,7 @@ export function TopScorersTable({ goleadores }: { goleadores: Goleador[] }) {
               className="h-9 w-9 rounded-full border border-navy/10 object-cover"
             />
           ) : (
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-navy/10 text-xs font-semibold text-navy">
+            <span translate="no" className="flex h-9 w-9 items-center justify-center rounded-full bg-navy/10 text-xs font-semibold text-navy">
               {iniciales(g.nombre_jugador)}
             </span>
           )}

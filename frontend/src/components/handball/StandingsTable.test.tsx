@@ -43,6 +43,8 @@ describe("StandingsTable", () => {
   it("el traductor del navegador no cambia el nombre del equipo", () => {
     render(<StandingsTable filas={[fila({ nombre_equipo: "PUNTA ARENAS" })]} />);
     expect(screen.getByText("PUNTA ARENAS")).toHaveAttribute("translate", "no");
+    expect(screen.getByText("PTS")).toHaveAttribute("translate", "no");
+    expect(columna("PTS")).toHaveAttribute("title", "Puntos");
   });
 
   it("la diferencia positiva lleva signo +", () => {

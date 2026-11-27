@@ -56,7 +56,9 @@ export function StandingsTable({ filas }: { filas: PosicionFila[] }) {
                   title={c.titulo}
                   scope="col"
                 >
-                  {c.label}
+                  {/* Las siglas sin traducir (no caben si se vuelven palabras); el
+                      title con el nombre completo sí se traduce. */}
+                  <span translate="no">{c.label}</span>
                 </th>
               ))}
             </tr>

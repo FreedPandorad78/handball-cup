@@ -361,9 +361,9 @@ function EstadisticasJugadores({ detalle }: { detalle: PartidoDetalle }) {
             <tr className="border-b border-navy/10 bg-cream/60 text-xs uppercase text-navy/50">
               <th className="w-9 py-2 text-center font-semibold">#</th>
               <th className="py-2 pl-1 text-left font-semibold">Jugador</th>
-              <th className="w-9 py-2 text-center font-semibold" scope="col" abbr="Amonestaciones" title="Amonestaciones">A</th>
-              <th className="w-9 py-2 text-center font-semibold" scope="col" abbr="Exclusiones de 2 minutos" title="Exclusiones de 2 minutos">2'</th>
-              <th className="w-9 py-2 text-center font-semibold" scope="col" abbr="Descalificaciones" title="Descalificaciones">D</th>
+              <th className="w-9 py-2 text-center font-semibold" scope="col" abbr="Amonestaciones" title="Amonestaciones"><span translate="no">A</span></th>
+              <th className="w-9 py-2 text-center font-semibold" scope="col" abbr="Exclusiones de 2 minutos" title="Exclusiones de 2 minutos"><span translate="no">2'</span></th>
+              <th className="w-9 py-2 text-center font-semibold" scope="col" abbr="Descalificaciones" title="Descalificaciones"><span translate="no">D</span></th>
               <th className="w-9 py-2 text-center font-semibold" scope="col" abbr="Goles" title="Goles">⚽</th>
             </tr>
           </thead>
