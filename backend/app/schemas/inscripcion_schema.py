@@ -183,6 +183,15 @@ def validate_entrenador_por_gestion(data):
 # --- Configuración (abrir/cerrar, código) ------------------------------------
 
 
+# Reglas de la inscripción editables desde el panel: (mínimo, máximo, nombre).
+REGLAS = {
+    "min_jugadores": (1, 30, "Mínimo de jugadores"),
+    "max_jugadores": (1, 30, "Máximo de jugadores"),
+    "max_asistentes": (0, 10, "Máximo de asistentes"),
+    "max_inscripciones": (1, 50, "Equipos por cuenta"),
+}
+
+
 def validate_config(data):
     data = require_json(data)
     errors, cleaned = {}, {}
@@ -199,6 +208,13 @@ def validate_config(data):
             errors["codigo"] = "El código lleva de 4 a 40 letras, números o guiones, sin espacios."
         else:
             cleaned["codigo"] = codigo.strip()
+    for campo, (minimo, maximo, nombre) in REGLAS.items():
+        if campo in data:
+            valor = data[campo]
+            if isinstance(valor, bool) or not isinstance(valor, int) or not minimo <= valor <= maximo:
+                errors[campo] = f"{nombre}: un número de {minimo} a {maximo}."
+            else:
+                cleaned[campo] = valor
     if "anio_edicion" in data:
         anio = data["anio_edicion"]
         if anio is not None and (not isinstance(anio, int) or not 2000 <= anio <= 2100):

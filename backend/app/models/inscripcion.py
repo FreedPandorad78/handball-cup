@@ -58,12 +58,27 @@ class ConfigInscripcion(db.Model):
     abiertas = db.Column(db.Boolean, nullable=False, default=False, server_default="0")
     codigo = db.Column(db.String(40), nullable=True)
     anio_edicion = db.Column(db.Integer, nullable=True)
+    # Reglas de la inscripción, editables desde el panel (antes eran constantes
+    # en el código). Los valores por defecto son los de siempre.
+    min_jugadores = db.Column(db.Integer, nullable=False, default=7, server_default="7")
+    max_jugadores = db.Column(db.Integer, nullable=False, default=16, server_default="16")
+    max_asistentes = db.Column(db.Integer, nullable=False, default=2, server_default="2")
+    max_inscripciones = db.Column(db.Integer, nullable=False, default=8, server_default="8")
     updated_at = db.Column(db.DateTime(timezone=True), default=_ahora, onupdate=_ahora)
+
+    def reglas(self):
+        return {
+            "min_jugadores": self.min_jugadores,
+            "max_jugadores": self.max_jugadores,
+            "max_asistentes": self.max_asistentes,
+            "max_inscripciones": self.max_inscripciones,
+        }
 
     def to_dict(self, incluir_codigo=False):
         data = {
             "abiertas": bool(self.abiertas),
             "anio_edicion": self.anio_edicion,
+            **self.reglas(),
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
         if incluir_codigo:
@@ -123,20 +138,16 @@ class Inscripcion(db.Model):
 
     def faltantes(self):
         """Lo que impide enviar, en palabras del entrenador (vacío = lista)."""
-        from app.utils.constants import (
-            MAX_JUGADORES_INSCRIPCION,
-            MIN_JUGADORES_INSCRIPCION,
-        )
+        config = db.session.get(ConfigInscripcion, 1)
+        minimo = config.min_jugadores if config else 7
+        maximo = config.max_jugadores if config else 16
 
         faltan = []
         jugadores = self.personas_de(TipoPersonaEnum.JUGADOR.value)
-        if len(jugadores) < MIN_JUGADORES_INSCRIPCION:
-            faltan.append(
-                f"Inscribe al menos {MIN_JUGADORES_INSCRIPCION} jugadores "
-                f"(llevas {len(jugadores)})."
-            )
-        if len(jugadores) > MAX_JUGADORES_INSCRIPCION:
-            faltan.append(f"Máximo {MAX_JUGADORES_INSCRIPCION} jugadores.")
+        if len(jugadores) < minimo:
+            faltan.append(f"Inscribe al menos {minimo} jugadores (llevas {len(jugadores)}).")
+        if len(jugadores) > maximo:
+            faltan.append(f"Máximo {maximo} jugadores.")
         if not self.personas_de(TipoPersonaEnum.ENTRENADOR.value):
             faltan.append("Faltan los datos del entrenador.")
         for p in self.personas:

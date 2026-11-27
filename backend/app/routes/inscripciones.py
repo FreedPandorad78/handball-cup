@@ -262,3 +262,13 @@ def actualizar_camisetas(inscripcion_id):
     """`{jugadores: [{id, numero_camiseta|null}]}`: pone o cambia números."""
     cambios = inscripcion_schema.validate_camisetas(request.get_json(silent=True))
     return success(inscripcion_service.actualizar_camisetas(_actor(), inscripcion_id, cambios))
+
+
+@inscripciones_bp.put("/inscripcion/entrenadores/<int:usuario_id>/clave")
+@role_required(*ROLES_GESTION)
+def clave_entrenador(usuario_id):
+    """`{password}`: el entrenador olvidó su clave y la gestión le pone una nueva.
+    Solo cuentas de entrenador; las demás siguen siendo del ADMIN."""
+    data = request.get_json(silent=True) or {}
+    return success(inscripcion_service.cambiar_clave_entrenador(usuario_id, data.get("password")))
+

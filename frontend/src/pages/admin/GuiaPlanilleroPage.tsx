@@ -2,9 +2,11 @@ import { Link } from "react-router-dom";
 import { Faq, Paso, Seccion, Tecla } from "../../components/guia/GuiaPartes";
 import { usePanelRutas } from "../../hooks/usePanelRutas";
 import { useAuth } from "../../hooks/useAuth";
-import { CONTACTO, DESARROLLADOR, mailtoSoporte } from "../../lib/social";
+import { DESARROLLADOR, mailtoSoporte } from "../../lib/social";
+import { useSitio } from "../../context/SitioContext";
 
 export function GuiaPlanilleroPage() {
+  const { contacto: CONTACTO } = useSitio();
   const rutas = usePanelRutas();
   const { puedeGestionar } = useAuth();
 

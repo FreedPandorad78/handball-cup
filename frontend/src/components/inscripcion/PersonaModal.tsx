@@ -1,3 +1,4 @@
+import { reglasActuales } from "../../lib/reglas";
 import {
   inscripcionesApi,
   type Inscripcion,
@@ -10,8 +11,6 @@ import { FotoPersona } from "./FotoPersona";
 import { PersonaForm } from "./PersonaForm";
 import {
   camisetasOcupadas,
-  MAX_ASISTENTES,
-  MAX_JUGADORES,
   personasDe,
   TIPO_PERSONA_LABEL,
 } from "../../lib/inscripcion";
@@ -22,11 +21,11 @@ export type ModoPersona =
   | { modo: "fotos"; personaId: number }
   | { modo: "editar"; personaId: number };
 
-const TOPE: Record<TipoPersona, number> = {
-  JUGADOR: MAX_JUGADORES,
-  ENTRENADOR: 1,
-  ASISTENTE: MAX_ASISTENTES,
-};
+/** Cuántas personas de cada tipo caben (según las reglas del panel). */
+function tope(tipo: TipoPersona): number {
+  const r = reglasActuales();
+  return tipo === "JUGADOR" ? r.max_jugadores : tipo === "ASISTENTE" ? r.max_asistentes : 1;
+}
 
 function articulo(tipo: TipoPersona) {
   return tipo === "JUGADOR" ? "un jugador" : tipo === "ENTRENADOR" ? "los datos del entrenador" : "un asistente";
@@ -111,7 +110,7 @@ export function PersonaModal({
   const p = persona as Persona;
 
   if (estado.modo === "fotos") {
-    const quedanCupos = personasDe(inscripcion.personas, p.tipo).length < TOPE[p.tipo];
+    const quedanCupos = personasDe(inscripcion.personas, p.tipo).length < tope(p.tipo);
     const completas = p.tiene_foto_cara && p.tiene_foto_documento;
     return (
       <Modal open title={`Fotos de ${p.nombre}`} onClose={cerrar}>

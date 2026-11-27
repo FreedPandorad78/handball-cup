@@ -14,7 +14,15 @@ export type TipoPersona = "JUGADOR" | "ENTRENADOR" | "ASISTENTE";
 export type TipoDocumento = "TI" | "CC" | "RC" | "CE" | "PASAPORTE" | "OTRO";
 export type TipoFoto = "cara" | "documento";
 
-export interface EstadoPublico {
+/** Reglas de la inscripción, editables desde el panel. */
+export interface ReglasInscripcion {
+  min_jugadores: number;
+  max_jugadores: number;
+  max_asistentes: number;
+  max_inscripciones: number;
+}
+
+export interface EstadoPublico extends Partial<ReglasInscripcion> {
   abiertas: boolean;
   anio_edicion: number | null;
 }
@@ -155,7 +163,7 @@ export const inscripcionesApi = {
   },
 
   async guardarConfig(
-    input: Partial<Pick<ConfigInscripcion, "abiertas" | "codigo">>,
+    input: Partial<Pick<ConfigInscripcion, "abiertas" | "codigo"> & ReglasInscripcion>,
   ): Promise<ConfigInscripcion> {
     const res = await client.put<{ data: ConfigInscripcion }>("/inscripcion/config", input);
     return unwrap(res.data);
@@ -173,6 +181,12 @@ export const inscripcionesApi = {
 
   async entrenadores(): Promise<CuentaEntrenador[]> {
     const res = await client.get<{ data: CuentaEntrenador[] }>("/inscripcion/entrenadores");
+    return unwrap(res.data);
+  },
+
+  /** El entrenador olvidó su clave: la gestión le pone una nueva (solo entrenadores). */
+  async claveEntrenador(id: number, password: string): Promise<CuentaEntrenador> {
+    const res = await client.put<{ data: CuentaEntrenador }>(`/inscripcion/entrenadores/${id}/clave`, { password });
     return unwrap(res.data);
   },
 

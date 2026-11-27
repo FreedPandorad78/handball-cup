@@ -1,7 +1,14 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { getErrorDetails, getErrorMessage } from "../../api/client";
-import { inscripcionesApi, type ConfigInscripcion, type CuentaEntrenador } from "../../api/inscripcionesApi";
+import {
+  inscripcionesApi,
+  type ConfigInscripcion,
+  type CuentaEntrenador,
+  type ReglasInscripcion,
+} from "../../api/inscripcionesApi";
+import { useSitio } from "../../context/SitioContext";
+import { REGLAS_POR_DEFECTO } from "../../lib/reglas";
 import { useAsync } from "../../hooks/useAsync";
 import { Alert, type AlertState } from "../../components/ui/Alert";
 import { Button } from "../../components/ui/Button";
@@ -28,6 +35,83 @@ export function mensajeInvitacion(enlace: string, codigo: string, guia?: string)
     `2. Crea tu cuenta con el código del torneo: ${codigo}\n` +
     "3. Agrega a tus jugadores con sus fotos y envía la inscripción." +
     (guia ? `\n\nGuía paso a paso: ${guia}` : "")
+  );
+}
+
+const CAMPOS_REGLAS: [keyof ReglasInscripcion, string, string][] = [
+  ["min_jugadores", "Mínimo de jugadores", "Para poder enviar la inscripción."],
+  ["max_jugadores", "Máximo de jugadores", "Por equipo."],
+  ["max_asistentes", "Máximo de asistentes", "Además del entrenador."],
+  ["max_inscripciones", "Equipos por cuenta", "Cuántos equipos puede inscribir un entrenador."],
+];
+
+/** Reglas de la inscripción: antes eran fijas en el código. */
+function Reglas({ config, onGuardada }: { config: ConfigInscripcion; onGuardada: (c: ConfigInscripcion) => void }) {
+  const { recargar } = useSitio();
+  const inicial = () =>
+    Object.fromEntries(CAMPOS_REGLAS.map(([k]) => [k, String(config[k] ?? REGLAS_POR_DEFECTO[k])])) as Record<
+      keyof ReglasInscripcion,
+      string
+    >;
+  const [valores, setValores] = useState(inicial);
+  const [errores, setErrores] = useState<Record<string, string>>({});
+  const [aviso, setAviso] = useState<AlertState | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  const cambiado = CAMPOS_REGLAS.some(([k]) => valores[k] !== String(config[k] ?? REGLAS_POR_DEFECTO[k]));
+
+  const guardar = async () => {
+    setErrores({});
+    setAviso(null);
+    setGuardando(true);
+    try {
+      const cambios = Object.fromEntries(CAMPOS_REGLAS.map(([k]) => [k, Number(valores[k])])) as unknown as ReglasInscripcion;
+      onGuardada(await inscripcionesApi.guardarConfig(cambios));
+      await recargar(); // la guía, el formulario y los topes usan las nuevas de una vez
+      setAviso({ tone: "success", message: "Reglas guardadas. Ya aplican para todos." });
+    } catch (err) {
+      setErrores(getErrorDetails(err));
+      setAviso({ tone: "error", message: getErrorMessage(err) });
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3 border-t border-navy/10 pt-4">
+      <div>
+        <p className="font-semibold text-navy">Reglas de la inscripción</p>
+        <p className="text-xs text-navy/60">
+          Si las cambias con inscripciones ya enviadas, esas no se tocan: las reglas nuevas aplican a lo
+          que se agregue o se envíe desde ahora.
+        </p>
+      </div>
+      <Alert alert={aviso} onDismiss={() => setAviso(null)} />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {CAMPOS_REGLAS.map(([k, label, ayuda]) => (
+          <Input
+            key={k}
+            label={label}
+            type="number"
+            inputMode="numeric"
+            min={0}
+            value={valores[k]}
+            onChange={(e) => setValores((v) => ({ ...v, [k]: e.target.value }))}
+            error={errores[k]}
+            ayuda={ayuda}
+          />
+        ))}
+      </div>
+      {cambiado && (
+        <div className="flex flex-wrap gap-2">
+          <Button variant="secondary" loading={guardando} onClick={guardar}>
+            Guardar reglas
+          </Button>
+          <Button variant="ghost" onClick={() => setValores(inicial())} disabled={guardando}>
+            Deshacer
+          </Button>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -120,6 +204,7 @@ function Configuracion({ config, onGuardada }: { config: ConfigInscripcion; onGu
         Solo quien tenga el código puede crear una cuenta de entrenador. Si se filtra, cámbialo: las
         cuentas ya creadas siguen funcionando.
       </p>
+      <Reglas config={config} onGuardada={onGuardada} />
 
       {config.abiertas && mensaje && (
         <div className="rounded-xl bg-navy/5 p-4">

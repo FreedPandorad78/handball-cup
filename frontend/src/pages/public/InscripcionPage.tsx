@@ -10,13 +10,14 @@ import { ErrorState } from "../../components/ui/ErrorState";
 import { Input } from "../../components/ui/Input";
 import { LoadingState } from "../../components/ui/LoadingState";
 import { PasswordInput } from "../../components/ui/PasswordInput";
-import { errorNombre, errorTelefono, limpiarNombre, MIN_JUGADORES } from "../../lib/inscripcion";
+import { errorNombre, errorTelefono, limpiarNombre } from "../../lib/inscripcion";
+import { useSitio } from "../../context/SitioContext";
 import { panelInicial } from "../../lib/roles";
 import { EnlaceGuiaEntrenador } from "../../components/guia/EnlaceGuiaEntrenador";
 
-const PASOS = [
+const pasos = (minimo: number) => [
   ["Crea tu cuenta", "Con tu correo y el código que te dio la organización."],
-  ["Agrega a tu equipo", `Tus jugadores (mínimo ${MIN_JUGADORES}), tus datos y tus asistentes, con sus fotos.`],
+  ["Agrega a tu equipo", `Tus jugadores (mínimo ${minimo}), tus datos y tus asistentes, con sus fotos.`],
   ["Envíala", "La organización la revisa y te avisa si hay que corregir algo."],
 ];
 
@@ -147,6 +148,7 @@ function Registro() {
 /** «Inscribe tu equipo»: el entrenador crea su cuenta con el código del torneo. */
 export function InscripcionPage() {
   const { isAuthenticated, role } = useAuth();
+  const { reglas } = useSitio();
   const { data, loading, error, reload } = useAsync(() => inscripcionesApi.estado(), []);
 
   // El entrenador con sesión va directo a sus equipos.
@@ -181,7 +183,7 @@ export function InscripcionPage() {
         <>
           <EnlaceGuiaEntrenador />
           <ol className="grid gap-2 sm:grid-cols-3">
-            {PASOS.map(([titulo, texto], i) => (
+            {pasos(reglas.min_jugadores).map(([titulo, texto], i) => (
               <li key={titulo} className="flex gap-3 rounded-xl bg-white p-3 shadow-card sm:flex-col sm:gap-1">
                 <span className="heading flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gold text-lg text-navy">
                   {i + 1}

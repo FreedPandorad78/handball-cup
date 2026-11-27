@@ -80,6 +80,11 @@ MATRIZ = {
     ("PUT", "/inscripcion/config"): GES,
     ("GET", "/inscripcion/entrenadores"): GES,
     ("POST", "/inscripcion/entrenadores"): GES,  # solo cuentas de entrenador (plan B)
+    ("PUT", "/inscripcion/entrenadores/<int:usuario_id>/clave"): GES,  # solo entrenadores
+    ("GET", "/sitio"): PUB,
+    ("PUT", "/sitio"): ADM,
+    ("GET", "/fixture/ajustes"): GES,
+    ("PUT", "/fixture/ajustes"): GES,
     ("GET", "/inscripciones"): INS,
     ("POST", "/inscripciones"): INS,
     ("GET", "/inscripciones/<int:inscripcion_id>"): INS,

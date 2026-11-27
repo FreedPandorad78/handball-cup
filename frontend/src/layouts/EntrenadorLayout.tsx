@@ -4,10 +4,12 @@ import { Button } from "../components/ui/Button";
 import { useAuth } from "../hooks/useAuth";
 import { enlaceWhatsApp } from "../lib/inscripcion";
 import { LOGO_MHC } from "../lib/marca";
+import { useSitio } from "../context/SitioContext";
 
 /** Botón de ayuda por WhatsApp a la organización (si hay número configurado). */
 export function AyudaWhatsApp({ mensaje, className = "" }: { mensaje: string; className?: string }) {
-  const href = enlaceWhatsApp(mensaje);
+  const { contacto } = useSitio();
+  const href = enlaceWhatsApp(mensaje, contacto.whatsapp);
   if (!href) return null;
   return (
     <a

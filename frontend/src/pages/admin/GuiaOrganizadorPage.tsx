@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Faq, Paso, Seccion, Tecla } from "../../components/guia/GuiaPartes";
 import { useAuth } from "../../hooks/useAuth";
-import { MIN_JUGADORES } from "../../lib/inscripcion";
+import { useSitio } from "../../context/SitioContext";
 
 const Ir = ({ to, children }: { to: string; children: ReactNode }) => (
   <Link to={to} className="font-semibold text-gold-dark underline-offset-2 hover:underline">
@@ -20,6 +20,7 @@ const tarjeta =
  */
 export function GuiaOrganizadorPage() {
   const { isAdmin } = useAuth();
+  const { reglas } = useSitio();
 
   return (
     <div className="space-y-8 pb-4">
@@ -213,7 +214,7 @@ export function GuiaOrganizadorPage() {
               contraseña nueva. Mándasela por WhatsApp.
             </>
           ) : (
-            "Pídele al administrador que le ponga una nueva en Cuentas."
+            "Abre una de sus inscripciones y toca «¿Olvidó su clave? Ponerle una nueva». Pásasela por WhatsApp."
           )}
         </Faq>
         <Faq pregunta="Un equipo se inscribió en la categoría equivocada">
@@ -230,7 +231,7 @@ export function GuiaOrganizadorPage() {
           jugador con goles o sanciones en un acta no se puede borrar.
         </Faq>
         <Faq pregunta={`¿Cuántos jugadores necesita un equipo?`}>
-          Mínimo {MIN_JUGADORES} para poder enviar la inscripción, y cada persona con sus dos fotos.
+          Mínimo {reglas.min_jugadores} para poder enviar la inscripción, y cada persona con sus dos fotos.
         </Faq>
         <Faq pregunta="¿Quién ve los documentos de identidad?">
           Solo la organización (administrador y organizadores) y el entrenador de ese equipo. Ni los

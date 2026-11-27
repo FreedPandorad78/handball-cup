@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { getErrorDetails, getErrorMessage } from "../../api/client";
 import {
@@ -8,6 +8,7 @@ import {
   type PlanFixture,
 } from "../../api/fixtureApi";
 import { useAsync } from "../../hooks/useAsync";
+import { sitioApi } from "../../api/sitioApi";
 import { Alert, type AlertState } from "../../components/ui/Alert";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
@@ -487,6 +488,25 @@ export function FixtureAdminPage() {
     categorias: disponibles.map((c) => c.categoria).filter((c) => seleccion.has(c)),
   };
 
+  // Los ajustes se guardan en el servidor para que cualquier organizador los
+  // vea (antes solo quedaban en este navegador). Se guardan un momento después
+  // de dejar de escribir; localStorage queda de respaldo si no hay conexión.
+  const guardarEnServidor = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [ajustesEstado, setAjustesEstado] = useState<"" | "guardando" | "guardado" | "error">("");
+  useEffect(() => {
+    let vivo = true;
+    sitioApi
+      .ajustesFixture()
+      .then((a) => {
+        if (vivo && a) setAjustesState((actual) => ({ ...actual, ...a }));
+      })
+      .catch(() => {});
+    return () => {
+      vivo = false;
+      if (guardarEnServidor.current) clearTimeout(guardarEnServidor.current);
+    };
+  }, []);
+
   const setAjustes = (a: Ajustes) => {
     setAjustesState(a);
     setPlan(null);
@@ -496,6 +516,16 @@ export function FixtureAdminPage() {
     } catch {
       /* sin almacenamiento: no pasa nada */
     }
+    if (guardarEnServidor.current) clearTimeout(guardarEnServidor.current);
+    guardarEnServidor.current = setTimeout(() => {
+      setAjustesEstado("guardando");
+      sitioApi
+        .guardarAjustesFixture(a)
+        .then(() => setAjustesEstado("guardado"))
+        // A medio escribir (una fecha incompleta) el servidor los rechaza: se
+        // reintenta con el próximo cambio y el error de verdad sale al previsualizar.
+        .catch(() => setAjustesEstado("error"));
+    }, 900);
   };
 
   const alCambiarGrupos = (nuevas: CategoriaFixture[]) => {
@@ -603,6 +633,13 @@ export function FixtureAdminPage() {
 
       <Paso n={2} titulo="Días, horas y canchas">
         <AjustesCalendario ajustes={ajustes} errores={errores} onCambio={setAjustes} />
+        <p className="mt-2 text-xs text-navy/50" aria-live="polite">
+          {ajustesEstado === "guardando"
+            ? "Guardando…"
+            : ajustesEstado === "guardado"
+              ? "Guardado: los demás organizadores ven estos mismos ajustes."
+              : "Estos ajustes se comparten con los demás organizadores."}
+        </p>
       </Paso>
 
       <Paso n={3} titulo="Revisa y crea los partidos">

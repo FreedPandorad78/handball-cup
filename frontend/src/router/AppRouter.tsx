@@ -88,6 +88,7 @@ const CuentasAdminPage = lazy(() =>
     default: m.CuentasAdminPage,
   })),
 );
+const DatosTorneoPage = lazy(() => import("../pages/admin/DatosTorneoPage").then((m) => ({ default: m.DatosTorneoPage })));
 const CuentaPendientePage = lazy(() =>
   import("../pages/admin/CuentaPendientePage").then((m) => ({
     default: m.CuentaPendientePage,
@@ -261,6 +262,7 @@ export function AppRouter() {
             <Route element={<SoloAdminRoute />}>
               <Route path="planilleros" element={<PlanillerosAdminPage />} />
               <Route path="cuentas" element={<CuentasAdminPage />} />
+              <Route path="datos" element={<DatosTorneoPage />} />
             </Route>
             {/* La guía también vive acá para que el admin no salga de su panel. */}
             <Route path="guia-planillero" element={<GuiaPlanilleroPage />} />

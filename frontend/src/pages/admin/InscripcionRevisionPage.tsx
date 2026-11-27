@@ -304,7 +304,7 @@ export function InscripcionRevisionPage() {
     () => inscripcionesApi.get(id),
     [id],
   );
-  const { confirmar, dialogo } = useDialogo();
+  const { confirmar, pedirTexto, dialogo } = useDialogo();
   const [notas, setNotas] = useState<Record<number, string>>({});
   const [pidiendo, setPidiendo] = useState(false);
   const [aprobando, setAprobando] = useState(false);
@@ -403,6 +403,29 @@ export function InscripcionRevisionPage() {
           <p className="font-semibold text-navy">{inscripcion.delegado_nombre ?? "—"}</p>
           {inscripcion.delegado_correo && <p className="text-navy/70">{inscripcion.delegado_correo}</p>}
           {inscripcion.delegado_telefono && <p className="text-navy/70">WhatsApp: {inscripcion.delegado_telefono}</p>}
+          <button
+            type="button"
+            className="mt-1 text-sm font-semibold text-navy underline hover:text-gold-dark"
+            onClick={async () => {
+              // El entrenador olvidó su clave: antes solo el admin podía cambiarla.
+              const clave = await pedirTexto({
+                titulo: "Clave nueva para el entrenador",
+                mensaje: `Escríbela y pásasela a ${inscripcion.delegado_nombre ?? "el entrenador"} por WhatsApp. La anterior deja de servir.`,
+                label: "Clave nueva (mínimo 8 caracteres)",
+                confirmar: "Guardar clave",
+                requerido: true,
+              });
+              if (!clave) return;
+              try {
+                await inscripcionesApi.claveEntrenador(inscripcion.delegado_id, clave);
+                setAlerta({ tone: "success", message: "Clave cambiada. Pásasela al entrenador por un medio privado." });
+              } catch (err) {
+                setAlerta({ tone: "error", message: getErrorMessage(err) });
+              }
+            }}
+          >
+            ¿Olvidó su clave? Ponerle una nueva
+          </button>
         </div>
         <div className="text-navy/70">
           <p>Enviada: {fechaHora(inscripcion.enviada_at)}</p>

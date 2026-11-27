@@ -3,7 +3,7 @@ import { Faq, Paso, Seccion, Tecla } from "../../components/guia/GuiaPartes";
 import { EstadoInscripcionBadge } from "../../components/inscripcion/EstadoInscripcionBadge";
 import { AyudaWhatsApp } from "../../layouts/EntrenadorLayout";
 import { CATEGORIAS, categoriaLabel } from "../../lib/categories";
-import { MAX_ASISTENTES, MAX_JUGADORES, MIN_JUGADORES } from "../../lib/inscripcion";
+import { useSitio } from "../../context/SitioContext";
 import type { EstadoInscripcion } from "../../api/inscripcionesApi";
 
 // En la guía cada estado se explica en general (en la página del equipo, el
@@ -25,6 +25,8 @@ const boton =
  * que usa el formulario: si cambian allá, la guía cambia sola.
  */
 export function GuiaEntrenadorPage() {
+  const { reglas } = useSitio();
+  const { min_jugadores: MIN_JUGADORES, max_jugadores: MAX_JUGADORES, max_asistentes: MAX_ASISTENTES } = reglas;
   return (
     <div className="mx-auto max-w-2xl space-y-8 pb-4">
       <header>

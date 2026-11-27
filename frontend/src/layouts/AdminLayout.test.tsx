@@ -45,3 +45,15 @@ describe("AdminLayout · menú según el rol", () => {
     expect(screen.queryByText(/Panel Admin|Administración/)).not.toBeInTheDocument();
   });
 });
+
+describe("AdminLayout · Datos del torneo", () => {
+  it("solo el admin ve «Datos del torneo»", () => {
+    sesion.role = "ADMIN";
+    const { unmount } = menu();
+    expect(screen.getByRole("link", { name: "Datos del torneo" })).toHaveAttribute("href", "/admin/datos");
+    unmount();
+    sesion.role = "ORGANIZADOR";
+    menu();
+    expect(screen.queryByRole("link", { name: "Datos del torneo" })).not.toBeInTheDocument();
+  });
+});

@@ -25,6 +25,7 @@ const NAV: { to: string; label: string; soloAdmin?: boolean; grupo: number }[] =
   { to: "/admin/galeria", label: "Galería", grupo: 3 },
   { to: "/admin/planilleros", label: "Planilleros", soloAdmin: true, grupo: 4 },
   { to: "/admin/cuentas", label: "Cuentas", soloAdmin: true, grupo: 4 },
+  { to: "/admin/datos", label: "Datos del torneo", soloAdmin: true, grupo: 4 },
   { to: "/admin/guia-organizador", label: "Guías", grupo: 4 },
 ];
 

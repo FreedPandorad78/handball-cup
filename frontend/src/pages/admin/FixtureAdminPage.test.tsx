@@ -12,6 +12,10 @@ const api = vi.hoisted(() => ({
   borrar: vi.fn(),
 }));
 vi.mock("../../api/fixtureApi", () => ({ fixtureApi: api }));
+const sitio = vi.hoisted(() => ({ ajustes: null as unknown, guardar: vi.fn() }));
+vi.mock("../../api/sitioApi", () => ({
+  sitioApi: { ajustesFixture: vi.fn(async () => sitio.ajustes), guardarAjustesFixture: sitio.guardar },
+}));
 // El calendario del paso 4 lee los partidos (aquí no hay ninguno).
 vi.mock("../../api/partidosApi", () => ({ partidosApi: { list: vi.fn(async () => []), update: vi.fn() } }));
 
@@ -191,4 +195,25 @@ describe("FixtureAdminPage", () => {
     await waitFor(() => expect(api.borrar).toHaveBeenCalledWith("INFANTIL_MASCULINO"));
     expect(await screen.findByText("Se borraron 3 partidos.")).toBeInTheDocument();
   });
+
+  it("los ajustes del fixture vienen del servidor (los comparten los organizadores)", async () => {
+    sitio.ajustes = { canchas: ["Coliseo Central"], minutos_por_partido: 90 };
+    app();
+    expect(await screen.findByDisplayValue("Coliseo Central")).toBeInTheDocument();
+    expect(screen.getByText(/se comparten con los demás organizadores/)).toBeInTheDocument();
+    sitio.ajustes = null;
+  });
+
+  it("al cambiar un ajuste se guarda en el servidor", async () => {
+    sitio.guardar.mockResolvedValue(undefined);
+    const user = userEvent.setup();
+    app();
+    const cancha = await screen.findByDisplayValue("Coliseo Hermano Gumer");
+    await user.clear(cancha);
+    await user.type(cancha, "Coliseo Norte");
+    await waitFor(() => expect(sitio.guardar).toHaveBeenCalled(), { timeout: 3000 });
+    expect(sitio.guardar.mock.calls[sitio.guardar.mock.calls.length - 1][0].canchas[0]).toBe("Coliseo Norte");
+    expect(await screen.findByText(/los demás organizadores ven estos mismos ajustes/)).toBeInTheDocument();
+  });
 });
+

@@ -305,10 +305,9 @@ def test_nombre_repetido_en_la_misma_categoria(client, profe):
     assert r.status_code == 201
 
 
-def test_tope_de_equipos_por_cuenta(client, profe, monkeypatch):
-    from app.services import inscripcion_service
-
-    monkeypatch.setattr(inscripcion_service, "MAX_INSCRIPCIONES_POR_DELEGADO", 2)
+def test_tope_de_equipos_por_cuenta(client, auth, profe):
+    # El tope se cambia desde el panel (antes era una constante del código).
+    assert client.put(f"{API}/inscripcion/config", headers=auth, json={"max_inscripciones": 2}).status_code == 200
     _crear(client, profe, "Uno")
     _crear(client, profe, "Dos")
     r = client.post(f"{API}/inscripciones", headers=profe, json={"nombre_equipo": "Tres", "categoria": "CADETE_MASCULINO"})
@@ -1146,4 +1145,36 @@ def test_no_se_cambian_numeros_con_el_partido_en_juego(client, auth, profe, app)
     jid = data["jugadores"][0]["id"]
     r = client.put(f"{API}/inscripciones/{iid}/camisetas", headers=profe, json={"jugadores": [{"id": jid, "numero_camiseta": 50}]})
     assert r.status_code == 409 and "jugando un partido ahora" in r.get_json()["error"]["message"]
+
+
+# --- Reglas editables desde el panel (2026-11-27) ----------------------------------
+
+
+def test_las_reglas_se_cambian_desde_el_panel_y_se_aplican(client, auth, profe):
+    r = client.put(f"{API}/inscripcion/config", headers=auth,
+                   json={"min_jugadores": 2, "max_jugadores": 3, "max_asistentes": 0})
+    assert r.status_code == 200, r.get_json()
+    estado = client.get(f"{API}/inscripcion/estado").get_json()["data"]
+    assert (estado["min_jugadores"], estado["max_jugadores"], estado["max_asistentes"]) == (2, 3, 0)
+    assert "codigo" not in estado
+
+    iid = _crear(client, profe)
+    for n in range(1, 4):
+        assert _agregar(client, profe, iid, _persona(n)).status_code == 201
+    r = _agregar(client, profe, iid, _persona(4))
+    assert r.status_code == 409 and "máximo de 3 jugadores" in r.get_json()["error"]["message"]
+    r = _agregar(client, profe, iid, _persona(50, tipo="ASISTENTE", nombre="Asis Tente", tipo_documento="CC"))
+    assert r.status_code == 409
+    faltan = client.get(f"{API}/inscripciones/{iid}", headers=profe).get_json()["data"]["faltantes"]
+    assert not any("al menos" in f for f in faltan)  # con 3 ya pasa el mínimo de 2
+
+
+def test_reglas_invalidas_no_se_guardan(client, auth):
+    for cuerpo in ({"min_jugadores": 0}, {"max_jugadores": 99}, {"max_asistentes": -1}, {"min_jugadores": "7"}):
+        assert client.put(f"{API}/inscripcion/config", headers=auth, json=cuerpo).status_code == 422, cuerpo
+    r = client.put(f"{API}/inscripcion/config", headers=auth, json={"min_jugadores": 10, "max_jugadores": 8})
+    assert r.status_code == 422 and "min_jugadores" in r.get_json()["error"]["details"]
+    # No quedó nada a medias.
+    config = client.get(f"{API}/inscripcion/config", headers=auth).get_json()["data"]
+    assert (config["min_jugadores"], config["max_jugadores"]) == (7, 16)
 

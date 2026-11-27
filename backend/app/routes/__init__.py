@@ -1,4 +1,5 @@
 from .auth import auth_bp
+from .sitio import sitio_bp
 from .health import health_bp
 from .protected import protected_bp
 from .equipos import equipos_bp

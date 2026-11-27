@@ -31,6 +31,7 @@ from app.routes import (
     usuarios_bp,
     inscripciones_bp,
     fixture_bp,
+    sitio_bp,
 )
 from app.services.almacen import configuracion_por_defecto, crear_almacen
 from app.utils.errors import register_error_handlers, register_jwt_handlers
@@ -117,6 +118,7 @@ def create_app(env: str = None) -> Flask:
     app.register_blueprint(usuarios_bp, url_prefix=api_prefix)
     app.register_blueprint(inscripciones_bp, url_prefix=api_prefix)
     app.register_blueprint(fixture_bp, url_prefix=api_prefix)
+    app.register_blueprint(sitio_bp, url_prefix=api_prefix)
 
     register_error_handlers(app)
     register_jwt_handlers(jwt)

@@ -8,6 +8,7 @@ const api = vi.hoisted(() => ({
   inscripcion: null as unknown as Inscripcion,
   aprobar: vi.fn(),
   observar: vi.fn(),
+  clave: vi.fn(),
 }));
 
 vi.mock("../../api/inscripcionesApi", () => ({
@@ -15,6 +16,7 @@ vi.mock("../../api/inscripcionesApi", () => ({
     get: vi.fn(async () => structuredClone(api.inscripcion)),
     aprobar: api.aprobar,
     observar: api.observar,
+    claveEntrenador: api.clave,
     verFoto: vi.fn(async () => new Blob(["x"], { type: "image/jpeg" })),
   },
 }));
@@ -182,4 +184,17 @@ describe("InscripcionRevisionPage", () => {
     expect(screen.queryByRole("button", { name: "Marcar para corregir" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Llenar a nombre del entrenador" })).toBeInTheDocument();
   });
+
+  it("el organizador le pone clave nueva al entrenador que la olvidó", async () => {
+    api.clave.mockResolvedValue({});
+    const user = userEvent.setup();
+    app();
+    await user.click(await screen.findByRole("button", { name: "¿Olvidó su clave? Ponerle una nueva" }));
+    const dialogo = await screen.findByRole("dialog");
+    await user.type(within(dialogo).getByLabelText(/Clave nueva/), "nueva-clave-9");
+    await user.click(within(dialogo).getByRole("button", { name: "Guardar clave" }));
+    await waitFor(() => expect(api.clave).toHaveBeenCalledWith(api.inscripcion.delegado_id, "nueva-clave-9"));
+    expect(await screen.findByText(/Clave cambiada/)).toBeInTheDocument();
+  });
 });
+

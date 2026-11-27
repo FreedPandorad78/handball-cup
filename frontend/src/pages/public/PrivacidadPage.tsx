@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { CONTACTO } from "../../lib/social";
+import { useSitio } from "../../context/SitioContext";
 import { VERSION_POLITICA } from "../../lib/inscripcion";
 
 /**
@@ -11,7 +11,10 @@ import { VERSION_POLITICA } from "../../lib/inscripcion";
  * VERSION_POLITICA aquí y VERSION_POLITICA_PRIVACIDAD en el backend: cada
  * aceptación queda guardada con la versión que se aceptó.
  */
+// Nombre legal, NIT, domicilio y plazo de borrado se editan en el panel
+// («Datos del torneo»); mientras estén vacíos se usan estos textos.
 const RESPONSABLE = "la organización del Medellín Handball Cup";
+const PLAZO = "Las fotos y los documentos se guardan mientras dura el torneo y se borran después de terminado.";
 
 function Seccion({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
@@ -23,7 +26,8 @@ function Seccion({ titulo, children }: { titulo: string; children: ReactNode }) 
 }
 
 export function PrivacidadPage() {
-  const correo = CONTACTO.email;
+  const { contacto, responsable } = useSitio();
+  const correo = contacto.email;
   return (
     <article className="mx-auto max-w-2xl space-y-6 rounded-2xl bg-white p-5 shadow-card sm:p-8">
       <header>
@@ -45,8 +49,9 @@ export function PrivacidadPage() {
 
       <Seccion titulo="Quién es el responsable">
         <p>
-          El responsable del tratamiento de los datos es {RESPONSABLE}, con domicilio en{" "}
-          {CONTACTO.ubicacion}.
+          El responsable del tratamiento de los datos es {responsable.nombre || RESPONSABLE}
+          {responsable.nit ? `, identificada con NIT ${responsable.nit}` : ""}, con domicilio en{" "}
+          {responsable.domicilio || contacto.ubicacion}.
           {correo && (
             <>
               {" "}Para cualquier consulta sobre tus datos escribe a{" "}
@@ -98,9 +103,8 @@ export function PrivacidadPage() {
 
       <Seccion titulo="Cuánto tiempo los guardamos">
         <p>
-          Las fotos y los documentos se guardan mientras dura el torneo y se borran después de
-          terminado. El nombre, el equipo y las estadísticas pueden quedar en el historial público del
-          torneo.
+          {responsable.plazoBorrado || PLAZO} El nombre, el equipo y las estadísticas pueden quedar en el
+          historial público del torneo.
         </p>
       </Seccion>
 

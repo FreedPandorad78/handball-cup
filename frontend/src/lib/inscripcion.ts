@@ -6,6 +6,7 @@ import type {
   TipoPersona,
 } from "../api/inscripcionesApi";
 import { CONTACTO } from "./social";
+import { reglasActuales } from "./reglas";
 
 /**
  * Reglas y textos de la inscripción de equipos. Los textos los lee un
@@ -13,9 +14,8 @@ import { CONTACTO } from "./social";
  * hacer. Los topes espejan `backend/app/utils/constants.py`.
  */
 
-export const MAX_JUGADORES = 16;
-export const MIN_JUGADORES = 7;
-export const MAX_ASISTENTES = 2;
+// Mínimo y máximo de jugadores y asistentes: ya no son fijos, se editan en el
+// panel (Inscripciones). Ver lib/reglas y useSitio().reglas.
 export const MAX_CAMISETA = 99;
 /** Igual a VERSION_POLITICA_PRIVACIDAD del backend. */
 export const VERSION_POLITICA = "2026-11";
@@ -229,6 +229,7 @@ export function resumenProgreso(i: InscripcionResumen): {
   // fotos se miden contra las que hacen falta como mínimo (7 jugadores + el
   // entrenador, 2 cada uno), no contra las cargadas: si no, una inscripción
   // vacía —sin fotos pendientes porque no hay nadie— salía casi a la mitad.
+  const { min_jugadores: MIN_JUGADORES, max_jugadores: MAX_JUGADORES } = reglasActuales();
   const jugadores = Math.min(i.total_jugadores, MIN_JUGADORES) / MIN_JUGADORES;
   const personas = i.total_jugadores + i.total_asistentes;
   const fotosHechas = Math.max(personas * 2 - i.fotos_pendientes, 0);

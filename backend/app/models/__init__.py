@@ -8,6 +8,7 @@ from .arbitro import Arbitro, partido_arbitros
 from .actividad import ActividadAgenda
 from .planillero import PartidoPlanillero, Planillero, RolMesaEnum
 from .transmision import Transmision
+from .config_sitio import ConfigSitio
 from .usuario import RolUsuarioEnum, Usuario
 from .inscripcion import (
     ConfigInscripcion,
@@ -19,6 +20,7 @@ from .inscripcion import (
 )
 
 __all__ = [
+    "ConfigSitio",
     "Equipo",
     "Jugador",
     "Partido",

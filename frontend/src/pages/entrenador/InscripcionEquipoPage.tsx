@@ -22,13 +22,12 @@ import { PersonaModal, type ModoPersona } from "../../components/inscripcion/Per
 import { AyudaWhatsApp } from "../../layouts/EntrenadorLayout";
 import { categoriaLabel, categoriaOptions, type Categoria } from "../../lib/categories";
 import { cn } from "../../lib/cn";
+import { reglasActuales } from "../../lib/reglas";
+import { useSitio } from "../../context/SitioContext";
 import {
   ESTADO_INSCRIPCION,
   fotosFaltantes,
   formatoFecha,
-  MAX_ASISTENTES,
-  MAX_JUGADORES,
-  MIN_JUGADORES,
   personasDe,
   TIPO_DOCUMENTO_LABEL,
 } from "../../lib/inscripcion";
@@ -47,7 +46,7 @@ function pasoListo(paso: Paso, i: Inscripcion): boolean {
   const jugadores = personasDe(i.personas, "JUGADOR");
   const tecnico = [...personasDe(i.personas, "ENTRENADOR"), ...personasDe(i.personas, "ASISTENTE")];
   if (paso === "equipo") return true;
-  if (paso === "jugadores") return jugadores.length >= MIN_JUGADORES && completas(jugadores);
+  if (paso === "jugadores") return jugadores.length >= reglasActuales().min_jugadores && completas(jugadores);
   if (paso === "tecnico") return personasDe(i.personas, "ENTRENADOR").length > 0 && completas(tecnico);
   return i.faltantes.length === 0;
 }
@@ -438,6 +437,8 @@ export function InscripcionEquipoPage({
   volverLabel?: string;
 } = {}) {
   const id = Number(useParams().id);
+  const { reglas } = useSitio();
+  const { min_jugadores: MIN_JUGADORES, max_jugadores: MAX_JUGADORES, max_asistentes: MAX_ASISTENTES } = reglas;
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [modal, setModal] = useState<ModoPersona | null>(null);

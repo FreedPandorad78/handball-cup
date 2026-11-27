@@ -1,7 +1,6 @@
+import { useSitio } from "../../context/SitioContext";
 import {
-  CONTACTO,
   DESARROLLADOR,
-  SOCIALS,
   TESTER,
   mailtoSoporte,
 } from "../../lib/social";
@@ -10,6 +9,8 @@ import { LOGO_MHC } from "../../lib/marca";
 
 
 export function SiteFooter() {
+  // Lo que se edite en «Datos del torneo» se ve aquí al instante.
+  const { contacto: CONTACTO, redes: SOCIALS } = useSitio();
   // El nombre solo se enlaza si hay un perfil real (GitHub/LinkedIn). El correo
   // va aparte y en texto plano, no escondido tras un enlace.
   const perfilDev = DESARROLLADOR.github || DESARROLLADOR.linkedin;

@@ -41,19 +41,16 @@ from app.schemas import inscripcion_schema
 from app.services import almacen as almacen_mod
 from app.services.imagenes import procesar_foto
 from app.services.usuario_service import validar_username_libre
-from app.utils.constants import (
-    MAX_ASISTENTES_INSCRIPCION,
-    MAX_INSCRIPCIONES_POR_DELEGADO,
-    MAX_JUGADORES_INSCRIPCION,
-    VERSION_POLITICA_PRIVACIDAD,
-)
+from app.utils.constants import VERSION_POLITICA_PRIVACIDAD
 from app.utils.errors import APIError, ConflictError, NotFoundError, ValidationError
 
-MAX_POR_TIPO = {
-    TipoPersonaEnum.JUGADOR.value: MAX_JUGADORES_INSCRIPCION,
-    TipoPersonaEnum.ENTRENADOR.value: 1,
-    TipoPersonaEnum.ASISTENTE.value: MAX_ASISTENTES_INSCRIPCION,
-}
+def _tope(tipo):
+    """Cuántas personas de ese tipo caben en un equipo: según la configuración
+    del panel (antes eran constantes); el entrenador siempre es uno."""
+    if tipo == TipoPersonaEnum.ENTRENADOR.value:
+        return 1
+    config = get_config()
+    return config.max_jugadores if tipo == TipoPersonaEnum.JUGADOR.value else config.max_asistentes
 NOMBRE_TIPO = {
     TipoPersonaEnum.JUGADOR.value: "jugadores",
     TipoPersonaEnum.ENTRENADOR.value: "entrenador",
@@ -110,14 +107,19 @@ def inscripciones_abiertas():
 def estado_publico():
     """Lo que ve cualquiera: si se puede inscribir. Nunca el código."""
     config = get_config()
-    return {"abiertas": inscripciones_abiertas(), "anio_edicion": config.anio_edicion}
+    return {"abiertas": inscripciones_abiertas(), "anio_edicion": config.anio_edicion, **config.reglas()}
 
 
 def actualizar_config(data):
     config = get_config()
-    for campo in ("abiertas", "codigo", "anio_edicion"):
+    for campo in ("abiertas", "codigo", "anio_edicion", *config.reglas().keys()):
         if campo in data:
             setattr(config, campo, data[campo])
+    if config.min_jugadores > config.max_jugadores:
+        db.session.rollback()
+        raise ValidationError(
+            details={"min_jugadores": "El mínimo de jugadores no puede ser mayor que el máximo."}
+        )
     if config.abiertas and not config.codigo:
         db.session.rollback()
         raise ValidationError(
@@ -186,6 +188,24 @@ def crear_entrenador_por_gestion(data):
     usuario.set_password(data["password"])
     db.session.add(usuario)
     db.session.commit()
+    return next(e for e in listar_entrenadores() if e["id"] == usuario.id)
+
+
+def cambiar_clave_entrenador(usuario_id, password):
+    """La gestión le pone clave nueva a un entrenador (olvidó la suya). Solo
+    DELEGADO: otra cuenta da 404, como si no existiera. Igual que cuando la
+    cambia el admin: la clave vieja deja de servir para entrar."""
+    from app.services.usuario_service import update_usuario
+    from app.utils.constants import MIN_PASSWORD_PLANILLERO
+
+    usuario = db.session.get(Usuario, usuario_id)
+    if usuario is None or _valor(usuario.rol) != RolUsuarioEnum.DELEGADO.value:
+        raise NotFoundError("Entrenador no encontrado")
+    if not isinstance(password, str) or len(password) < MIN_PASSWORD_PLANILLERO:
+        raise ValidationError(
+            details={"password": f"La contraseña debe tener al menos {MIN_PASSWORD_PLANILLERO} caracteres."}
+        )
+    update_usuario(usuario.id, {"password": password})
     return next(e for e in listar_entrenadores() if e["id"] == usuario.id)
 
 
@@ -390,9 +410,10 @@ def crear(actor, data, delegado_id=None):
             raise InscripcionesCerradas()
         dueno_id = actor["usuario_id"]
         cuantas = Inscripcion.query.filter_by(delegado_id=dueno_id).count()
-        if cuantas >= MAX_INSCRIPCIONES_POR_DELEGADO:
+        tope = get_config().max_inscripciones
+        if cuantas >= tope:
             raise ConflictError(
-                f"Una cuenta puede inscribir hasta {MAX_INSCRIPCIONES_POR_DELEGADO} equipos. "
+                f"Una cuenta puede inscribir hasta {tope} equipos. "
                 "Si necesitas más, escríbele a la organización."
             )
     _validar_nombre_libre(data["nombre_equipo"], data["categoria"])
@@ -464,7 +485,7 @@ def enviar(actor, inscripcion_id, acepta_politica):
 
 
 def _validar_cupo(inscripcion, tipo):
-    tope = MAX_POR_TIPO[tipo]
+    tope = _tope(tipo)
     if len(inscripcion.personas_de(tipo)) >= tope:
         if tipo == TipoPersonaEnum.ENTRENADOR.value:
             raise ConflictError("El entrenador ya está registrado en este equipo.")

@@ -9,7 +9,7 @@ import { useAsync } from "../../hooks/useAsync";
 import { useAutoRefresco } from "../../hooks/useAutoRefresco";
 import { urlEmbed } from "../../lib/youtube";
 import { SocialLinks } from "../../components/handball/SocialLinks";
-import { CONTACTO } from "../../lib/social";
+import { useSitio } from "../../context/SitioContext";
 
 // Sin canal configurado (VITE_YOUTUBE_URL) no se muestra el botón: antes
 // llevaba a la portada general de YouTube, que no le sirve a nadie.
@@ -31,6 +31,7 @@ function Reproductor({ t }: { t: Transmision }) {
 }
 
 export function TransmisionesPage() {
+  const { contacto: CONTACTO } = useSitio();
   // Los videos los carga el admin (/admin/transmisiones). El refresco va en
   // segundo plano: no toca los reproductores, así no se corta lo que se ve.
   const { data, loading, error, reload, refrescar } = useAsync(

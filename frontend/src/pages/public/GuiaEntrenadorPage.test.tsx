@@ -3,7 +3,8 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { GuiaEntrenadorPage } from "./GuiaEntrenadorPage";
-import { MAX_JUGADORES, MIN_JUGADORES } from "../../lib/inscripcion";
+import { REGLAS_POR_DEFECTO } from "../../lib/reglas";
+const { max_jugadores: MAX_JUGADORES, min_jugadores: MIN_JUGADORES } = REGLAS_POR_DEFECTO;
 
 const pagina = () =>
   render(

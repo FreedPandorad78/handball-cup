@@ -13,6 +13,9 @@ const api = vi.hoisted(() => ({
   create: vi.fn(),
 }));
 
+vi.mock("../../context/SitioContext", () => ({
+  useSitio: () => ({ recargar: vi.fn(async () => {}), reglas: { min_jugadores: 7, max_jugadores: 16, max_asistentes: 2, max_inscripciones: 8 } }),
+}));
 vi.mock("../../api/inscripcionesApi", () => ({
   inscripcionesApi: {
     config: vi.fn(async () => api.config),
@@ -192,6 +195,19 @@ describe("InscripcionesAdminPage", () => {
     await user.click(within(dialogo).getByRole("button", { name: "Crear y llenar" }));
     await waitFor(() =>
       expect(api.create).toHaveBeenCalledWith({ nombre_equipo: "Leones", categoria: "CADETE_FEMENINO", delegado_id: 9 }),
+    );
+  });
+
+  it("las reglas de la inscripción se cambian desde aquí", async () => {
+    const user = userEvent.setup();
+    app();
+    const minimo = await screen.findByLabelText("Mínimo de jugadores");
+    expect(minimo).toHaveValue(7);
+    await user.clear(minimo);
+    await user.type(minimo, "8");
+    await user.click(screen.getByRole("button", { name: "Guardar reglas" }));
+    await waitFor(() =>
+      expect(api.guardarConfig).toHaveBeenCalledWith({ min_jugadores: 8, max_jugadores: 16, max_asistentes: 2, max_inscripciones: 8 }),
     );
   });
 });
