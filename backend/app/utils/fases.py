@@ -38,3 +38,9 @@ def es_fase_de_grupos(fase):
     if fase is None or not str(fase).strip():
         return True
     return _normalizar(str(fase)) in _NOMBRES_GRUPOS
+
+
+# Grupo de los partidos de la fase final (semis, final, 3.er puesto…): no son
+# de ningún grupo y enfrentan a equipos de grupos distintos (A1 vs B2).
+GRUPO_FASE_FINAL = "FF"
+

@@ -1,9 +1,10 @@
+from sqlalchemy import select
 from datetime import datetime, timezone
 
 from sqlalchemy.exc import IntegrityError
 
 from app.extensions import db
-from app.models import Evento, Jugador
+from app.models import Evento, Jugador, Partido
 from app.models.evento import TipoEventoEnum
 from app.models.partido import EstadoPartidoEnum, TiempoEnum
 from app.services.partido_service import get_partido_or_404
@@ -119,8 +120,24 @@ def _evento_ya_registrado(partido_id, client_event_id):
     ).first()
 
 
+def _bloquear_partido(partido_id):
+    """Toma el partido con candado de fila (Postgres; en SQLite no hace nada)
+    hasta el commit. Los dos celulares de la mesa pueden anotar a la vez: sin
+    esto, dos goles simultáneos contaban «n+1» cada uno y el marcador quedaba
+    con un gol menos que los eventos."""
+    # El candado se toma con un SELECT solo de la fila (sin los JOIN de equipos
+    # que trae el modelo): Postgres no permite FOR UPDATE sobre un outer join.
+    bloqueado = db.session.execute(
+        select(Partido.id).where(Partido.id == partido_id).with_for_update()
+    ).scalar_one_or_none()
+    if bloqueado is None:
+        raise NotFoundError(f"Partido {partido_id} no encontrado")
+    partido = db.session.get(Partido, partido_id, populate_existing=True)
+    return partido
+
+
 def create_evento(data):
-    partido = get_partido_or_404(data["partido_id"])
+    partido = _bloquear_partido(data["partido_id"])
     # Se guarda aparte: tras un rollback la instancia queda expirada y leerle
     # .id dispararia un refresh contra una sesión que acaba de abortar.
     partido_id = partido.id
@@ -298,6 +315,69 @@ def create_evento(data):
     }
 
 
+def _exclusiones_vigentes(partido_id, jugador_id):
+    return Evento.vigentes().filter_by(
+        partido_id=partido_id, jugador_id=jugador_id, tipo=TipoEventoEnum.EXCLUSION_2MIN
+    ).count()
+
+
+def _roja_automatica_del_jugador(partido_id, jugador_id):
+    """La roja que generó el sistema: la que va justo con una exclusión del
+    mismo jugador y minuto (una roja directa a mano no tiene esa exclusión)."""
+    rojas = Evento.vigentes().filter_by(
+        partido_id=partido_id, jugador_id=jugador_id, tipo=TipoEventoEnum.TARJETA_ROJA
+    ).order_by(Evento.id.asc())
+    for roja in rojas:
+        hay_exclusion = Evento.vigentes().filter(
+            Evento.partido_id == partido_id,
+            Evento.jugador_id == jugador_id,
+            Evento.tipo == TipoEventoEnum.EXCLUSION_2MIN,
+            Evento.minuto == roja.minuto,
+            Evento.id < roja.id,
+        ).first()
+        if hay_exclusion is not None:
+            return roja
+    return None
+
+
+def _pareja_automatica(evento):
+    """La 3ª exclusión y la roja que el sistema generó con ella son UNA acción:
+    se registran juntas (mismo jugador, mismo minuto, la roja justo después) y
+    se borran o deshacen juntas. Antes «Deshacer» quitaba solo la roja y el
+    jugador quedaba habilitado con 3 exclusiones (o al revés).
+
+    Devuelve el otro evento de la pareja, o None si `evento` no es parte de una
+    (una roja puesta a mano, una exclusión que no fue la que descalificó).
+    """
+    if evento.jugador_id is None:
+        return None
+    if _exclusiones_vigentes(evento.partido_id, evento.jugador_id) < EXCLUSIONES_PARA_DESCALIFICAR:
+        return None
+    base = Evento.vigentes().filter(
+        Evento.partido_id == evento.partido_id,
+        Evento.jugador_id == evento.jugador_id,
+        Evento.minuto == evento.minuto,
+    )
+    if evento.tipo == TipoEventoEnum.EXCLUSION_2MIN:
+        # Con 3 exclusiones, borrar CUALQUIERA deja 2: la roja automática ya no
+        # corresponde (sea la de este minuto o la de la exclusión que descalificó).
+        if _exclusiones_vigentes(evento.partido_id, evento.jugador_id) != EXCLUSIONES_PARA_DESCALIFICAR:
+            return None
+        propia = (
+            base.filter(Evento.tipo == TipoEventoEnum.TARJETA_ROJA, Evento.id > evento.id)
+            .order_by(Evento.id.asc())
+            .first()
+        )
+        return propia or _roja_automatica_del_jugador(evento.partido_id, evento.jugador_id)
+    if evento.tipo == TipoEventoEnum.TARJETA_ROJA:
+        return (
+            base.filter(Evento.tipo == TipoEventoEnum.EXCLUSION_2MIN, Evento.id < evento.id)
+            .order_by(Evento.id.desc())
+            .first()
+        )
+    return None
+
+
 def delete_evento(evento_id):
     """Marca el evento como eliminado. NO borra la fila.
 
@@ -306,7 +386,7 @@ def delete_evento(evento_id):
     impugnación al final del torneo. Ver Evento.vigentes().
     """
     evento = get_evento_or_404(evento_id)
-    partido = evento.partido
+    partido = _bloquear_partido(evento.partido_id)
 
     if evento.eliminado:
         raise ConflictError("Este evento ya fue eliminado")
@@ -317,11 +397,16 @@ def delete_evento(evento_id):
     era_gol = evento.tipo == TipoEventoEnum.GOL
     equipo_id = evento.equipo_id
     usuario, rol = actor_actual()
+    pareja = _pareja_automatica(evento)
 
     try:
-        evento.eliminado_en = datetime.now(timezone.utc)
-        evento.eliminado_por = usuario
-        evento.eliminado_por_rol = rol
+        ahora = datetime.now(timezone.utc)
+        for e in (evento, pareja):
+            if e is None:
+                continue
+            e.eliminado_en = ahora
+            e.eliminado_por = usuario
+            e.eliminado_por_rol = rol
         db.session.flush()
         if era_gol:
             # Después de marcarlo, no antes: ambos recuentos parten de
@@ -333,7 +418,12 @@ def delete_evento(evento_id):
         db.session.rollback()
         raise
 
-    return {"deleted": evento_id, "partido": partido.to_dict()}
+    return {
+        "deleted": evento_id,
+        # Si se fue también la otra mitad de «3ª exclusión + roja automática».
+        "deleted_tambien": pareja.id if pareja else None,
+        "partido": partido.to_dict(),
+    }
 
 
 def deshacer_ultimo_evento(partido_id):

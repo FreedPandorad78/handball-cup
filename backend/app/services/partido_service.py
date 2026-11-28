@@ -10,6 +10,7 @@ from app.models.partido import MARCA_ACTA_REABIERTA, EstadoPartidoEnum
 from app.services.equipo_service import get_equipo_or_404
 from app.utils.auth import exigir_acceso_al_partido
 from app.utils.demo import solo_reales
+from app.utils.fases import es_fase_de_grupos
 from app.utils.constants import TRANSICIONES_ESTADO
 from app.config import ConfigError
 from app.utils.errors import ConflictError, NotFoundError, ValidationError
@@ -170,7 +171,9 @@ def create_partido(data):
     visitante = get_equipo_or_404(data["equipo_visitante_id"])
 
     validar_inscripcion_equipos(
-        local, visitante, data["categoria"], data.get("grupo")
+        local, visitante, data["categoria"],
+        # En la fase final los equipos vienen de grupos distintos (A1 vs B2).
+        data.get("grupo") if es_fase_de_grupos(data.get("fase")) else None,
     )
 
     _validar_cancha_libre(data["fecha"], data["hora"], data["cancha"])
@@ -301,7 +304,7 @@ def _validar_cambio_de_cruce(partido, data):
         get_equipo_or_404(nuevo["equipo_local_id"]),
         get_equipo_or_404(nuevo["equipo_visitante_id"]),
         nuevo["categoria"],
-        nuevo["grupo"],
+        nuevo["grupo"] if es_fase_de_grupos(data.get("fase", partido.fase)) else None,
     )
 
 
@@ -541,6 +544,11 @@ def finalizar_partido(partido_id, planillero_nombre, observaciones=None):
     if not partido.fin_t2:
         partido.fin_t2 = ahora
     nuevas = _observaciones_al_cerrar(partido, observaciones)
+    # Red de seguridad: el marcador final sale de los goles registrados (por si
+    # algo lo dejó desfasado), que es lo que leen las posiciones.
+    from app.services.evento_service import _recalcular_marcador
+
+    _recalcular_marcador(partido)
     partido.estado = EstadoPartidoEnum.FINALIZADO
     partido.planillero_nombre = firma
     partido.observaciones = nuevas

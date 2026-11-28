@@ -1,3 +1,4 @@
+from app.utils.fases import GRUPO_FASE_FINAL, es_fase_de_grupos
 from datetime import datetime
 
 from app.schemas import require_json, limitar_largo
@@ -89,7 +90,11 @@ def _validate_fields(data, errors, partial):
 
     if "grupo" in data or not partial:
         grupo = data.get("grupo")
-        if not isinstance(grupo, str) or not grupo.strip():
+        fase_partido = cleaned.get("fase", data.get("fase"))
+        if isinstance(fase_partido, str) and fase_partido.strip() and not es_fase_de_grupos(fase_partido):
+            # Fase final: no es de ningún grupo (los equipos vienen de grupos distintos).
+            cleaned["grupo"] = GRUPO_FASE_FINAL
+        elif not isinstance(grupo, str) or not grupo.strip():
             errors["grupo"] = "El grupo es obligatorio (ej: A, B)"
         else:
             cleaned["grupo"] = grupo.strip().upper()

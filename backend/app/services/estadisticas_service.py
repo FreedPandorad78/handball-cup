@@ -111,9 +111,11 @@ def posiciones(categoria=None, grupo=None):
     if grupo:
         query = query.filter(Partido.grupo == grupo)
 
+    resultados = []  # (local, visitante, goles local, goles visitante): para el enfrentamiento directo
     for p in query.all():
         if not es_fase_de_grupos(p.fase):
             continue
+        resultados.append((p.equipo_local_id, p.equipo_visitante_id, p.goles_local, p.goles_visitante))
         local = tabla.get(p.equipo_local_id)
         visitante = tabla.get(p.equipo_visitante_id)
         # Un equipo podría no estar en la tabla si su inscripción quedó en otra
@@ -158,10 +160,58 @@ def posiciones(categoria=None, grupo=None):
                 fila["pg"] + fila["pe"] + fila["pp"],
             )
 
-    # Orden: PTS desc, DG desc, GF desc, nombre asc (estable).
+    return ordenar_posiciones(list(tabla.values()), resultados)
+
+
+def _puntos(propios, ajenos):
+    if propios > ajenos:
+        return PUNTOS_VICTORIA
+    return PUNTOS_DERROTA if propios < ajenos else PUNTOS_EMPATE
+
+
+def ordenar_posiciones(filas, resultados):
+    """Criterio de desempate de balonmano (como EHF y las federaciones):
+
+    1. Puntos.
+    Entre los equipos empatados a puntos (en su categoría y grupo):
+    2. Puntos en los partidos entre ellos.
+    3. Diferencia de goles en esos partidos.
+    4. Goles a favor en esos partidos.
+    Y si siguen iguales:
+    5. Diferencia de goles general.
+    6. Goles a favor general.
+    7. Nombre (el reglamento dice sorteo; el sistema necesita un orden fijo).
+    """
+    empates = {}
+    for f in filas:
+        empates.setdefault((f["categoria"], f["grupo"], f["pts"]), []).append(f["equipo_id"])
+
+    directo = {}
+    for ids in empates.values():
+        if len(ids) < 2:
+            continue
+        entre = set(ids)
+        mini = {i: [0, 0, 0] for i in entre}  # puntos, goles a favor, goles en contra
+        for local, visitante, gl, gv in resultados:
+            if local in entre and visitante in entre and gl is not None and gv is not None:
+                mini[local][0] += _puntos(gl, gv)
+                mini[visitante][0] += _puntos(gv, gl)
+                mini[local][1] += gl
+                mini[local][2] += gv
+                mini[visitante][1] += gv
+                mini[visitante][2] += gl
+        for i, (pts, gf, gc) in mini.items():
+            directo[i] = (-pts, -(gf - gc), -gf)
+
     return sorted(
-        tabla.values(),
-        key=lambda f: (-f["pts"], -f["dg"], -f["gf"], f["nombre_equipo"]),
+        filas,
+        key=lambda f: (
+            -f["pts"],
+            *directo.get(f["equipo_id"], (0, 0, 0)),
+            -f["dg"],
+            -f["gf"],
+            f["nombre_equipo"],
+        ),
     )
 
 

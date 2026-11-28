@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { partidosConPendientes, procesarCola } from "../../lib/colaEnvios";
 import { getErrorMessage } from "../../api/client";
 import { partidosApi } from "../../api/partidosApi";
 import { CATEGORIA_LABEL, ROL_MESA_LABEL, type Partido } from "../../api/types";
@@ -71,6 +72,29 @@ export function PlanillaInicio({ onAbrir }: { onAbrir: (p: Partido) => void }) {
   useAutoRefresco(refrescar);
   const { confirmar, dialogo } = useDialogo();
   const [iniciando, setIniciando] = useState<number | null>(null);
+  // Lo que quedó sin enviar (de cualquier partido) se sigue enviando desde aquí:
+  // antes solo salía con la planilla de ese partido abierta.
+  const [sinEnviar, setSinEnviar] = useState<Record<number, number>>({});
+  useEffect(() => {
+    let vivo = true;
+    const vaciar = async () => {
+      const resto: Record<number, number> = {};
+      for (const id of partidosConPendientes()) {
+        const cola = await procesarCola(id);
+        const n = cola.filter((e) => !e.rechazado).length;
+        if (n > 0) resto[id] = n;
+      }
+      if (vivo) setSinEnviar(resto);
+    };
+    void vaciar();
+    const t = window.setInterval(vaciar, 5000);
+    window.addEventListener("online", vaciar);
+    return () => {
+      vivo = false;
+      window.clearInterval(t);
+      window.removeEventListener("online", vaciar);
+    };
+  }, []);
   const [aviso, setAviso] = useState<string | null>(null);
 
   if (loading) return <LoadingState label="Cargando tus partidos…" />;
@@ -153,6 +177,11 @@ export function PlanillaInicio({ onAbrir }: { onAbrir: (p: Partido) => void }) {
                 <Equipos p={p} />
                 <Datos p={p} />
                 <Puesto p={p} usuario={username} />
+                {sinEnviar[p.id] ? (
+                  <span className="mt-1 block text-[11px] font-semibold text-amber-700">
+                    {sinEnviar[p.id] === 1 ? "1 evento sin enviar" : `${sinEnviar[p.id]} eventos sin enviar`}: se envían solos
+                  </span>
+                ) : null}
               </span>
               <span className="shrink-0 text-right">
                 <span className="heading block text-3xl text-navy">

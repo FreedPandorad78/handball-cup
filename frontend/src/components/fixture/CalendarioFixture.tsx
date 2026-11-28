@@ -1,3 +1,4 @@
+import { faseLabel, GRUPO_FASE_FINAL } from "../../lib/fases";
 import { useState } from "react";
 import { getErrorMessage } from "../../api/client";
 import { fixtureApi } from "../../api/fixtureApi";
@@ -274,7 +275,7 @@ export function CalendarioFixture({
                       </span>
                       <span className={`mt-0.5 text-[10px] ${esElegido ? "text-cream/70" : "text-navy/50"}`}>
                         {categoriaLabel(p.categoria)}
-                        {p.grupo ? ` · ${p.grupo}` : ""}
+                        {p.grupo ? ` · ${p.grupo === GRUPO_FASE_FINAL ? faseLabel(p.fase) : p.grupo}` : ""}
                         {!movible ? (p.estado === "EN_CURSO" ? " · en juego" : " · terminado") : ""}
                       </span>
                     </button>

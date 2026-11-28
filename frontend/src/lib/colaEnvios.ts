@@ -114,6 +114,23 @@ export function totalPendientes(): number {
   }
 }
 
+/** Partidos que tienen algo sin enviar en este celular (para seguir enviándolo
+ * aunque el planillero haya salido de esa planilla). */
+export function partidosConPendientes(): number[] {
+  const ids: number[] = [];
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k?.startsWith(PREFIJO)) continue;
+      const id = Number(k.slice(PREFIJO.length));
+      if (Number.isFinite(id) && leerCola(id).length > 0) ids.push(id);
+    }
+  } catch {
+    /* sin almacenamiento: no hay cola */
+  }
+  return ids;
+}
+
 export function limpiarCola(partidoId: number) {
   try {
     localStorage.removeItem(clave(partidoId));

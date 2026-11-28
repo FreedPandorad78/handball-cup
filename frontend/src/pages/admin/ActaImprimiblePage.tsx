@@ -6,7 +6,7 @@ import type { Evento, Jugador, Partido, TiempoMuerto } from "../../api/types";
 import { CATEGORIA_LABEL, TIPO_EVENTO_LABEL } from "../../api/types";
 import { useAsync } from "../../hooks/useAsync";
 import { camiseta, compararCamiseta, formatFechaLarga } from "../../lib/format";
-import { faseLabel } from "../../lib/fases";
+import { GRUPO_FASE_FINAL, faseLabel } from "../../lib/fases";
 import { Button } from "../../components/ui/Button";
 import { LoadingState } from "../../components/ui/LoadingState";
 import { ErrorState } from "../../components/ui/ErrorState";
@@ -178,7 +178,7 @@ function Encabezado({ partido }: { partido: Partido }) {
         />
         <Dato
           etiqueta="Grupo / Fase"
-          valor={[partido.grupo, faseLabel(partido.fase)].filter(Boolean).join(" · ") || "—"}
+          valor={[partido.grupo === GRUPO_FASE_FINAL ? "" : `Grupo ${partido.grupo}`, faseLabel(partido.fase)].filter(Boolean).join(" · ") || "—"}
         />
         <Dato etiqueta="Fecha" valor={formatFechaLarga(partido.fecha)} />
         <Dato

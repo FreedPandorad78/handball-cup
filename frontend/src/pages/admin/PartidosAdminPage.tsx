@@ -10,7 +10,7 @@ import { CATEGORIAS, CATEGORIA_LABEL, ROL_MESA_LABEL } from "../../api/types";
 import { useAsync } from "../../hooks/useAsync";
 import { useAuth } from "../../hooks/useAuth";
 import { formatFecha } from "../../lib/format";
-import { faseLabel, opcionesFase } from "../../lib/fases";
+import { GRUPO_FASE_FINAL, esFaseDeGrupos, faseLabel, opcionesFase } from "../../lib/fases";
 import { SectionTitle } from "../../components/ui/SectionTitle";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
@@ -80,8 +80,10 @@ export function PartidosAdminPage() {
   // Reabrir un acta cerrada es solo del ADMIN (el organizador no puede).
   const { isAdmin } = useAuth();
 
+  // Semis, final, 3.er puesto: equipos de grupos distintos (A1 vs B2), sin grupo.
+  const faseFinal = !esFaseDeGrupos(form.fase);
   // El grupo se usa como clave de los equipos elegibles: normalizado siempre.
-  const grupoNormalizado = form.grupo.trim().toUpperCase();
+  const grupoNormalizado = faseFinal ? "" : form.grupo.trim().toUpperCase();
 
   const equipos = equiposReq.data ?? [];
   const equipoMap = useMemo(
@@ -172,7 +174,7 @@ export function PartidosAdminPage() {
       hora: form.hora,
       cancha: form.cancha.trim(),
       categoria: form.categoria,
-      grupo: form.grupo.trim().toUpperCase() || "A",
+      grupo: faseFinal ? GRUPO_FASE_FINAL : form.grupo.trim().toUpperCase() || "A",
       fase: form.fase.trim(),
       duracion_tiempo: duracion,
     };
@@ -274,9 +276,9 @@ export function PartidosAdminPage() {
   const claveElegibles = `${form.categoria}|${grupoNormalizado}`;
   const elegiblesReq = useAsync(
     () =>
-      form.categoria && grupoNormalizado
+      form.categoria && (faseFinal || grupoNormalizado)
         ? equiposApi
-            .elegibles(form.categoria, grupoNormalizado)
+            .elegibles(form.categoria, faseFinal ? undefined : grupoNormalizado)
             .then((lista) => ({ clave: claveElegibles, lista }))
         : Promise.resolve({ clave: claveElegibles, lista: [] }),
     [claveElegibles],
@@ -285,7 +287,7 @@ export function PartidosAdminPage() {
     elegiblesReq.data?.clave === claveElegibles ? elegiblesReq.data.lista : null;
   const elegibles = elegiblesAlDia ?? [];
   const cargandoElegibles = elegiblesAlDia === null;
-  const equiposListos = Boolean(form.categoria && grupoNormalizado);
+  const equiposListos = Boolean(form.categoria && (faseFinal || grupoNormalizado));
 
   const opcionDe = (e: (typeof equipos)[number]) => ({
     value: String(e.id),
@@ -539,22 +541,43 @@ export function PartidosAdminPage() {
               }))}
               disabled={!cruceEditable}
             />
-            <Input
-              label="Grupo"
-              maxLength={10}
-              disabled={!cruceEditable}
-              value={form.grupo}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  grupo: e.target.value,
-                  equipo_local_id: "",
-                  equipo_visitante_id: "",
-                })
-              }
-              placeholder="A"
+            <Select
+              label="Fase"
+              value={form.fase}
+              onChange={(e) => {
+                const final = !esFaseDeGrupos(e.target.value);
+                // Al pasar de grupos a fase final (o al revés) cambian los equipos que se pueden elegir.
+                setForm(
+                  final === faseFinal
+                    ? { ...form, fase: e.target.value }
+                    : { ...form, fase: e.target.value, equipo_local_id: "", equipo_visitante_id: "" },
+                );
+              }}
+              options={opcionesFase(form.fase)}
               required
             />
+            {faseFinal ? (
+              <p className="self-end rounded-lg bg-gold/10 px-3 py-2 text-sm text-navy sm:col-span-2">
+                Fase final: elige equipos de cualquier grupo de la categoría (por ejemplo, 1.º del A contra 2.º del B).
+              </p>
+            ) : (
+              <Input
+                label="Grupo"
+                maxLength={10}
+                disabled={!cruceEditable}
+                value={form.grupo}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    grupo: e.target.value,
+                    equipo_local_id: "",
+                    equipo_visitante_id: "",
+                  })
+                }
+                placeholder="A"
+                required
+              />
+            )}
           </div>
 
           {/* 2) Equipos: solo los elegibles de esa categoría + grupo. */}
@@ -586,7 +609,8 @@ export function PartidosAdminPage() {
             <p className="-mt-2 text-xs text-navy/60">
               {elegibles.length} equipo{elegibles.length === 1 ? "" : "s"}{" "}
               inscrito{elegibles.length === 1 ? "" : "s"} en{" "}
-              {CATEGORIA_LABEL[form.categoria]} · Grupo {grupoNormalizado}
+              {CATEGORIA_LABEL[form.categoria]}
+              {faseFinal ? "" : ` · Grupo ${grupoNormalizado}`}
             </p>
           )}
 
@@ -614,13 +638,6 @@ export function PartidosAdminPage() {
             required
           />
           <div className="grid gap-3 sm:grid-cols-2">
-            <Select
-              label="Fase"
-              value={form.fase}
-              onChange={(e) => setForm({ ...form, fase: e.target.value })}
-              options={opcionesFase(form.fase)}
-              required
-            />
             <div>
               <Input
                 label="Minutos de cada tiempo"

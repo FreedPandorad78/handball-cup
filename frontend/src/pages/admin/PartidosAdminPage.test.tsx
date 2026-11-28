@@ -258,3 +258,22 @@ describe("PartidosAdminPage · permisos", () => {
     expect(screen.queryByRole("button", { name: "Reabrir acta" })).not.toBeInTheDocument();
   });
 });
+
+describe("PartidosAdminPage · fase final", () => {
+  it("en la fase final no pide grupo y ofrece equipos de cualquier grupo", async () => {
+    api.partidos = [partido({})];
+    const { equiposApi } = await import("../../api/equiposApi");
+    const user = userEvent.setup();
+    pagina();
+    await user.click(await screen.findByRole("button", { name: "Editar" }));
+    const dialogo = screen.getByRole("dialog", { name: "Editar partido" });
+    expect(within(dialogo).getByLabelText("Grupo")).toBeInTheDocument();
+    await user.selectOptions(within(dialogo).getByLabelText("Fase"), "FINAL");
+    expect(within(dialogo).queryByLabelText("Grupo")).not.toBeInTheDocument();
+    expect(within(dialogo).getByText(/Fase final: elige equipos de cualquier grupo/)).toBeInTheDocument();
+    // Pide los elegibles de la categoría, sin grupo.
+    await waitFor(() =>
+      expect(vi.mocked(equiposApi.elegibles)).toHaveBeenLastCalledWith("INFANTIL_FEMENINO", undefined),
+    );
+  });
+});

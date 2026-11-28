@@ -1,6 +1,13 @@
 import { client, unwrap } from "./client";
 import type { Evento, Partido, TipoEvento } from "./types";
 
+/** Lo que devuelve borrar o deshacer: si era la 3.ª exclusión, se va también su roja automática (o al revés). */
+export interface EventoBorrado {
+  deleted: number;
+  deleted_tambien?: number | null;
+  partido: Partido;
+}
+
 export interface EventoInput {
   partido_id: number;
   equipo_id: number;
@@ -32,8 +39,8 @@ export const eventosApi = {
     return unwrap(res.data);
   },
 
-  async remove(id: number): Promise<{ deleted: number; partido: Partido }> {
-    const res = await client.delete<{ data: { deleted: number; partido: Partido } }>(
+  async remove(id: number): Promise<EventoBorrado> {
+    const res = await client.delete<{ data: EventoBorrado }>(
       `/eventos/${id}`,
     );
     return unwrap(res.data);
@@ -41,10 +48,8 @@ export const eventosApi = {
 
   async deshacer(
     partidoId: number,
-  ): Promise<{ deleted: number; partido: Partido }> {
-    const res = await client.post<{
-      data: { deleted: number; partido: Partido };
-    }>("/eventos/deshacer", { partido_id: partidoId });
+  ): Promise<EventoBorrado> {
+    const res = await client.post<{ data: EventoBorrado }>("/eventos/deshacer", { partido_id: partidoId });
     return unwrap(res.data);
   },
 };

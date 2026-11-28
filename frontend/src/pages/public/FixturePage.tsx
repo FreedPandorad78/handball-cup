@@ -1,3 +1,4 @@
+import { etiquetaGrupo, GRUPO_FASE_FINAL } from "../../lib/fases";
 import { useMemo, useState } from "react";
 import { partidosApi } from "../../api/partidosApi";
 import type { Categoria, EstadoPartido, Partido } from "../../api/types";
@@ -13,6 +14,13 @@ import { ErrorState } from "../../components/ui/ErrorState";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { MatchCard } from "../../components/handball/MatchCard";
 import { useAutoRefresco } from "../../hooks/useAutoRefresco";
+
+/** Los grupos en orden y la fase final al final. */
+function ordenGrupos(a: string, b: string): number {
+  if (a === GRUPO_FASE_FINAL) return 1;
+  if (b === GRUPO_FASE_FINAL) return -1;
+  return a.localeCompare(b);
+}
 
 export function FixturePage() {
   const [categoria, setCategoria] = useState<Categoria | "">("");
@@ -36,7 +44,7 @@ export function FixturePage() {
 
   const gruposDisponibles = useMemo(() => {
     const set = new Set((data ?? []).map((p) => p.grupo).filter(Boolean));
-    return Array.from(set).sort();
+    return Array.from(set).sort(ordenGrupos);
   }, [data]);
 
   const partidos = useMemo(
@@ -79,7 +87,7 @@ export function FixturePage() {
             onChange={setGrupo}
             options={[
               { value: "", label: "Todos" },
-              ...gruposDisponibles.map((g) => ({ value: g, label: `Grupo ${g}` })),
+              ...gruposDisponibles.map((g) => ({ value: g, label: etiquetaGrupo(g) })),
             ]}
           />
         )}
@@ -141,7 +149,7 @@ export function FixturePage() {
                 {cat.grupos.map((g) => (
                   <div key={g.grupo}>
                     <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-navy px-3 py-1 text-xs font-semibold uppercase tracking-wide text-cream">
-                      Grupo {g.grupo}
+                      {etiquetaGrupo(g.grupo)}
                     </div>
                     <div className="space-y-4">
                       {g.fechas.map((f) => (
@@ -210,7 +218,7 @@ function agrupar(partidos: Partido[]): CategoriaBloque[] {
       porGrupo.set(p.grupo, arr);
     }
     const grupos: GrupoBloque[] = Array.from(porGrupo.keys())
-      .sort()
+      .sort(ordenGrupos)
       .map((grupo) => {
         const delGrupo = porGrupo.get(grupo) ?? [];
         const porFecha = new Map<string, Partido[]>();

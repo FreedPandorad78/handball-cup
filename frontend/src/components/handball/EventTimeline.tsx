@@ -82,7 +82,7 @@ export function EventTimeline({
               size="sm"
               onClick={() => onDelete(ev.id)}
               loading={deletingId === ev.id}
-              className="min-h-0 px-2 py-1 text-xs text-red-600 hover:bg-red-50"
+              className="min-h-[40px] shrink-0 px-3 text-sm text-red-600 hover:bg-red-50"
               aria-label={`Eliminar evento al minuto ${ev.minuto}`}
             >
               Eliminar

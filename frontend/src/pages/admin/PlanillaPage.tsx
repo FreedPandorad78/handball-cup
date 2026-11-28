@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { partidosApi, tiemposMuertosApi } from "../../api/partidosApi";
 import { jugadoresApi } from "../../api/jugadoresApi";
 import { eventosApi, type EventoInput } from "../../api/eventosApi";
@@ -12,7 +12,7 @@ import type {
   TiempoMuerto,
   TipoEvento,
 } from "../../api/types";
-import { ROL_MESA_LABEL } from "../../api/types";
+import { ROL_MESA_LABEL, TIPO_EVENTO_LABEL } from "../../api/types";
 import { useAsync } from "../../hooks/useAsync";
 import {
   confirmarEvento,
@@ -74,18 +74,21 @@ interface EstadoJugador {
 
 export function PlanillaPage() {
   // La lista (jugando ahora, hoy con «Iniciar», próximos) vive en PlanillaInicio.
-  const [seleccionado, setSeleccionado] = useState<Partido | null>(null);
+  // El partido abierto va en la dirección (?partido=ID): si se recarga la página
+  // a mitad del partido, o se usa «atrás» del celular, vuelve al mismo partido.
+  const [params, setParams] = useSearchParams();
+  const abierto = Number(params.get("partido")) || null;
 
-  if (seleccionado) {
+  if (abierto) {
     return (
       <PlanillaActiva
-        key={seleccionado.id}
-        partidoId={seleccionado.id}
-        onVolver={() => setSeleccionado(null)}
+        key={abierto}
+        partidoId={abierto}
+        onVolver={() => setParams({}, { replace: false })}
       />
     );
   }
-  return <PlanillaInicio onAbrir={setSeleccionado} />;
+  return <PlanillaInicio onAbrir={(p: Partido) => setParams({ partido: String(p.id) })} />;
 }
 
 /* ============ Planilla activa ============ */
@@ -121,7 +124,32 @@ function PlanillaActiva({
   const [eventos, setEventos] = useState<Evento[]>([]);
   const [tiemposMuertos, setTiemposMuertos] = useState<TiempoMuerto[]>([]);
   const [modo, setModo] = useState<Modo>("GOL");
-  const [minuto, setMinuto] = useState("");
+  // El minuto se recuerda por partido en esta pestaña: una recarga a mitad del
+  // partido lo dejaba en 0 y los goles siguientes quedaban mal anotados.
+  // Doble toque sin querer sobre el mismo jugador: se ignora el segundo si
+  // llega casi junto. (Antes lo evitaba bloquear TODOS los botones mientras
+  // viajaba el envío, hasta 15 s con mala señal, y los toques se perdían.)
+  // OJO: los hooks van aquí arriba, antes de los «return» de carga.
+  const ultimoToque = useRef<{ clave: string; t: number } | null>(null);
+  const [borrandoId, setBorrandoId] = useState<number | null>(null);
+  const claveMinuto = `mhc_minuto_${partidoId}`;
+  const [minuto, setMinutoEstado] = useState(() => {
+    try {
+      return sessionStorage.getItem(claveMinuto) ?? "";
+    } catch {
+      return "";
+    }
+  });
+  const setMinuto: typeof setMinutoEstado = (valor) =>
+    setMinutoEstado((anterior) => {
+      const nuevo = typeof valor === "function" ? valor(anterior) : valor;
+      try {
+        sessionStorage.setItem(claveMinuto, nuevo);
+      } catch {
+        /* sin almacenamiento: solo en memoria */
+      }
+      return nuevo;
+    });
   const [observaciones, setObservaciones] = useState("");
   const [planilleroNombre, setPlanilleroNombre] = useState("");
   const [arbitro1, setArbitro1] = useState("");
@@ -342,7 +370,10 @@ function PlanillaActiva({
   const registrar = async (jugador: Jugador, tipo: TipoEvento) => {
     const n = minutoValido();
     if (n === null) return;
-    if (busy) return;
+    const toque = `${jugador.id}|${tipo}`;
+    const ahora = Date.now();
+    if (ultimoToque.current && ultimoToque.current.clave === toque && ahora - ultimoToque.current.t < 700) return;
+    ultimoToque.current = { clave: toque, t: ahora };
 
     const clave = nuevoId();
     const payload = {
@@ -371,10 +402,24 @@ function PlanillaActiva({
     };
     cambioLocal();
     setEventos((prev) => [...prev, provisional]);
-    setBusy(true);
+    setSancionPara(null);
+
+    // Primero queda guardado en el celular: si se recarga la página o el
+    // navegador la cierra mientras viaja, no se pierde.
+    const habiaPendientes = leerCola(partido.id).some((e) => !e.rechazado);
+    encolar(partido.id, { id: clave, tipo: "EVENTO", payload });
+    if (habiaPendientes) {
+      // Hay cosas antes en la cola: va detrás, en orden, sin bloquear la pantalla.
+      setPendientes(leerCola(partido.id));
+      flash("ok", `${etiqueta(tipo)} · ${quien(jugador)} · se envía cuando haya señal`);
+      vaciarColaRef.current();
+      cambioLocal();
+      return;
+    }
 
     try {
       const res = await eventosApi.create(payload);
+      quitarDeCola(partido.id, clave);
       setPartido(res.partido);
       setEventos((prev) => confirmarEvento(prev, clave, res.evento));
       if (res.descalificado) {
@@ -389,18 +434,18 @@ function PlanillaActiva({
       );
     } catch (err) {
       if (esFalloTemporal(err)) {
-        setPendientes(encolar(partido.id, { id: clave, tipo: "EVENTO", payload }));
+        // Ya está en la cola: se reintenta solo.
+        setPendientes(leerCola(partido.id));
         flash("ok", `${etiqueta(tipo)} · ${quien(jugador)} · sin señal, queda pendiente`);
       } else {
         // Lo rechazó una regla del acta (jugador descalificado, límite, etc.):
         // reintentarlo daría lo mismo, así que se deshace el pintado.
+        setPendientes(quitarDeCola(partido.id, clave));
         setEventos((prev) => prev.filter((e) => e.client_event_id !== clave));
         flash("err", getErrorMessage(err));
       }
     } finally {
       cambioLocal();
-      setBusy(false);
-      setSancionPara(null);
     }
   };
 
@@ -531,18 +576,34 @@ function PlanillaActiva({
   };
 
   const eliminarEvento = async (id: number) => {
+    if (borrandoId !== null) return; // doble toque: ya se está borrando uno
     const evento = eventos.find((e) => e.id === id);
     if (evento && evento.id < 0) return descartarPendiente(evento);
+    // Un roce al hacer scroll borraba un gol (también del otro planillero), sin vuelta atrás.
+    const jugador = todosJugadores.find((j) => j.id === evento?.jugador_id);
+    const ok = await confirmar({
+      titulo: "¿Eliminar este evento?",
+      mensaje: evento
+        ? `${TIPO_EVENTO_LABEL[evento.tipo]}${jugador ? ` de ${jugador.nombre}` : ""} al minuto ${evento.minuto}. Se borra también en el celular del otro planillero.`
+        : undefined,
+      confirmar: "Sí, eliminar",
+      tono: "danger",
+    });
+    if (!ok) return;
 
+    setBorrandoId(id);
     cambioLocal();
     try {
       const res = await eventosApi.remove(id);
       setPartido(res.partido);
       cambioLocal();
-      setEventos((prev) => prev.filter((e) => e.id !== id));
-      flash("ok", "Evento eliminado");
+      setEventos((prev) => prev.filter((e) => e.id !== id && e.id !== res.deleted_tambien));
+      flash("ok", res.deleted_tambien ? "Se eliminó la exclusión y su descalificación" : "Evento eliminado");
     } catch (err) {
       flash("err", getErrorMessage(err));
+    }
+    finally {
+      setBorrandoId(null);
     }
   };
 
@@ -560,8 +621,8 @@ function PlanillaActiva({
     try {
       const res = await eventosApi.deshacer(partido.id);
       setPartido(res.partido);
-      setEventos((prev) => prev.filter((e) => e.id !== res.deleted));
-      flash("ok", "Se deshizo el último evento");
+      setEventos((prev) => prev.filter((e) => e.id !== res.deleted && e.id !== res.deleted_tambien));
+      flash("ok", res.deleted_tambien ? "Se deshizo la exclusión y su descalificación" : "Se deshizo el último evento");
     } catch (err) {
       flash("err", getErrorMessage(err));
     } finally {
@@ -677,7 +738,21 @@ function PlanillaActiva({
   return (
     <div className="space-y-4 pb-6">
       <button
-        onClick={onVolver}
+        onClick={async () => {
+          // Lo pendiente se sigue enviando desde «Tu mesa», pero conviene que el
+          // planillero lo sepa antes de salir (y no cierre el partido en el otro celular).
+          const sinEnviar = leerCola(partido.id).filter((e) => !e.rechazado).length;
+          if (
+            sinEnviar > 0 &&
+            !(await confirmar({
+              titulo: "Hay eventos sin enviar",
+              mensaje: `${sinEnviar === 1 ? "Queda 1 evento" : `Quedan ${sinEnviar} eventos`} de este partido sin llegar al servidor. Se siguen enviando solos desde «Tu mesa» cuando haya señal, pero no cierres el partido hasta que lleguen.`,
+              confirmar: "Salir igual",
+            }))
+          )
+            return;
+          onVolver();
+        }}
         className="text-sm font-semibold text-gold-dark hover:underline"
       >
         ← Cambiar de partido
@@ -876,6 +951,7 @@ function PlanillaActiva({
             (e): e is NonNullable<typeof e> => Boolean(e),
           )}
           onDelete={eliminarEvento}
+          deletingId={borrandoId}
         />
       </div>
 
