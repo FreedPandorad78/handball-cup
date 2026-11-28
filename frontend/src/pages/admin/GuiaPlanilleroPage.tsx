@@ -66,9 +66,9 @@ export function GuiaPlanilleroPage() {
           <Paso numero={3} titulo="Revisa los planteles">
             <p>
               Al abrir la planilla, confirma que los jugadores en pantalla son los que están en cancha.
-              Un jugador sin número aparece como «s/n» y se reconoce por el nombre. Si falta alguien,{" "}
-              <strong>avisa al organizador</strong>: con el partido en juego no se cambian números ni
-              jugadores.
+              Si un jugador no tiene número o tiene otro en la camiseta, corrígelo en{" "}
+              <Tecla>Números de camiseta</Tecla> (más abajo en la planilla); los goles ya anotados no se
+              pierden. Si falta un jugador, <strong>avisa al organizador</strong>.
             </p>
           </Paso>
         </ol>

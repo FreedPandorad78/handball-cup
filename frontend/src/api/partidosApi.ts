@@ -1,5 +1,5 @@
 import { client, unwrap } from "./client";
-import type {
+import type { Jugador,
   Categoria,
   EstadoPartido,
   Evento,
@@ -66,6 +66,12 @@ export const partidosApi = {
   },
 
   // Flujo de estado / cronómetro del acta.
+  /** La mesa pone o corrige números de camiseta de los jugadores del partido. */
+  async camisetas(id: number, jugadores: { id: number; numero_camiseta: number | null }[]): Promise<Jugador[]> {
+    const res = await client.put<{ data: Jugador[] }>(`/partidos/${id}/camisetas`, { jugadores });
+    return unwrap(res.data);
+  },
+
   async iniciar(id: number): Promise<Partido> {
     const res = await client.post<{ data: Partido }>(`/partidos/${id}/iniciar`);
     return unwrap(res.data);

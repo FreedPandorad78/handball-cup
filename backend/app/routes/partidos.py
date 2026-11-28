@@ -18,7 +18,7 @@ from app.utils.auth import (
     planillero_actual_id,
     role_required,
 )
-from app.utils.errors import APIError, ValidationError
+from app.utils.errors import APIError, ConflictError, ValidationError
 from app.utils.responses import success
 
 partidos_bp = Blueprint("partidos", __name__)
@@ -185,3 +185,22 @@ def detalle(partido_id):
     return success(
         partido_service.get_detalle(partido_id, public=not es_gestion())
     )
+
+
+@partidos_bp.put("/partidos/<int:partido_id>/camisetas")
+@role_required(*ROLES_PLANILLA)
+def camisetas_del_partido(partido_id):
+    """`{jugadores: [{id, numero_camiseta|null}]}`: la mesa pone o corrige los
+    números de los jugadores de ESTE partido (los ve en cancha). Antes o durante
+    el partido; con el acta cerrada, no."""
+    from app.schemas.inscripcion_schema import validate_camisetas
+    from app.services import jugador_service
+
+    partido = partido_service.get_partido_autorizado(partido_id)
+    if partido.esta_finalizado:
+        raise ConflictError("El acta ya está cerrada: los números se corrigen en Jugadores.")
+    cambios = validate_camisetas(request.get_json(silent=True))
+    return success(
+        jugador_service.actualizar_camisetas([partido.equipo_local_id, partido.equipo_visitante_id], cambios)
+    )
+

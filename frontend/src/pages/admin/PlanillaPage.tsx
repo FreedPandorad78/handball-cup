@@ -25,6 +25,7 @@ import { usePanelRutas } from "../../hooks/usePanelRutas";
 import { camiseta, textoSobre } from "../../lib/format";
 import { MarcaEvento } from "../../components/handball/MarcaEvento";
 import { PlanillaInicio } from "./PlanillaInicio";
+import { NumerosMesa } from "../../components/planilla/NumerosMesa";
 
 /** «#7» o, si todavía no tiene número, su nombre (un «#s/n» no dice quién fue). */
 function quien(jugador: { numero_camiseta: number | null; nombre: string }): string {
@@ -131,6 +132,8 @@ function PlanillaActiva({
   // viajaba el envío, hasta 15 s con mala señal, y los toques se perdían.)
   // OJO: los hooks van aquí arriba, antes de los «return» de carga.
   const ultimoToque = useRef<{ clave: string; t: number } | null>(null);
+  const [numerosAbierto, setNumerosAbierto] = useState(false);
+  const seccionNumeros = useRef<HTMLDivElement | null>(null);
   const [borrandoId, setBorrandoId] = useState<number | null>(null);
   const claveMinuto = `mhc_minuto_${partidoId}`;
   const [minuto, setMinutoEstado] = useState(() => {
@@ -318,6 +321,7 @@ function PlanillaActiva({
 
   const rosterLocal = inicial.data?.rosterLocal ?? [];
   const rosterVisitante = inicial.data?.rosterVisitante ?? [];
+  const sinNumero = [...rosterLocal, ...rosterVisitante].filter((j) => j.numero_camiseta == null).length;
   const arbitros = inicial.data?.arbitros ?? [];
   // Solo los activos, más los que ya estén en este partido (aunque los hayan
   // desactivado después): así el acta no pierde a quien de verdad pitó.
@@ -804,6 +808,23 @@ function PlanillaActiva({
         </div>
       </Card>
 
+      {/* Jugadores sin número: la mesa los puede completar aquí mismo. */}
+      {sinNumero > 0 && !numerosAbierto && (
+        <button
+          type="button"
+          onClick={() => {
+            setNumerosAbierto(true);
+            setTimeout(() => seccionNumeros.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+          }}
+          className="flex w-full items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-left text-sm text-amber-900"
+        >
+          <span>
+            {sinNumero === 1 ? "1 jugador sin número de camiseta." : `${sinNumero} jugadores sin número de camiseta.`}
+          </span>
+          <span className="shrink-0 font-semibold underline">Ponerlos</span>
+        </button>
+      )}
+
       {/* Etapa del partido: 1er tiempo / Descanso / 2do tiempo */}
       <div className="rounded-xl border border-navy/10 bg-white p-3 shadow-card">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -953,6 +974,31 @@ function PlanillaActiva({
           onDelete={eliminarEvento}
           deletingId={borrandoId}
         />
+      </div>
+
+      {/* Números de camiseta (la mesa los pone o corrige), colapsable */}
+      {/* scroll-margin: que al saltar aquí no quede tapado por la barra fija de la planilla. */}
+      <div ref={seccionNumeros} style={{ scrollMarginTop: "calc(var(--alto-cabecera, 4rem) + 20rem)" }}>
+        <Card className="p-4">
+          <button
+            onClick={() => setNumerosAbierto((v) => !v)}
+            className="flex w-full items-center justify-between text-left"
+            aria-expanded={numerosAbierto}
+          >
+            <span className="heading text-lg text-navy">Números de camiseta</span>
+            <span className="text-navy/50">{numerosAbierto ? "▲" : "▼"}</span>
+          </button>
+          {numerosAbierto && (
+            <NumerosMesa
+              partidoId={partido.id}
+              equipos={[
+                { nombre: partido.equipo_local?.nombre ?? "Local", jugadores: rosterLocal },
+                { nombre: partido.equipo_visitante?.nombre ?? "Visitante", jugadores: rosterVisitante },
+              ]}
+              onGuardado={() => inicial.refrescar()}
+            />
+          )}
+        </Card>
       </div>
 
       {/* Cierre del acta (árbitros + finalizar), colapsable */}

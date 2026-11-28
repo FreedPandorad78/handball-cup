@@ -122,6 +122,7 @@ MATRIZ = {
     ("POST", "/partidos/<int:partido_id>/finalizar"): PLA,
     ("POST", "/partidos/<int:partido_id>/planilleros"): GES,
     ("POST", "/partidos/<int:partido_id>/reabrir"): ADM,
+    ("PUT", "/partidos/<int:partido_id>/camisetas"): PLA,  # la mesa pone números a los «s/n»
     ("GET", "/planilleros"): GES,  # para asignar la mesa; manejarlos es solo del admin
     ("POST", "/planilleros"): ADM,
     ("PUT", "/planilleros/<int:planillero_id>"): ADM,

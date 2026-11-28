@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
+
+const m = vi.hoisted(() => ({ camisetas: vi.fn(async () => []) }));
 
 // Prueba de humo de la planilla (2026-11-28): un cambio dejó dos hooks después
 // de los «return» de carga y la planilla se caía apenas cargaba el partido.
@@ -18,7 +20,11 @@ const partido = {
 const evento = { id: 50, partido_id: 1, jugador_id: 10, equipo_id: 1, tipo: "GOL", minuto: 5, tiempo: "PRIMER_TIEMPO", orden_en_equipo: 1, client_event_id: "x", created_at: null };
 
 vi.mock("../../api/partidosApi", () => ({
-  partidosApi: { acta: vi.fn(async () => ({ partido, eventos: [evento], tiempos_muertos: [] })), list: vi.fn(async () => []) },
+  partidosApi: {
+    acta: vi.fn(async () => ({ partido, eventos: [evento], tiempos_muertos: [] })),
+    list: vi.fn(async () => []),
+    camisetas: m.camisetas,
+  },
   tiemposMuertosApi: { create: vi.fn() },
 }));
 vi.mock("../../api/jugadoresApi", () => ({
@@ -52,4 +58,21 @@ describe("PlanillaPage (humo)", () => {
     await user.click(screen.getByRole("button", { name: /Eliminar evento al minuto 5/ }));
     expect(await screen.findByRole("dialog")).toHaveTextContent("Gol de Andrés Soto al minuto 5");
   });
+
+  it("avisa los jugadores sin número y la mesa se los pone", async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={["/staff/planilla?partido=1"]}>
+        <Routes>
+          <Route path="/staff/planilla" element={<PlanillaPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await user.click(await screen.findByRole("button", { name: /1 jugador sin número de camiseta/ }));
+    const campo = await screen.findByLabelText("Carlos Peña");
+    await user.type(campo, "8");
+    await user.click(screen.getByRole("button", { name: "Guardar números (1)" }));
+    await waitFor(() => expect(m.camisetas).toHaveBeenCalledWith(1, [{ id: 20, numero_camiseta: 8 }]));
+  });
 });
+
