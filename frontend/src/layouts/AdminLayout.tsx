@@ -19,6 +19,7 @@ const NAV: { to: string; label: string; soloAdmin?: boolean; grupo: number }[] =
   { to: "/admin/fixture", label: "Fixture", grupo: 2 },
   { to: "/admin/partidos", label: "Partidos", grupo: 2 },
   { to: "/admin/planilla", label: "Planilla", grupo: 2 },
+  { to: "/admin/arbitros", label: "Árbitros", grupo: 2 },
   { to: "/admin/reportes", label: "Reportes", grupo: 2 },
   { to: "/admin/agenda", label: "Agenda", grupo: 3 },
   { to: "/admin/transmisiones", label: "Transmisiones", grupo: 3 },

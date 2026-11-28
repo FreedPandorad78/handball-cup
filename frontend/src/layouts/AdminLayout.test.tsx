@@ -57,3 +57,11 @@ describe("AdminLayout · Datos del torneo", () => {
     expect(screen.queryByRole("link", { name: "Datos del torneo" })).not.toBeInTheDocument();
   });
 });
+
+describe("AdminLayout · Árbitros", () => {
+  it("el organizador ve «Árbitros» en el menú", () => {
+    sesion.role = "ORGANIZADOR";
+    menu();
+    expect(screen.getByRole("link", { name: "Árbitros" })).toHaveAttribute("href", "/admin/arbitros");
+  });
+});

@@ -7,6 +7,20 @@ export const arbitrosApi = {
     return unwrap(res.data);
   },
 
+  async crear(nombre: string): Promise<Arbitro> {
+    const res = await client.post<{ data: Arbitro }>("/arbitros", { nombre });
+    return unwrap(res.data);
+  },
+
+  async actualizar(id: number, cambios: { nombre?: string; activo?: boolean }): Promise<Arbitro> {
+    const res = await client.put<{ data: Arbitro }>(`/arbitros/${id}`, cambios);
+    return unwrap(res.data);
+  },
+
+  async borrar(id: number): Promise<void> {
+    await client.delete(`/arbitros/${id}`);
+  },
+
   async asignar(partidoId: number, arbitroIds: number[]): Promise<Partido> {
     const res = await client.post<{ data: Partido }>(
       `/partidos/${partidoId}/arbitros`,

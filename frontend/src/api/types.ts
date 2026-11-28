@@ -65,6 +65,10 @@ export type Tiempo = "PRIMER_TIEMPO" | "SEGUNDO_TIEMPO";
 export interface Arbitro {
   id: number;
   nombre: string;
+  /** Inactivo = ya no se ofrece para partidos nuevos (sigue en sus actas). */
+  activo?: boolean;
+  /** Partidos en los que pitó (solo en la lista de árbitros). */
+  partidos?: number;
 }
 
 /** Los dos puestos de la mesa de control de un partido. */

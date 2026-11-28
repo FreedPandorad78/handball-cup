@@ -45,6 +45,9 @@ MATRIZ = {
     ("PUT", "/agenda/actividades/<int:actividad_id>"): GES,
     ("DELETE", "/agenda/actividades/<int:actividad_id>"): GES,
     ("GET", "/arbitros"): PUB,  # los nombres de los árbitros salen en el detalle público
+    ("POST", "/arbitros"): GES,
+    ("PUT", "/arbitros/<int:arbitro_id>"): GES,
+    ("DELETE", "/arbitros/<int:arbitro_id>"): GES,
     ("POST", "/auth/login"): PUB,
     ("GET", "/equipos"): PUB,
     ("GET", "/equipos/elegibles"): PUB,
@@ -139,7 +142,7 @@ MATRIZ = {
 
 def _url(regla):
     url = regla
-    for nombre in ("actividad_id", "equipo_id", "evento_id", "foto_id", "inscripcion_id",
+    for nombre in ("actividad_id", "arbitro_id", "equipo_id", "evento_id", "foto_id", "inscripcion_id",
                    "persona_id", "jugador_id", "partido_id", "planillero_id",
                    "transmision_id", "usuario_id"):
         url = url.replace(f"<int:{nombre}>", str(N))

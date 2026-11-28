@@ -70,6 +70,7 @@ const TransmisionesAdminPage = lazy(() =>
     default: m.TransmisionesAdminPage,
   })),
 );
+const ArbitrosAdminPage = lazy(() => import("../pages/admin/ArbitrosAdminPage").then((m) => ({ default: m.ArbitrosAdminPage })));
 const GaleriaAdminPage = lazy(() =>
   import("../pages/admin/GaleriaAdminPage").then((m) => ({ default: m.GaleriaAdminPage })),
 );
@@ -252,6 +253,7 @@ export function AppRouter() {
             <Route path="fixture" element={<FixtureAdminPage />} />
             <Route path="planilla" element={<PlanillaPage />} />
             <Route path="transmisiones" element={<TransmisionesAdminPage />} />
+            <Route path="arbitros" element={<ArbitrosAdminPage />} />
             <Route path="galeria" element={<GaleriaAdminPage />} />
             <Route path="agenda" element={<ActividadesAdminPage />} />
             <Route path="inscripciones" element={<InscripcionesAdminPage />} />

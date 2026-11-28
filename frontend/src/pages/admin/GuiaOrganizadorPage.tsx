@@ -164,11 +164,16 @@ export function GuiaOrganizadorPage() {
               En <Ir to="/admin/partidos">Partidos</Ir> toca <Tecla>Mesa</Tecla> y elige al anotador y
               al cronometrista. Cada planillero solo ve los partidos de su mesa.
             </p>
+            <p>
+              Revisa también la lista de <Ir to="/admin/arbitros">Árbitros</Ir>: para cerrar cada acta la
+              mesa elige 2. Agrega los que falten y desactiva los que ya no estén.
+            </p>
           </Paso>
           <Paso numero={3} titulo="Inicia el partido">
             <p>
-              Cuando los equipos estén en cancha toca <Tecla>Iniciar</Tecla>. Desde ese momento la mesa
-              lo planilla en su celular o tablet y el público lo ve «En vivo».
+              Cuando los equipos estén en cancha, la mesa toca <Tecla>Iniciar partido</Tecla> en «Tu
+              mesa» (o tú en Partidos). Desde ese momento lo planilla en su celular o tablet y el público
+              lo ve «En vivo».
             </p>
           </Paso>
           <Paso numero={4} titulo="Cambios de último momento">

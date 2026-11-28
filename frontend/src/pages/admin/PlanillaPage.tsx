@@ -291,6 +291,12 @@ function PlanillaActiva({
   const rosterLocal = inicial.data?.rosterLocal ?? [];
   const rosterVisitante = inicial.data?.rosterVisitante ?? [];
   const arbitros = inicial.data?.arbitros ?? [];
+  // Solo los activos, más los que ya estén en este partido (aunque los hayan
+  // desactivado después): así el acta no pierde a quien de verdad pitó.
+  const asignados = new Set((partido?.arbitros ?? []).map((a) => a.id));
+  const arbitrosOfrecidos = arbitros
+    .filter((a) => a.activo !== false || asignados.has(a.id))
+    .map((a) => ({ value: String(a.id), label: a.nombre }));
   const todosJugadores = [...rosterLocal, ...rosterVisitante];
 
   const flash = (tone: "ok" | "err", msg: string) => {
@@ -891,20 +897,14 @@ function PlanillaActiva({
                 value={arbitro1}
                 onChange={(e) => setArbitro1(e.target.value)}
                 placeholder="Selecciona…"
-                options={arbitros.map((a) => ({
-                  value: String(a.id),
-                  label: a.nombre,
-                }))}
+                options={arbitrosOfrecidos}
               />
               <Select
                 label="Árbitro 2"
                 value={arbitro2}
                 onChange={(e) => setArbitro2(e.target.value)}
                 placeholder="Selecciona…"
-                options={arbitros.map((a) => ({
-                  value: String(a.id),
-                  label: a.nombre,
-                }))}
+                options={arbitrosOfrecidos}
               />
             </div>
             <Button variant="outline" size="sm" onClick={guardarArbitros} disabled={busy}>
