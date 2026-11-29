@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { equiposApi, type EquipoInput } from "../../api/equiposApi";
 import { getErrorMessage } from "../../api/client";
 import type { Categoria, Equipo } from "../../api/types";
@@ -17,6 +17,10 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { TeamCrest } from "../../components/handball/TeamCrest";
 import { useDialogo } from "../../components/ui/useDialogo";
 
+/** Texto sin tildes y en minúsculas, para buscar "itagui" y encontrar "ITAGÜÍ". */
+const normalizar = (t: string) =>
+  t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
 const VACIO: EquipoInput = {
   nombre: "",
   categoria: "CADETE_MASCULINO",
@@ -33,6 +37,23 @@ export function EquiposAdminPage() {
   const [form, setForm] = useState<EquipoInput>(VACIO);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [busqueda, setBusqueda] = useState("");
+  const [filtroCategoria, setFiltroCategoria] = useState<Categoria | "">("");
+
+  const todos = data ?? [];
+  const visibles = useMemo(() => {
+    const q = normalizar(busqueda.trim());
+    return todos.filter(
+      (e) =>
+        (!filtroCategoria || e.categoria === filtroCategoria) &&
+        (!q || normalizar(e.nombre).includes(q)),
+    );
+  }, [todos, busqueda, filtroCategoria]);
+  const hayFiltros = Boolean(busqueda.trim() || filtroCategoria);
+  const limpiarFiltros = () => {
+    setBusqueda("");
+    setFiltroCategoria("");
+  };
 
   const abrirNuevo = () => {
     setEditando(null);
@@ -106,6 +127,39 @@ export function EquiposAdminPage() {
 
       <Alert alert={alert} onDismiss={() => setAlert(null)} />
 
+      {todos.length > 0 && (
+        <Card className="p-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Input
+              label="Buscar equipo"
+              value={busqueda}
+              onChange={(e) => setBusqueda(e.target.value)}
+              placeholder="Ej: Itagüí"
+              type="search"
+            />
+            <Select
+              label="Categoría"
+              value={filtroCategoria}
+              onChange={(e) => setFiltroCategoria(e.target.value as Categoria | "")}
+              placeholder="Todas"
+              options={CATEGORIAS.map((c) => ({ value: c, label: CATEGORIA_LABEL[c] }))}
+            />
+          </div>
+          <div className="mt-2 flex items-center justify-between gap-2 text-xs text-navy/60">
+            <span aria-live="polite">
+              {hayFiltros
+                ? `Mostrando ${visibles.length} de ${todos.length} equipos`
+                : `${todos.length} equipos`}
+            </span>
+            {hayFiltros && (
+              <Button variant="ghost" size="sm" onClick={limpiarFiltros}>
+                Limpiar filtros
+              </Button>
+            )}
+          </div>
+        </Card>
+      )}
+
       {loading ? (
         <LoadingState />
       ) : error ? (
@@ -116,9 +170,19 @@ export function EquiposAdminPage() {
           message="Crea el primer equipo del torneo."
           action={<Button onClick={abrirNuevo}>+ Nuevo equipo</Button>}
         />
+      ) : visibles.length === 0 ? (
+        <EmptyState
+          title="Ningún equipo coincide"
+          message="Prueba con otro nombre o limpia los filtros para ver todos."
+          action={
+            <Button variant="outline" onClick={limpiarFiltros}>
+              Limpiar filtros
+            </Button>
+          }
+        />
       ) : (
         <div className="space-y-2">
-          {data.map((equipo) => (
+          {visibles.map((equipo) => (
             <Card
               key={equipo.id}
               className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center"
@@ -134,7 +198,7 @@ export function EquiposAdminPage() {
                     {equipo.nombre}
                   </p>
                   <p className="text-xs text-navy/60">
-                    {CATEGORIA_LABEL[equipo.categoria]}
+                    {CATEGORIA_LABEL[equipo.categoria]} · Grupo {equipo.grupo}
                   </p>
                 </div>
               </div>
@@ -172,6 +236,7 @@ export function EquiposAdminPage() {
           )}
           <Input
             label="Nombre"
+            maxLength={100}
             value={form.nombre}
             onChange={(e) => setForm({ ...form, nombre: e.target.value })}
             required
@@ -188,6 +253,7 @@ export function EquiposAdminPage() {
             <div className="w-24">
               <Input
                 label="Grupo"
+                maxLength={10}
                 value={form.grupo ?? "A"}
                 onChange={(e) => setForm({ ...form, grupo: e.target.value })}
                 placeholder="A"

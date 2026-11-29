@@ -3,7 +3,7 @@ from flask import Blueprint, request
 from app.schemas import equipo_schema
 from app.schemas.equipo_schema import CATEGORIAS_VALIDAS
 from app.services import equipo_service
-from app.utils.auth import ROL_ADMIN, role_required
+from app.utils.auth import ROLES_GESTION, role_required
 from app.utils.errors import ValidationError
 from app.utils.responses import success
 
@@ -73,21 +73,21 @@ def obtener_equipo(equipo_id):
 
 
 @equipos_bp.post("/equipos")
-@role_required(ROL_ADMIN)
+@role_required(*ROLES_GESTION)
 def crear_equipo():
     data = equipo_schema.validate_create(request.get_json(silent=True))
     return success(equipo_service.create_equipo(data), status_code=201)
 
 
 @equipos_bp.put("/equipos/<int:equipo_id>")
-@role_required(ROL_ADMIN)
+@role_required(*ROLES_GESTION)
 def actualizar_equipo(equipo_id):
     data = equipo_schema.validate_update(request.get_json(silent=True))
     return success(equipo_service.update_equipo(equipo_id, data))
 
 
 @equipos_bp.delete("/equipos/<int:equipo_id>")
-@role_required(ROL_ADMIN)
+@role_required(*ROLES_GESTION)
 def eliminar_equipo(equipo_id):
     equipo_service.delete_equipo(equipo_id)
     return success({"deleted": equipo_id})

@@ -5,14 +5,14 @@ import { getErrorMessage } from "../../api/client";
 import { Button } from "../../components/ui/Button";
 import { Input } from "../../components/ui/Input";
 import { LOGO_MHC } from "../../lib/marca";
-
+import { destinoTrasLogin } from "../../lib/roles";
 
 interface LocationState {
   from?: { pathname: string };
 }
 
 export function LoginPage() {
-  const { login, isAuthenticated, isAdmin, initializing } = useAuth();
+  const { login, isAuthenticated, role, initializing } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [username, setUsername] = useState("");
@@ -24,7 +24,7 @@ export function LoginPage() {
 
   // Ya autenticado: redirige según rol.
   if (!initializing && isAuthenticated) {
-    return <Navigate to={isAdmin ? from ?? "/admin/dashboard" : "/staff/planilla"} replace />;
+    return <Navigate to={destinoTrasLogin(role, from)} replace />;
   }
 
   const handleSubmit = async (e: FormEvent) => {
@@ -33,10 +33,7 @@ export function LoginPage() {
     setSubmitting(true);
     try {
       const rol = await login(username.trim(), password);
-      // ADMIN -> dashboard (o destino previo); PLANILLERO -> su planilla.
-      const destino =
-        rol === "ADMIN" ? from ?? "/admin/dashboard" : "/staff/planilla";
-      navigate(destino, { replace: true });
+      navigate(destinoTrasLogin(rol, from), { replace: true });
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -49,9 +46,9 @@ export function LoginPage() {
       <div className="w-full max-w-sm">
         <div className="mb-6 flex flex-col items-center text-center">
           <img src={LOGO_MHC} alt="Medellín Handball Cup" className="h-16 w-auto" />
-          <h1 className="heading mt-3 text-3xl text-cream">Ingreso staff</h1>
+          <h1 className="heading mt-3 text-3xl text-cream">Entrar</h1>
           <p className="text-sm text-cream/60">
-            Administración y planilleros · Medellín Handball Cup
+            Organización, planilleros y entrenadores · Medellín Handball Cup
           </p>
         </div>
 
@@ -68,7 +65,7 @@ export function LoginPage() {
             </div>
           )}
           <Input
-            label="Usuario"
+            label="Usuario o correo"
             value={username}
             onChange={(e) => setUsername(e.target.value)}
             autoComplete="username"
@@ -85,6 +82,12 @@ export function LoginPage() {
           <Button type="submit" loading={submitting} className="w-full">
             Ingresar
           </Button>
+          <p className="text-center text-sm text-navy/70">
+            ¿Eres entrenador y no tienes cuenta?{" "}
+            <Link to="/inscripcion" className="font-semibold text-navy underline">
+              Inscribe tu equipo
+            </Link>
+          </p>
           <Link
             to="/"
             className="block text-center text-xs text-navy/60 hover:text-gold-dark"

@@ -16,6 +16,7 @@ import { LoadingState } from "../../components/ui/LoadingState";
 import { ErrorState } from "../../components/ui/ErrorState";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { useDialogo } from "../../components/ui/useDialogo";
+import { camiseta } from "../../lib/format";
 
 interface FormState {
   nombre: string;
@@ -63,7 +64,7 @@ export function JugadoresAdminPage() {
     setEditando(j);
     setForm({
       nombre: j.nombre,
-      numero_camiseta: String(j.numero_camiseta),
+      numero_camiseta: j.numero_camiseta == null ? "" : String(j.numero_camiseta),
       equipo_id: String(j.equipo_id),
       foto_url: j.foto_url ?? "",
     });
@@ -75,14 +76,15 @@ export function JugadoresAdminPage() {
     e.preventDefault();
     setFormError(null);
 
-    const numero = Number(form.numero_camiseta);
+    // Vacío = sin número («s/n»): en balonmano el número se pone o cambia después.
+    const numero = form.numero_camiseta.trim() === "" ? null : Number(form.numero_camiseta);
     const equipoId = Number(form.equipo_id);
     if (!form.equipo_id) {
       setFormError("Selecciona un equipo.");
       return;
     }
-    if (!Number.isInteger(numero) || numero <= 0) {
-      setFormError("El número de camiseta debe ser un entero positivo.");
+    if (numero !== null && (!Number.isInteger(numero) || numero <= 0)) {
+      setFormError("El número de camiseta debe ser un entero positivo, o déjalo vacío.");
       return;
     }
 
@@ -180,7 +182,7 @@ export function JugadoresAdminPage() {
             >
               <div className="flex min-w-0 flex-1 items-center gap-3">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-gold/20 font-display text-navy">
-                  {j.numero_camiseta}
+                  {camiseta(j.numero_camiseta)}
                 </span>
                 <div className="min-w-0">
                   <p className="truncate font-semibold text-navy">{j.nombre}</p>
@@ -216,20 +218,20 @@ export function JugadoresAdminPage() {
           )}
           <Input
             label="Nombre"
+            maxLength={150}
             value={form.nombre}
             onChange={(e) => setForm({ ...form, nombre: e.target.value })}
             required
           />
           <div className="grid grid-cols-2 gap-3">
             <Input
-              label="N.º camiseta"
+              label="N.º camiseta (opcional)"
               type="number"
               min={1}
               value={form.numero_camiseta}
               onChange={(e) =>
                 setForm({ ...form, numero_camiseta: e.target.value })
               }
-              required
             />
             <Select
               label="Equipo"

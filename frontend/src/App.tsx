@@ -1,4 +1,5 @@
 import { AuthProvider } from "./context/AuthContext";
+import { SitioProvider } from "./context/SitioContext";
 import { AppRouter } from "./router/AppRouter";
 import { ErrorBoundary } from "./components/ui/ErrorBoundary";
 
@@ -9,7 +10,9 @@ export default function App() {
     // boundary por ruta, que se rearma al navegar.
     <ErrorBoundary>
       <AuthProvider>
-        <AppRouter />
+        <SitioProvider>
+          <AppRouter />
+        </SitioProvider>
       </AuthProvider>
     </ErrorBoundary>
   );

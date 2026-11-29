@@ -9,7 +9,7 @@ import type {
 } from "../../api/types";
 import { CATEGORIA_LABEL, TIPO_EVENTO_LABEL } from "../../api/types";
 import { useAsync } from "../../hooks/useAsync";
-import { formatFechaLarga, palabraMasLarga } from "../../lib/format";
+import { camiseta, formatFechaLarga, palabraMasLarga } from "../../lib/format";
 import { Card } from "../../components/ui/Card";
 import { EstadoBadge } from "../../components/ui/Badge";
 import { LoadingState } from "../../components/ui/LoadingState";
@@ -17,13 +17,8 @@ import { ErrorState } from "../../components/ui/ErrorState";
 import { TeamCrest } from "../../components/handball/TeamCrest";
 import { useAutoRefresco } from "../../hooks/useAutoRefresco";
 import { faseLabel } from "../../lib/fases";
+import { MarcaEvento } from "../../components/handball/MarcaEvento";
 
-const ICONO_EVENTO: Record<string, string> = {
-  GOL: "⚽",
-  TARJETA_AMARILLA: "🟨",
-  EXCLUSION_2MIN: "⏱️",
-  TARJETA_ROJA: "🟥",
-};
 
 // Rutas desde las que se puede llegar al detalle. Si se entra por enlace
 // directo (sin estado de navegación) se vuelve al fixture, como antes.
@@ -115,7 +110,7 @@ export function PartidoDetallePage() {
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 bg-navy/90 px-5 py-2 text-xs text-cream/70">
             <span className="uppercase tracking-wide text-gold">Árbitros:</span>
             {d.encabezado.arbitros.map((a) => (
-              <span key={a.id}>{a.nombre}</span>
+              <span translate="no" key={a.id}>{a.nombre}</span>
             ))}
           </div>
         )}
@@ -131,15 +126,15 @@ export function PartidoDetallePage() {
           />
           <div className="flex flex-col items-center px-1">
             {d.marcador.visible && d.marcador.final ? (
-              <span className="heading text-4xl leading-none text-navy sm:text-5xl">
+              <span translate="no" className="heading text-4xl leading-none text-navy sm:text-5xl">
                 {d.marcador.final.local}
                 <span className="mx-1 text-navy/30 sm:mx-2">:</span>
                 {d.marcador.final.visitante}
               </span>
             ) : (
-              <span className="heading text-3xl leading-none text-navy/70">
-                {d.encabezado.hora ?? "VS"}
-              </span>
+              // La hora ya está en la franja de arriba: aquí va «VS», como en
+              // las tarjetas del fixture (antes la hora salía dos veces).
+              <span className="heading text-3xl leading-none text-navy/40">VS</span>
             )}
             <div className="mt-2">
               <EstadoBadge estado={d.estado} />
@@ -237,7 +232,7 @@ function TeamLado({
       <TeamCrest nombre={nombre} logoUrl={logoUrl} color={color} size="lg" />
       {/* Palabras largas («CONQUISTADORES») con letra más chica en el celular,
           para no partirlas a la mitad. */}
-      <span
+      <span translate="no"
         className={`max-w-full break-words font-semibold leading-tight text-navy sm:text-sm ${
           largo >= 14
             ? "text-[10px]"
@@ -269,14 +264,14 @@ function TotalesMitad({
   align: "left" | "right";
 }) {
   const items = [
-    { icon: "🟨", label: "Amonest.", value: totales.amonestaciones },
-    { icon: "⏱2", label: "Exclus.", value: totales.exclusiones_2min },
-    { icon: "🟥", label: "Descal.", value: totales.descalificaciones },
-    { icon: "⚽", label: "Goles", value: totales.goles },
-  ];
+    { tipo: "TARJETA_AMARILLA", label: "Amonest.", value: totales.amonestaciones },
+    { tipo: "EXCLUSION_2MIN", label: "Exclus.", value: totales.exclusiones_2min },
+    { tipo: "TARJETA_ROJA", label: "Descal.", value: totales.descalificaciones },
+    { tipo: "GOL", label: "Goles", value: totales.goles },
+  ] as const;
   return (
     <div className={align === "left" ? "pb-3 sm:pb-0 sm:pr-3" : "pt-3 sm:pt-0 sm:pl-3"}>
-      <p
+      <p translate="no"
         className={`mb-2 truncate text-xs font-semibold uppercase text-navy/50 ${
           align === "right" ? "sm:text-right" : ""
         }`}
@@ -286,8 +281,8 @@ function TotalesMitad({
       <div className="grid grid-cols-4 gap-1">
         {items.map((it) => (
           <div key={it.label} className="text-center">
-            <div className="text-sm" aria-hidden="true">
-              {it.icon}
+            <div className="flex h-5 items-center justify-center">
+              <MarcaEvento tipo={it.tipo} />
             </div>
             <div className="heading text-2xl text-navy">{it.value}</div>
             <div className="break-words text-[11px] uppercase leading-tight text-navy/50">
@@ -341,7 +336,7 @@ function EstadisticasJugadores({ detalle }: { detalle: PartidoDetalle }) {
           const eq = t === "local" ? detalle.equipos.local : detalle.equipos.visitante;
           const active = tab === t;
           return (
-            <button
+            <button translate="no"
               key={t}
               onClick={() => setTab(t)}
               aria-pressed={active}
@@ -361,10 +356,10 @@ function EstadisticasJugadores({ detalle }: { detalle: PartidoDetalle }) {
             <tr className="border-b border-navy/10 bg-cream/60 text-xs uppercase text-navy/50">
               <th className="w-9 py-2 text-center font-semibold">#</th>
               <th className="py-2 pl-1 text-left font-semibold">Jugador</th>
-              <th className="w-9 py-2 text-center font-semibold" scope="col" abbr="Amonestaciones" title="Amonestaciones">A</th>
-              <th className="w-9 py-2 text-center font-semibold" scope="col" abbr="Exclusiones de 2 minutos" title="Exclusiones de 2 minutos">2'</th>
-              <th className="w-9 py-2 text-center font-semibold" scope="col" abbr="Descalificaciones" title="Descalificaciones">D</th>
-              <th className="w-9 py-2 text-center font-semibold" scope="col" abbr="Goles" title="Goles">⚽</th>
+              <th className="w-9 py-2 text-center font-semibold" scope="col" abbr="Amonestaciones" title="Amonestaciones"><span translate="no">A</span></th>
+              <th className="w-9 py-2 text-center font-semibold" scope="col" abbr="Exclusiones de 2 minutos" title="Exclusiones de 2 minutos"><span translate="no">2'</span></th>
+              <th className="w-9 py-2 text-center font-semibold" scope="col" abbr="Descalificaciones" title="Descalificaciones"><span translate="no">D</span></th>
+              <th className="w-9 py-2 text-center font-semibold" scope="col" abbr="Goles" title="Goles"><span translate="no">G</span></th>
             </tr>
           </thead>
           <tbody>
@@ -372,7 +367,7 @@ function EstadisticasJugadores({ detalle }: { detalle: PartidoDetalle }) {
               <tr className="border-b border-navy/10 bg-gold/10 text-navy">
                 <td />
                 <td className="py-1.5 pl-1 text-xs font-bold uppercase text-navy/60">
-                  Totales · {equipo.nombre}
+                  Totales · <span translate="no">{equipo.nombre}</span>
                 </td>
                 <Num v={totales.amonestaciones} bold />
                 <Num v={totales.exclusiones_2min} bold />
@@ -387,9 +382,9 @@ function EstadisticasJugadores({ detalle }: { detalle: PartidoDetalle }) {
                     f.descalificado ? "text-red-600" : "text-navy/60"
                   }`}
                 >
-                  {f.numero_camiseta}
+                  {camiseta(f.numero_camiseta)}
                 </td>
-                <td
+                <td translate="no"
                   className={`truncate py-2 pl-1 ${
                     f.descalificado
                       ? "text-navy/50 line-through"
@@ -414,7 +409,7 @@ function EstadisticasJugadores({ detalle }: { detalle: PartidoDetalle }) {
         <strong className="font-semibold text-navy/70">A</strong> amonestaciones ·{" "}
         <strong className="font-semibold text-navy/70">2'</strong> exclusiones de
         2 minutos · <strong className="font-semibold text-navy/70">D</strong>{" "}
-        descalificaciones · <span aria-hidden="true">⚽</span> goles
+        descalificaciones · <strong className="font-semibold text-navy/70">G</strong> goles
       </p>
     </section>
   );
@@ -471,19 +466,15 @@ function TimelineDetalle({ detalle }: { detalle: PartidoDetalle }) {
         }`}
       >
         {esLocal && (
-          <span className="line-clamp-2 min-w-0 break-words text-sm leading-tight text-navy">
+          <span translate={e.jugador_nombre ? "no" : undefined} className="line-clamp-2 min-w-0 break-words text-sm leading-tight text-navy">
             {e.jugador_nombre ?? TIPO_EVENTO_LABEL[e.tipo]}
           </span>
         )}
-        <span
-          className="shrink-0 text-base leading-none"
-          title={TIPO_EVENTO_LABEL[e.tipo]}
-          aria-hidden="true"
-        >
-          {ICONO_EVENTO[e.tipo]}
+        <span className="shrink-0" title={TIPO_EVENTO_LABEL[e.tipo]}>
+          <MarcaEvento tipo={e.tipo} />
         </span>
         {!esLocal && (
-          <span className="line-clamp-2 min-w-0 break-words text-sm leading-tight text-navy">
+          <span translate={e.jugador_nombre ? "no" : undefined} className="line-clamp-2 min-w-0 break-words text-sm leading-tight text-navy">
             {e.jugador_nombre ?? TIPO_EVENTO_LABEL[e.tipo]}
           </span>
         )}
@@ -524,9 +515,9 @@ function TimelineDetalle({ detalle }: { detalle: PartidoDetalle }) {
       {/* Encabezado de columnas: sin esto, con pocos eventos no se entiende
           qué lado es cada uno. */}
       <div className="mb-2 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 border-b border-navy/10 pb-2 text-xs font-semibold uppercase tracking-wide text-navy/50">
-        <span className="truncate text-right">{detalle.equipos.local.nombre}</span>
+        <span translate="no" className="truncate text-right">{detalle.equipos.local.nombre}</span>
         <span className="w-12" />
-        <span className="truncate text-left">{detalle.equipos.visitante.nombre}</span>
+        <span translate="no" className="truncate text-left">{detalle.equipos.visitante.nombre}</span>
       </div>
 
       <ul>
@@ -562,7 +553,7 @@ function PlantelesPreview({
 }) {
   const columna = (nombre: string, plantel: PlantelItem[]) => (
     <Card className="overflow-hidden">
-      <p className="truncate bg-cream/60 px-3 py-2 text-xs font-semibold uppercase text-navy/60">
+      <p translate="no" className="truncate bg-cream/60 px-3 py-2 text-xs font-semibold uppercase text-navy/60">
         {nombre}
       </p>
       {plantel.length === 0 ? (
@@ -572,9 +563,9 @@ function PlantelesPreview({
           {plantel.map((j) => (
             <li key={j.id} className="flex items-center gap-2 px-3 py-2">
               <span className="flex h-6 w-7 shrink-0 items-center justify-center rounded bg-gold/20 font-display text-xs text-gold-dark">
-                {j.numero_camiseta}
+                {camiseta(j.numero_camiseta)}
               </span>
-              <span className="truncate text-sm text-navy">{j.nombre}</span>
+              <span translate="no" className="truncate text-sm text-navy">{j.nombre}</span>
             </li>
           ))}
         </ul>

@@ -226,6 +226,7 @@ export function ActividadesAdminPage() {
           )}
           <Input
             label="Título"
+            maxLength={150}
             value={form.titulo}
             onChange={(e) => setForm({ ...form, titulo: e.target.value })}
             required
@@ -267,11 +268,13 @@ export function ActividadesAdminPage() {
           </div>
           <Input
             label="Ubicación (opcional)"
+            maxLength={150}
             value={form.ubicacion}
             onChange={(e) => setForm({ ...form, ubicacion: e.target.value })}
           />
           <Input
             label="Descripción (opcional)"
+            maxLength={500}
             value={form.descripcion}
             onChange={(e) => setForm({ ...form, descripcion: e.target.value })}
           />

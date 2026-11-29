@@ -3,6 +3,7 @@ from flask import Flask
 from flask_cors import CORS
 
 from app.config import (
+    BASE_DIR,
     config_by_name,
     cargar_env_files,
     entorno_actual,
@@ -27,7 +28,12 @@ from app.routes import (
     planilleros_bp,
     transmisiones_bp,
     importacion_bp,
+    usuarios_bp,
+    inscripciones_bp,
+    fixture_bp,
+    sitio_bp,
 )
+from app.services.almacen import configuracion_por_defecto, crear_almacen
 from app.utils.errors import register_error_handlers, register_jwt_handlers
 
 
@@ -51,7 +57,30 @@ def create_app(env: str = None) -> Flask:
     # sea '*'. El default solo aplica en development, donde el frontend corre
     # en localhost con un puerto que cambia seguido.
     cors_origins = parsear_cors_origins(os.environ.get("CORS_ORIGINS", "*"))
-    CORS(app, resources={r"/api/*": {"origins": cors_origins}})
+    # Content-Disposition expuesto: así el navegador puede leer el nombre de
+    # los archivos que se descargan (el Excel del torneo) desde otro dominio.
+    CORS(
+        app,
+        resources={r"/api/*": {"origins": cors_origins}},
+        expose_headers=["Content-Disposition"],
+    )
+
+    # Tope de cualquier petición: la foto más grande admitida pesa 10 MB.
+    # Sin esto, un cuerpo de 500 MB llegaba entero antes de que el código
+    # pudiera rechazarlo. Lo excedido responde 413 en JSON (utils/errors.py).
+    app.config["MAX_CONTENT_LENGTH"] = 12 * 1024 * 1024
+
+    # Fotos de la inscripción (ver services/almacen.py). Si falta la
+    # configuración en un servidor, la app arranca igual: solo las fotos dan 503.
+    for clave, valor in configuracion_por_defecto(env, BASE_DIR).items():
+        app.config.setdefault(clave, valor)
+    app.extensions["almacen"] = crear_almacen(app.config)
+    if app.extensions["almacen"] is None:
+        app.logger.warning(
+            "Almacenamiento de fotos sin configurar (STORAGE_BACKEND=%s): "
+            "la inscripción no podrá recibir fotos.",
+            app.config["STORAGE_BACKEND"],
+        )
 
     db.init_app(app)
     migrate.init_app(app, db)
@@ -86,6 +115,10 @@ def create_app(env: str = None) -> Flask:
     app.register_blueprint(planilleros_bp, url_prefix=api_prefix)
     app.register_blueprint(transmisiones_bp, url_prefix=api_prefix)
     app.register_blueprint(importacion_bp, url_prefix=api_prefix)
+    app.register_blueprint(usuarios_bp, url_prefix=api_prefix)
+    app.register_blueprint(inscripciones_bp, url_prefix=api_prefix)
+    app.register_blueprint(fixture_bp, url_prefix=api_prefix)
+    app.register_blueprint(sitio_bp, url_prefix=api_prefix)
 
     register_error_handlers(app)
     register_jwt_handlers(jwt)

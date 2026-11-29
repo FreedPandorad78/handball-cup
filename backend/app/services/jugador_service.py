@@ -2,10 +2,12 @@ from app.extensions import db
 from app.models import Equipo, Jugador
 from app.services.equipo_service import get_equipo_or_404
 from app.utils.demo import solo_reales
-from app.utils.errors import ConflictError, NotFoundError
+from app.utils.errors import ConflictError, NotFoundError, ValidationError
 
 
 def _check_camiseta_unica(equipo_id, numero_camiseta, exclude_id=None):
+    if numero_camiseta is None:  # sin número: no choca con nadie
+        return
     query = Jugador.query.filter_by(
         equipo_id=equipo_id, numero_camiseta=numero_camiseta
     )
@@ -23,7 +25,7 @@ def list_jugadores(equipo_id=None, categoria=None):
         query = query.filter(Jugador.equipo_id == equipo_id)
     if categoria:
         query = query.join(Equipo).filter(Equipo.categoria == categoria)
-    return [j.to_dict() for j in query.order_by(Jugador.numero_camiseta.asc()).all()]
+    return [j.to_dict() for j in query.order_by(*Jugador.orden_por_camiseta()).all()]
 
 
 def get_jugador_or_404(jugador_id):
@@ -39,11 +41,11 @@ def get_jugador(jugador_id):
 
 def create_jugador(data):
     get_equipo_or_404(data["equipo_id"])  # valida existencia del equipo
-    _check_camiseta_unica(data["equipo_id"], data["numero_camiseta"])
+    _check_camiseta_unica(data["equipo_id"], data.get("numero_camiseta"))
 
     jugador = Jugador(
         nombre=data["nombre"],
-        numero_camiseta=data["numero_camiseta"],
+        numero_camiseta=data.get("numero_camiseta"),
         equipo_id=data["equipo_id"],
         foto_url=data.get("foto_url"),
     )
@@ -85,3 +87,42 @@ def delete_jugador(jugador_id):
         )
     db.session.delete(jugador)
     db.session.commit()
+
+
+def actualizar_camisetas(equipo_ids, cambios):
+    """Pone o cambia números de camiseta de jugadores de esos equipos.
+
+    `cambios` = {jugador_id: numero o None}. Sin repetir número dentro de cada
+    equipo; se aplica en dos pasos para permitir intercambios (7 <-> 9) sin
+    chocar con la unicidad de la base. Lo usa la mesa desde la planilla.
+    """
+    from sqlalchemy.exc import IntegrityError
+
+    jugadores = {j.id: j for j in Jugador.query.filter(Jugador.equipo_id.in_(equipo_ids)).all()}
+    if set(cambios) - set(jugadores):
+        raise ValidationError(details={"jugadores": "Hay jugadores que no son de este partido."})
+
+    por_equipo = {}
+    for jid, j in jugadores.items():
+        numero = cambios.get(jid, j.numero_camiseta)
+        if numero is None:
+            continue
+        dueno = por_equipo.setdefault(j.equipo_id, {})
+        if numero in dueno:
+            otro = jugadores[dueno[numero]].nombre
+            raise ConflictError(f"El número {numero} quedó repetido: {otro} y {j.nombre}.")
+        dueno[numero] = jid
+
+    cambiados = [j for jid, j in jugadores.items() if jid in cambios and cambios[jid] != j.numero_camiseta]
+    for j in cambiados:
+        j.numero_camiseta = None
+    db.session.flush()
+    for j in cambiados:
+        j.numero_camiseta = cambios[j.id]
+    try:
+        db.session.commit()
+    except IntegrityError:
+        db.session.rollback()
+        raise ConflictError("Hay un número repetido en el equipo. Revisa los números.")
+    return [j.to_dict() for j in sorted(jugadores.values(), key=lambda x: (x.equipo_id, x.numero_camiseta is None, x.numero_camiseta or 0))]
+

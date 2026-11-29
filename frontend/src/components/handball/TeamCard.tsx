@@ -48,7 +48,7 @@ export function TeamCard({
           size="lg"
         />
         <div className="min-w-0 max-w-full">
-          <h3 className="heading break-words text-lg leading-tight text-navy sm:text-xl">
+          <h3 translate="no" className="heading break-words text-lg leading-tight text-navy sm:text-xl">
             {equipo.nombre}
           </h3>
           {mostrarContexto && (

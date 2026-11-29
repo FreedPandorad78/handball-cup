@@ -1,12 +1,12 @@
 import { useMemo } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { partidosApi } from "../../api/partidosApi";
+import { partidosApi, type Acta } from "../../api/partidosApi";
 import { jugadoresApi } from "../../api/jugadoresApi";
 import type { Evento, Jugador, Partido, TiempoMuerto } from "../../api/types";
 import { CATEGORIA_LABEL, TIPO_EVENTO_LABEL } from "../../api/types";
 import { useAsync } from "../../hooks/useAsync";
-import { formatFechaLarga } from "../../lib/format";
-import { faseLabel } from "../../lib/fases";
+import { camiseta, compararCamiseta, formatFechaLarga } from "../../lib/format";
+import { GRUPO_FASE_FINAL, faseLabel } from "../../lib/fases";
 import { Button } from "../../components/ui/Button";
 import { LoadingState } from "../../components/ui/LoadingState";
 import { ErrorState } from "../../components/ui/ErrorState";
@@ -28,22 +28,46 @@ import { ErrorState } from "../../components/ui/ErrorState";
  * Vive fuera de AdminLayout a propósito: así la cabecera y la navegación del
  * panel no aparecen en el papel.
  */
-export function ActaImprimiblePage() {
+export interface DatosActa {
+  acta: Acta;
+  plantelLocal: Jugador[];
+  plantelVisitante: Jugador[];
+}
+
+/** El acta de un partido con los planteles de los dos equipos. */
+export async function cargarActa(partidoId: number): Promise<DatosActa> {
+  const acta = await partidosApi.acta(partidoId);
+  const [local, visitante] = await Promise.all([
+    jugadoresApi.list({ equipo_id: acta.partido.equipo_local_id }),
+    jugadoresApi.list({ equipo_id: acta.partido.equipo_visitante_id }),
+  ]);
+  return { acta, plantelLocal: local, plantelVisitante: visitante };
+}
+
+/**
+ * `volverA` es adónde lleva «Volver» si se abrió el acta directamente; si se
+ * llegó desde otra pantalla del panel, vuelve a esa (Partidos o Reportes).
+ */
+export function ActaImprimiblePage({
+  volverA = "/admin/partidos",
+}: {
+  volverA?: string;
+} = {}) {
   const { id } = useParams();
   const navigate = useNavigate();
   const partidoId = Number(id);
 
-  const datosReq = useAsync(async () => {
-    const acta = await partidosApi.acta(partidoId);
-    const [local, visitante] = await Promise.all([
-      jugadoresApi.list({ equipo_id: acta.partido.equipo_local_id }),
-      jugadoresApi.list({ equipo_id: acta.partido.equipo_visitante_id }),
-    ]);
-    return { acta, plantelLocal: local, plantelVisitante: visitante };
-  }, [partidoId]);
+  const datosReq = useAsync(() => cargarActa(partidoId), [partidoId]);
+
+  const volver = () => {
+    // `idx` lo pone react-router: > 0 significa que hay una pantalla propia atrás.
+    const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+    if (idx > 0) navigate(-1);
+    else navigate(volverA);
+  };
 
   if (Number.isNaN(partidoId)) {
-    return <ErrorState message="Partido inválido." volverA="/admin/partidos" />;
+    return <ErrorState message="Partido inválido." volverA={volverA} />;
   }
   if (datosReq.loading) return <LoadingState label="Cargando el acta…" />;
   if (datosReq.error || !datosReq.data) {
@@ -51,26 +75,34 @@ export function ActaImprimiblePage() {
       <ErrorState
         message={datosReq.error ?? "No se pudo cargar el acta."}
         onRetry={datosReq.reload}
-        volverA="/admin/partidos"
+        volverA={volverA}
       />
     );
   }
-
-  const { acta, plantelLocal, plantelVisitante } = datosReq.data;
-  const { partido, eventos, tiempos_muertos } = acta;
 
   return (
     <div className="mx-auto max-w-4xl bg-white px-6 py-8 text-navy print:px-0 print:py-0">
       {/* Barra de acciones: no va al papel. */}
       <div className="mb-6 flex flex-wrap items-center justify-between gap-2 print:hidden">
-        <Button variant="ghost" onClick={() => navigate("/admin/partidos")}>
-          ← Volver a partidos
+        <Button variant="ghost" onClick={volver}>
+          ← Volver
         </Button>
         <Button variant="primary" onClick={() => window.print()}>
           Imprimir / Guardar PDF
         </Button>
       </div>
+      <ActaDocumento datos={datosReq.data} />
+    </div>
+  );
+}
 
+/** El acta en sí (lo que va al papel). */
+export function ActaDocumento({ datos }: { datos: DatosActa }) {
+  const { acta, plantelLocal, plantelVisitante } = datos;
+  const { partido, eventos, tiempos_muertos } = acta;
+
+  return (
+    <>
       <Encabezado partido={partido} />
       <Marcador partido={partido} />
 
@@ -94,7 +126,7 @@ export function ActaImprimiblePage() {
       />
       <TiemposMuertos tiempos={tiempos_muertos} partido={partido} />
       <Cierre partido={partido} />
-    </div>
+    </>
   );
 }
 
@@ -146,7 +178,7 @@ function Encabezado({ partido }: { partido: Partido }) {
         />
         <Dato
           etiqueta="Grupo / Fase"
-          valor={[partido.grupo, faseLabel(partido.fase)].filter(Boolean).join(" · ") || "—"}
+          valor={[partido.grupo === GRUPO_FASE_FINAL ? "" : `Grupo ${partido.grupo}`, faseLabel(partido.fase)].filter(Boolean).join(" · ") || "—"}
         />
         <Dato etiqueta="Fecha" valor={formatFechaLarga(partido.fecha)} />
         <Dato
@@ -204,7 +236,7 @@ function Plantel({
   eventos: Evento[];
 }) {
   const ordenados = [...jugadores].sort(
-    (a, b) => a.numero_camiseta - b.numero_camiseta,
+    (a, b) => compararCamiseta(a.numero_camiseta, b.numero_camiseta),
   );
   return (
     <section className="evitar-corte">
@@ -234,7 +266,7 @@ function Plantel({
               .join(" ");
             return (
               <tr key={j.id} className="border-t border-navy/10">
-                <td className="py-1 font-semibold">{j.numero_camiseta}</td>
+                <td className="py-1 font-semibold">{camiseta(j.numero_camiseta)}</td>
                 <td className="py-1">{j.nombre}</td>
                 <td className="py-1 text-center font-semibold">
                   {r.goles || ""}
@@ -306,7 +338,7 @@ function Cronologia({
                       : partido.equipo_visitante?.nombre}
                   </td>
                   <td className="py-1">
-                    {j ? `${j.numero_camiseta} · ${j.nombre}` : "—"}
+                    {j ? `${camiseta(j.numero_camiseta)} · ${j.nombre}` : "—"}
                   </td>
                   <td className="py-1">{TIPO_EVENTO_LABEL[e.tipo]}</td>
                 </tr>
@@ -393,10 +425,10 @@ function Cierre({ partido }: { partido: Partido }) {
             </>
           )}
           <LineaFirma
-            rol="Anotador"
+            rol="Planillero"
             nombre={anotador?.nombre ?? partido.planillero_nombre}
           />
-          <LineaFirma rol="Cronometrista" nombre={cronometrista?.nombre} />
+          {cronometrista && <LineaFirma rol="Planillero" nombre={cronometrista.nombre} />}
         </div>
       </Seccion>
     </>

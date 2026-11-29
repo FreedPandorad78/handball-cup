@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { partidosApi, tiemposMuertosApi } from "../../api/partidosApi";
 import { jugadoresApi } from "../../api/jugadoresApi";
 import { eventosApi, type EventoInput } from "../../api/eventosApi";
@@ -12,8 +12,9 @@ import type {
   TiempoMuerto,
   TipoEvento,
 } from "../../api/types";
-import { CATEGORIA_LABEL, ROL_MESA_LABEL } from "../../api/types";
+import { ROL_MESA_LABEL, TIPO_EVENTO_LABEL } from "../../api/types";
 import { useAsync } from "../../hooks/useAsync";
+import { useAuth } from "../../hooks/useAuth";
 import {
   confirmarEvento,
   fusionarConServidor,
@@ -22,7 +23,15 @@ import {
 import { useConexion } from "../../hooks/useConexion";
 import { useAutoRefresco } from "../../hooks/useAutoRefresco";
 import { usePanelRutas } from "../../hooks/usePanelRutas";
-import { textoSobre } from "../../lib/format";
+import { camiseta, textoSobre } from "../../lib/format";
+import { MarcaEvento } from "../../components/handball/MarcaEvento";
+import { PlanillaInicio } from "./PlanillaInicio";
+import { NumerosMesa } from "../../components/planilla/NumerosMesa";
+
+/** «#7» o, si todavía no tiene número, su nombre (un «#s/n» no dice quién fue). */
+function quien(jugador: { numero_camiseta: number | null; nombre: string }): string {
+  return jugador.numero_camiseta != null ? `#${jugador.numero_camiseta}` : jugador.nombre;
+}
 import { useWakeLock } from "../../hooks/useWakeLock";
 import {
   encolar,
@@ -33,14 +42,12 @@ import {
   quitarDeCola,
   type Envio,
 } from "../../lib/colaEnvios";
-import { SectionTitle } from "../../components/ui/SectionTitle";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
 import { Select } from "../../components/ui/Select";
 import { Input } from "../../components/ui/Input";
 import { LoadingState } from "../../components/ui/LoadingState";
 import { ErrorState } from "../../components/ui/ErrorState";
-import { EmptyState } from "../../components/ui/EmptyState";
 import { EventTimeline } from "../../components/handball/EventTimeline";
 import { useDialogo } from "../../components/ui/useDialogo";
 
@@ -68,84 +75,22 @@ interface EstadoJugador {
 /* ============ Selección de partido ============ */
 
 export function PlanillaPage() {
-  // `mios` deja solo los partidos donde este planillero está en la mesa (para
-  // ADMIN no filtra nada). Antes se listaban TODOS los partidos en curso y el
-  // planillero de una cancha podía abrir el acta de otra sin notarlo.
-  const { data, loading, error, reload } = useAsync(
-    () => partidosApi.list({ estado: "EN_CURSO", mios: true }),
-    [],
-  );
-  const [seleccionado, setSeleccionado] = useState<Partido | null>(null);
+  // La lista (jugando ahora, hoy con «Iniciar», próximos) vive en PlanillaInicio.
+  // El partido abierto va en la dirección (?partido=ID): si se recarga la página
+  // a mitad del partido, o se usa «atrás» del celular, vuelve al mismo partido.
+  const [params, setParams] = useSearchParams();
+  const abierto = Number(params.get("partido")) || null;
 
-  if (loading) return <LoadingState />;
-  if (error) return <ErrorState message={error} onRetry={reload} />;
-
-  if (seleccionado) {
+  if (abierto) {
     return (
       <PlanillaActiva
-        key={seleccionado.id}
-        partidoId={seleccionado.id}
-        onVolver={() => {
-          setSeleccionado(null);
-          reload();
-        }}
+        key={abierto}
+        partidoId={abierto}
+        onVolver={() => setParams({}, { replace: false })}
       />
     );
   }
-
-  return (
-    <div className="space-y-4">
-      <SectionTitle>Planilla en vivo</SectionTitle>
-      {!data || data.length === 0 ? (
-        <EmptyState
-          title="No hay partidos en curso"
-          message="Acá aparecen los partidos EN_CURSO de tu mesa. Si estás esperando uno, pídele al organizador que te asigne."
-        />
-      ) : (
-        <div className="space-y-2">
-          <p className="text-sm text-navy/60">Toca el partido para planillar:</p>
-          {data.map((p) => (
-            <Card
-              key={p.id}
-              className="flex cursor-pointer items-center justify-between gap-3 p-4 transition-transform hover:-translate-y-0.5 hover:ring-2 hover:ring-gold"
-              onClick={() => setSeleccionado(p)}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  setSeleccionado(p);
-                }
-              }}
-              aria-label={`Planillar ${p.equipo_local?.nombre ?? "local"} vs ${p.equipo_visitante?.nombre ?? "visitante"}`}
-            >
-              {/* La guía del planillero manda verificar el partido por
-                  categoría, hora y cancha —hay equipos con el mismo nombre en
-                  varias categorías— y la lista no mostraba ninguna de las tres. */}
-              <span className="min-w-0">
-                <span className="block truncate font-semibold text-navy">
-                  {p.equipo_local?.nombre ?? `#${p.equipo_local_id}`} vs{" "}
-                  {p.equipo_visitante?.nombre ?? `#${p.equipo_visitante_id}`}
-                </span>
-                <span className="mt-0.5 block truncate text-xs text-navy/60">
-                  {CATEGORIA_LABEL[p.categoria]} · {p.hora}
-                  {p.cancha ? ` · ${p.cancha}` : ""}
-                </span>
-              </span>
-              <span className="shrink-0 text-right">
-                <span className="heading block text-2xl text-navy">
-                  {p.goles_local ?? 0}:{p.goles_visitante ?? 0}
-                </span>
-                <span className="block text-[10px] font-semibold uppercase tracking-wide text-navy/50">
-                  {ETAPA_LABEL[p.etapa] ?? p.etapa}
-                </span>
-              </span>
-            </Card>
-          ))}
-        </div>
-      )}
-    </div>
-  );
+  return <PlanillaInicio onAbrir={(p: Partido) => setParams({ partido: String(p.id) })} />;
 }
 
 /* ============ Planilla activa ============ */
@@ -181,7 +126,35 @@ function PlanillaActiva({
   const [eventos, setEventos] = useState<Evento[]>([]);
   const [tiemposMuertos, setTiemposMuertos] = useState<TiempoMuerto[]>([]);
   const [modo, setModo] = useState<Modo>("GOL");
-  const [minuto, setMinuto] = useState("");
+  // El minuto se recuerda por partido en esta pestaña: una recarga a mitad del
+  // partido lo dejaba en 0 y los goles siguientes quedaban mal anotados.
+  // Doble toque sin querer sobre el mismo jugador: se ignora el segundo si
+  // llega casi junto. (Antes lo evitaba bloquear TODOS los botones mientras
+  // viajaba el envío, hasta 15 s con mala señal, y los toques se perdían.)
+  // OJO: los hooks van aquí arriba, antes de los «return» de carga.
+  const ultimoToque = useRef<{ clave: string; t: number } | null>(null);
+  const { username } = useAuth();
+  const [numerosAbierto, setNumerosAbierto] = useState(false);
+  const seccionNumeros = useRef<HTMLDivElement | null>(null);
+  const [borrandoId, setBorrandoId] = useState<number | null>(null);
+  const claveMinuto = `mhc_minuto_${partidoId}`;
+  const [minuto, setMinutoEstado] = useState(() => {
+    try {
+      return sessionStorage.getItem(claveMinuto) ?? "";
+    } catch {
+      return "";
+    }
+  });
+  const setMinuto: typeof setMinutoEstado = (valor) =>
+    setMinutoEstado((anterior) => {
+      const nuevo = typeof valor === "function" ? valor(anterior) : valor;
+      try {
+        sessionStorage.setItem(claveMinuto, nuevo);
+      } catch {
+        /* sin almacenamiento: solo en memoria */
+      }
+      return nuevo;
+    });
   const [observaciones, setObservaciones] = useState("");
   const [planilleroNombre, setPlanilleroNombre] = useState("");
   const [arbitro1, setArbitro1] = useState("");
@@ -331,6 +304,15 @@ function PlanillaActiva({
     return m;
   }, [eventos]);
 
+  // Al arrancar el 2do tiempo (o al abrir la planilla ya en él), el minuto
+  // salta al inicio de esa mitad. Si se quedaba en un minuto del 1er tiempo,
+  // los goles se guardaban en el 1er tiempo y el descanso del acta salía mal.
+  const minutoMinimo = partido?.minuto_minimo ?? 0;
+  useEffect(() => {
+    if (minutoMinimo <= 0) return;
+    setMinuto((m) => (m.trim() === "" || Number(m) < minutoMinimo ? String(minutoMinimo) : m));
+  }, [minutoMinimo]);
+
   // El error va primero: con la carga fallida `partido` queda en null, y con
   // el orden anterior la planilla mostraba el spinner para siempre (p. ej. un
   // 403 de un planillero que no está en la mesa de ese partido).
@@ -341,7 +323,14 @@ function PlanillaActiva({
 
   const rosterLocal = inicial.data?.rosterLocal ?? [];
   const rosterVisitante = inicial.data?.rosterVisitante ?? [];
+  const sinNumero = [...rosterLocal, ...rosterVisitante].filter((j) => j.numero_camiseta == null).length;
   const arbitros = inicial.data?.arbitros ?? [];
+  // Solo los activos, más los que ya estén en este partido (aunque los hayan
+  // desactivado después): así el acta no pierde a quien de verdad pitó.
+  const asignados = new Set((partido?.arbitros ?? []).map((a) => a.id));
+  const arbitrosOfrecidos = arbitros
+    .filter((a) => a.activo !== false || asignados.has(a.id))
+    .map((a) => ({ value: String(a.id), label: a.nombre }));
   const todosJugadores = [...rosterLocal, ...rosterVisitante];
 
   const flash = (tone: "ok" | "err", msg: string) => {
@@ -372,7 +361,11 @@ function PlanillaActiva({
 
   /** Valida el campo y avisa en pantalla. La regla vive en lib/acta.ts. */
   const minutoValido = () => {
-    const r = validarMinuto(minuto, { maxMinuto, etapa: partido.etapa });
+    const r = validarMinuto(minuto, {
+      minMinuto: minutoMinimo,
+      maxMinuto,
+      etapa: partido.etapa,
+    });
     if (!r.ok) {
       flash("err", r.error);
       return null;
@@ -383,7 +376,33 @@ function PlanillaActiva({
   const registrar = async (jugador: Jugador, tipo: TipoEvento) => {
     const n = minutoValido();
     if (n === null) return;
-    if (busy) return;
+    const toque = `${jugador.id}|${tipo}`;
+    const ahora = Date.now();
+    if (ultimoToque.current && ultimoToque.current.clave === toque && ahora - ultimoToque.current.t < 700) return;
+    ultimoToque.current = { clave: toque, t: ahora };
+
+    // Mesa de 2: si el otro planillero ya anotó lo mismo (mismo jugador y tipo,
+    // casi el mismo minuto), se pregunta antes de guardarlo dos veces.
+    const yaAnotado = eventos.find(
+      (e) =>
+        e.id > 0 &&
+        !e.eliminado &&
+        e.jugador_id === jugador.id &&
+        e.tipo === tipo &&
+        Math.abs(e.minuto - n) <= 1 &&
+        e.registrado_por &&
+        e.registrado_por !== username,
+    );
+    if (yaAnotado) {
+      const quienAnoto =
+        partido.planilleros.find((m) => m.username === yaAnotado.registrado_por)?.nombre ?? "tu compañero de mesa";
+      const seguir = await confirmar({
+        titulo: `¿Ya lo anotó ${quienAnoto}?`,
+        mensaje: `${quienAnoto} anotó ${etiqueta(tipo).toLowerCase()} de ${jugador.nombre} al minuto ${yaAnotado.minuto}. Anótalo solo si es otro distinto.`,
+        confirmar: "Es otro, anotarlo",
+      });
+      if (!seguir) return;
+    }
 
     const clave = nuevoId();
     const payload = {
@@ -412,10 +431,24 @@ function PlanillaActiva({
     };
     cambioLocal();
     setEventos((prev) => [...prev, provisional]);
-    setBusy(true);
+    setSancionPara(null);
+
+    // Primero queda guardado en el celular: si se recarga la página o el
+    // navegador la cierra mientras viaja, no se pierde.
+    const habiaPendientes = leerCola(partido.id).some((e) => !e.rechazado);
+    encolar(partido.id, { id: clave, tipo: "EVENTO", payload });
+    if (habiaPendientes) {
+      // Hay cosas antes en la cola: va detrás, en orden, sin bloquear la pantalla.
+      setPendientes(leerCola(partido.id));
+      flash("ok", `${etiqueta(tipo)} · ${quien(jugador)} · se envía cuando haya señal`);
+      vaciarColaRef.current();
+      cambioLocal();
+      return;
+    }
 
     try {
       const res = await eventosApi.create(payload);
+      quitarDeCola(partido.id, clave);
       setPartido(res.partido);
       setEventos((prev) => confirmarEvento(prev, clave, res.evento));
       if (res.descalificado) {
@@ -426,22 +459,22 @@ function PlanillaActiva({
       const extra = res.descalificado ? " · Descalificado (3ª excl.)" : "";
       flash(
         "ok",
-        `${etiqueta(tipo)} · #${jugador.numero_camiseta} · min ${n}${extra}`,
+        `${etiqueta(tipo)} · ${quien(jugador)} · min ${n}${extra}`,
       );
     } catch (err) {
       if (esFalloTemporal(err)) {
-        setPendientes(encolar(partido.id, { id: clave, tipo: "EVENTO", payload }));
-        flash("ok", `${etiqueta(tipo)} · #${jugador.numero_camiseta} · sin señal, queda pendiente`);
+        // Ya está en la cola: se reintenta solo.
+        setPendientes(leerCola(partido.id));
+        flash("ok", `${etiqueta(tipo)} · ${quien(jugador)} · sin señal, queda pendiente`);
       } else {
         // Lo rechazó una regla del acta (jugador descalificado, límite, etc.):
         // reintentarlo daría lo mismo, así que se deshace el pintado.
+        setPendientes(quitarDeCola(partido.id, clave));
         setEventos((prev) => prev.filter((e) => e.client_event_id !== clave));
         flash("err", getErrorMessage(err));
       }
     } finally {
       cambioLocal();
-      setBusy(false);
-      setSancionPara(null);
     }
   };
 
@@ -466,7 +499,7 @@ function PlanillaActiva({
     }
     const estado = estadoPorJugador.get(jugador.id);
     if (estado?.descalificado) {
-      flash("err", `#${jugador.numero_camiseta} está descalificado`);
+      flash("err", `${quien(jugador)} está descalificado`);
       return;
     }
     if (modo === "GOL") registrar(jugador, "GOL");
@@ -572,18 +605,34 @@ function PlanillaActiva({
   };
 
   const eliminarEvento = async (id: number) => {
+    if (borrandoId !== null) return; // doble toque: ya se está borrando uno
     const evento = eventos.find((e) => e.id === id);
     if (evento && evento.id < 0) return descartarPendiente(evento);
+    // Un roce al hacer scroll borraba un gol (también del otro planillero), sin vuelta atrás.
+    const jugador = todosJugadores.find((j) => j.id === evento?.jugador_id);
+    const ok = await confirmar({
+      titulo: "¿Eliminar este evento?",
+      mensaje: evento
+        ? `${TIPO_EVENTO_LABEL[evento.tipo]}${jugador ? ` de ${jugador.nombre}` : ""} al minuto ${evento.minuto}. Se borra también en el celular del otro planillero.`
+        : undefined,
+      confirmar: "Sí, eliminar",
+      tono: "danger",
+    });
+    if (!ok) return;
 
+    setBorrandoId(id);
     cambioLocal();
     try {
       const res = await eventosApi.remove(id);
       setPartido(res.partido);
       cambioLocal();
-      setEventos((prev) => prev.filter((e) => e.id !== id));
-      flash("ok", "Evento eliminado");
+      setEventos((prev) => prev.filter((e) => e.id !== id && e.id !== res.deleted_tambien));
+      flash("ok", res.deleted_tambien ? "Se eliminó la exclusión y su descalificación" : "Evento eliminado");
     } catch (err) {
       flash("err", getErrorMessage(err));
+    }
+    finally {
+      setBorrandoId(null);
     }
   };
 
@@ -601,8 +650,8 @@ function PlanillaActiva({
     try {
       const res = await eventosApi.deshacer(partido.id);
       setPartido(res.partido);
-      setEventos((prev) => prev.filter((e) => e.id !== res.deleted));
-      flash("ok", "Se deshizo el último evento");
+      setEventos((prev) => prev.filter((e) => e.id !== res.deleted && e.id !== res.deleted_tambien));
+      flash("ok", res.deleted_tambien ? "Se deshizo la exclusión y su descalificación" : "Se deshizo el último evento");
     } catch (err) {
       flash("err", getErrorMessage(err));
     } finally {
@@ -689,8 +738,8 @@ function PlanillaActiva({
             <strong>
               {marcador.local} – {marcador.visitante}
             </strong>{" "}
-            y las estadísticas quedan visibles al público. Después solo un
-            organizador puede reabrir el acta.
+            y las estadísticas quedan visibles al público. Después solo el
+            administrador del torneo puede reabrir el acta.
           </>
         ),
         confirmar: "Finalizar y publicar",
@@ -718,7 +767,21 @@ function PlanillaActiva({
   return (
     <div className="space-y-4 pb-6">
       <button
-        onClick={onVolver}
+        onClick={async () => {
+          // Lo pendiente se sigue enviando desde «Tu mesa», pero conviene que el
+          // planillero lo sepa antes de salir (y no cierre el partido en el otro celular).
+          const sinEnviar = leerCola(partido.id).filter((e) => !e.rechazado).length;
+          if (
+            sinEnviar > 0 &&
+            !(await confirmar({
+              titulo: "Hay eventos sin enviar",
+              mensaje: `${sinEnviar === 1 ? "Queda 1 evento" : `Quedan ${sinEnviar} eventos`} de este partido sin llegar al servidor. Se siguen enviando solos desde «Tu mesa» cuando haya señal, pero no cierres el partido hasta que lleguen.`,
+              confirmar: "Salir igual",
+            }))
+          )
+            return;
+          onVolver();
+        }}
         className="text-sm font-semibold text-gold-dark hover:underline"
       >
         ← Cambiar de partido
@@ -770,6 +833,23 @@ function PlanillaActiva({
         </div>
       </Card>
 
+      {/* Jugadores sin número: la mesa los puede completar aquí mismo. */}
+      {sinNumero > 0 && !numerosAbierto && (
+        <button
+          type="button"
+          onClick={() => {
+            setNumerosAbierto(true);
+            setTimeout(() => seccionNumeros.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
+          }}
+          className="flex w-full items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-left text-sm text-amber-900"
+        >
+          <span>
+            {sinNumero === 1 ? "1 jugador sin número de camiseta." : `${sinNumero} jugadores sin número de camiseta.`}
+          </span>
+          <span className="shrink-0 font-semibold underline">Ponerlos</span>
+        </button>
+      )}
+
       {/* Etapa del partido: 1er tiempo / Descanso / 2do tiempo */}
       <div className="rounded-xl border border-navy/10 bg-white p-3 shadow-card">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -807,7 +887,7 @@ function PlanillaActiva({
         </div>
         {enDescanso && (
           <p className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800">
-            ⏸️ En descanso: el registro está pausado. Inicia el 2do tiempo para
+            En descanso: el registro está pausado. Inicia el 2do tiempo para
             continuar.
           </p>
         )}
@@ -830,7 +910,12 @@ function PlanillaActiva({
             segunda fila y el minuto ocupa el ancho completo. */}
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-[6rem_1fr_6rem] sm:items-stretch">
           <div className="hidden sm:block" aria-hidden="true" />
-          <MinuteInputCompact value={minuto} onChange={setMinuto} max={maxMinuto} />
+          <MinuteInputCompact
+            value={minuto}
+            onChange={setMinuto}
+            min={minutoMinimo}
+            max={maxMinuto}
+          />
           <button
             onClick={deshacer}
             disabled={busy || eventos.length === 0}
@@ -847,7 +932,7 @@ function PlanillaActiva({
             ? "Toca un jugador para registrar su gol"
             : "Toca un jugador para elegir la sanción"}
           {" · "}
-          <span className="text-navy/80">se usará el minuto {minuto || 0}</span>
+          <span className="text-navy/80">se usará el minuto {minuto || minutoMinimo}</span>
           {modo === "SANCION" && (
             <>
               {" · "}
@@ -912,7 +997,33 @@ function PlanillaActiva({
             (e): e is NonNullable<typeof e> => Boolean(e),
           )}
           onDelete={eliminarEvento}
+          deletingId={borrandoId}
         />
+      </div>
+
+      {/* Números de camiseta (la mesa los pone o corrige), colapsable */}
+      {/* scroll-margin: que al saltar aquí no quede tapado por la barra fija de la planilla. */}
+      <div ref={seccionNumeros} style={{ scrollMarginTop: "calc(var(--alto-cabecera, 4rem) + 20rem)" }}>
+        <Card className="p-4">
+          <button
+            onClick={() => setNumerosAbierto((v) => !v)}
+            className="flex w-full items-center justify-between text-left"
+            aria-expanded={numerosAbierto}
+          >
+            <span className="heading text-lg text-navy">Números de camiseta</span>
+            <span className="text-navy/50">{numerosAbierto ? "▲" : "▼"}</span>
+          </button>
+          {numerosAbierto && (
+            <NumerosMesa
+              partidoId={partido.id}
+              equipos={[
+                { nombre: partido.equipo_local?.nombre ?? "Local", jugadores: rosterLocal },
+                { nombre: partido.equipo_visitante?.nombre ?? "Visitante", jugadores: rosterVisitante },
+              ]}
+              onGuardado={() => inicial.refrescar()}
+            />
+          )}
+        </Card>
       </div>
 
       {/* Cierre del acta (árbitros + finalizar), colapsable */}
@@ -933,20 +1044,14 @@ function PlanillaActiva({
                 value={arbitro1}
                 onChange={(e) => setArbitro1(e.target.value)}
                 placeholder="Selecciona…"
-                options={arbitros.map((a) => ({
-                  value: String(a.id),
-                  label: a.nombre,
-                }))}
+                options={arbitrosOfrecidos}
               />
               <Select
                 label="Árbitro 2"
                 value={arbitro2}
                 onChange={(e) => setArbitro2(e.target.value)}
                 placeholder="Selecciona…"
-                options={arbitros.map((a) => ({
-                  value: String(a.id),
-                  label: a.nombre,
-                }))}
+                options={arbitrosOfrecidos}
               />
             </div>
             <Button variant="outline" size="sm" onClick={guardarArbitros} disabled={busy}>
@@ -975,6 +1080,7 @@ function PlanillaActiva({
             ) : (
               <Input
                 label="Nombre del planillero *"
+                maxLength={150}
                 value={planilleroNombre}
                 onChange={(e) => setPlanilleroNombre(e.target.value)}
                 placeholder="Quién diligencia el acta"
@@ -982,6 +1088,7 @@ function PlanillaActiva({
             )}
             <Input
               label="Observaciones (opcional)"
+              maxLength={1000}
               value={observaciones}
               onChange={(e) => setObservaciones(e.target.value)}
             />
@@ -996,7 +1103,7 @@ function PlanillaActiva({
       {sancionPara && (
         <QuickSanctionMenu
           jugador={sancionPara}
-          minuto={minuto}
+          minuto={minuto || String(minutoMinimo)}
           onElegir={(tipo) => registrar(sancionPara, tipo)}
           onCerrar={() => setSancionPara(null)}
           busy={busy}
@@ -1077,7 +1184,7 @@ function EstadoEnvios({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-sm font-semibold text-amber-900">
-          {!enLinea && "📴 Sin conexión. "}
+          {!enLinea && "Sin conexión. "}
           {pendientes.length === 0
             ? "Todo lo registrado ya está guardado."
             : `${pendientes.length} registro(s) sin enviar. Se guardan en el celular y se reintentan solos.`}
@@ -1125,8 +1232,8 @@ function ActionModeToggle({
   onChange: (m: Modo) => void;
 }) {
   const opciones: [Modo, string][] = [
-    ["GOL", "⚽ Gol"],
-    ["SANCION", "🟨 Sanción"],
+    ["GOL", "Gol"],
+    ["SANCION", "Sanción"],
   ];
   return (
     <div className="grid grid-cols-2 gap-1 rounded-xl bg-navy/5 p-1" role="tablist">
@@ -1154,13 +1261,15 @@ function ActionModeToggle({
 function MinuteInputCompact({
   value,
   onChange,
+  min,
   max,
 }: {
   value: string;
   onChange: (v: string) => void;
+  min: number;
   max: number;
 }) {
-  const clamp = (n: number) => Math.max(0, Math.min(max, n));
+  const clamp = (n: number) => Math.max(min, Math.min(max, n));
 
   // Ref sincronizado para que el long-press acumule sin closures obsoletos.
   const valueRef = useRef(value);
@@ -1168,7 +1277,7 @@ function MinuteInputCompact({
   const timer = useRef<number | null>(null);
 
   const applyDelta = (delta: number) => {
-    const next = String(clamp(Number(valueRef.current || 0) + delta));
+    const next = String(clamp(Number(valueRef.current || min) + delta));
     valueRef.current = next;
     onChange(next);
   };
@@ -1216,17 +1325,23 @@ function MinuteInputCompact({
         <input
           id="minuto-registro"
           type="number"
-          min={0}
+          min={min}
           max={max}
           value={value}
+          // Mientras se escribe solo se acota el máximo: subir al mínimo cada
+          // tecla convertía el «3» de «35» en el mínimo. El mínimo se aplica
+          // al salir del campo (y la validación lo exige al registrar).
           onChange={(e) =>
             onChange(
               e.target.value === ""
                 ? ""
-                : String(clamp(Number(e.target.value))),
+                : String(Math.min(max, Math.max(0, Number(e.target.value)))),
             )
           }
-          placeholder="0"
+          onBlur={() => {
+            if (value !== "" && Number(value) < min) onChange(String(min));
+          }}
+          placeholder={String(min)}
           inputMode="numeric"
           className="h-14 w-16 rounded-xl border-2 border-navy/20 text-center text-3xl font-bold text-navy outline-none focus:border-gold focus:ring-2 focus:ring-gold/30"
           aria-label="Minuto de registro"
@@ -1290,7 +1405,7 @@ function TeamPlayerColumn({
         disabled={busy || tmUsados >= 3}
         className="min-h-[40px] w-full border-b border-navy/10 text-xs font-semibold text-navy/70 transition-colors hover:bg-navy/5 disabled:opacity-40"
       >
-        ⏱️ Tiempo muerto ({tmUsados}/3)
+        Tiempo muerto ({tmUsados}/3)
       </button>
       <div className="space-y-1.5 p-2">
         {jugadores.length === 0 && (
@@ -1343,14 +1458,16 @@ function PlayerActionRow({
       }`}
     >
       <span
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md font-display text-sm"
+        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md font-display ${
+          jugador.numero_camiseta == null ? "text-[10px]" : "text-sm"
+        }`}
         style={
           descalificado
             ? { backgroundColor: "#ef4444", color: "#ffffff" }
             : { backgroundColor: color ?? "#0f1923", color: textoSobre(color ?? "#0f1923") }
         }
       >
-        {jugador.numero_camiseta}
+        {camiseta(jugador.numero_camiseta)}
       </span>
       <span className="min-w-0 flex-1">
         <span
@@ -1362,9 +1479,15 @@ function PlayerActionRow({
         </span>
         <span className="mt-0.5 flex items-center gap-1.5 text-xs leading-none">
           {(estado?.goles ?? 0) > 0 && (
-            <span className="text-sm font-bold text-gold-dark">{estado!.goles}⚽</span>
+            <span className="text-sm font-bold text-gold-dark" title="Goles">
+              {estado!.goles} {estado!.goles === 1 ? "gol" : "goles"}
+            </span>
           )}
-          {estado?.amonestado && <span title="Amonestado">🟨</span>}
+          {estado?.amonestado && (
+            <span title="Amonestado" className="inline-flex">
+              <MarcaEvento tipo="TARJETA_AMARILLA" className="h-3.5 w-2.5" />
+            </span>
+          )}
           {(estado?.exclusiones ?? 0) > 0 && (
             <span className="text-navy/60" title="Exclusiones 2 min">
               2′×{estado!.exclusiones}
@@ -1395,17 +1518,17 @@ function QuickSanctionMenu({
   const opciones: { tipo: TipoEvento; label: string; clase: string }[] = [
     {
       tipo: "TARJETA_AMARILLA",
-      label: "🟨 Amonestación",
+      label: "Amonestación",
       clase: "border-amber-400 text-amber-700 hover:bg-amber-50",
     },
     {
       tipo: "EXCLUSION_2MIN",
-      label: "⏱️ Exclusión 2 min",
+      label: "Exclusión 2 min",
       clase: "border-navy/30 text-navy hover:bg-navy/5",
     },
     {
       tipo: "TARJETA_ROJA",
-      label: "🟥 Descalificación",
+      label: "Descalificación",
       clase: "border-red-400 text-red-700 hover:bg-red-50",
     },
   ];
@@ -1424,7 +1547,7 @@ function QuickSanctionMenu({
         <div className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <span className="flex h-8 w-8 items-center justify-center rounded-md bg-navy font-display text-sm text-cream">
-              {jugador.numero_camiseta}
+              {camiseta(jugador.numero_camiseta)}
             </span>
             <span className="font-semibold text-navy">{jugador.nombre}</span>
           </div>
@@ -1438,8 +1561,9 @@ function QuickSanctionMenu({
               key={o.tipo}
               onClick={() => onElegir(o.tipo)}
               disabled={busy}
-              className={`min-h-[52px] rounded-xl border-2 bg-white text-base font-bold transition-colors active:scale-[0.98] disabled:opacity-50 ${o.clase}`}
+              className={`flex min-h-[52px] items-center justify-center gap-2 rounded-xl border-2 bg-white text-base font-bold transition-colors active:scale-[0.98] disabled:opacity-50 ${o.clase}`}
             >
+              <MarcaEvento tipo={o.tipo} />
               {o.label}
             </button>
           ))}

@@ -194,6 +194,7 @@ export function GaleriaAdminPage() {
           </div>
           <Input
             label="Título"
+            maxLength={150}
             value={form.titulo}
             onChange={(e) => setForm({ ...form, titulo: e.target.value })}
             required
@@ -207,6 +208,7 @@ export function GaleriaAdminPage() {
           />
           <Input
             label="Descripción (opcional)"
+            maxLength={500}
             value={form.descripcion}
             onChange={(e) => setForm({ ...form, descripcion: e.target.value })}
           />

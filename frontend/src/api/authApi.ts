@@ -1,6 +1,6 @@
 import { client } from "./client";
 
-export type Rol = "ADMIN" | "PLANILLERO";
+export type Rol = "ADMIN" | "ORGANIZADOR" | "PLANILLERO" | "DELEGADO" | "ESTADISTICAS";
 
 export interface LoginResponse {
   access_token: string;

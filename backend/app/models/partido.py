@@ -4,6 +4,11 @@ from app.extensions import db
 from app.models.equipo import CategoriaEnum
 
 
+# Constancia que deja `reabrir_partido` en las observaciones del acta. Es lo
+# que permite saber, sin una columna nueva, que el acta se está corrigiendo.
+MARCA_ACTA_REABIERTA = "[Acta reabierta"
+
+
 class EstadoPartidoEnum(str, enum.Enum):
     PROGRAMADO = "PROGRAMADO"
     EN_CURSO = "EN_CURSO"
@@ -132,6 +137,29 @@ class Partido(db.Model):
             return self.duracion_tiempo
         return self.duracion_tiempo * 2
 
+    def minuto_minimo(self):
+        """Minuto más bajo que la planilla deja ELEGIR en la etapa actual.
+
+        En el 2do tiempo de un partido en vivo no tiene sentido elegir el
+        minuto 1: si el planillero olvidaba subir el minuto al arrancar la
+        segunda mitad, sus goles quedaban rotulados como del 1er tiempo y el
+        marcador al descanso del acta salía mal.
+
+        Dos excepciones, y por eso el backend NO rechaza esos minutos al
+        registrar (ver evento_service):
+          · un acta reabierta para corregir puede necesitar cargar un gol del
+            1er tiempo (aquí el mínimo vuelve a 0);
+          · un gol del 1er tiempo que quedó en la cola del celular sin señal
+            puede llegar ya empezado el 2do, y debe entrar en su mitad.
+        """
+        if self.etapa() == "SEGUNDO_TIEMPO" and not self.acta_reabierta():
+            return self.duracion_tiempo
+        return 0
+
+    def acta_reabierta(self):
+        """True si un administrador reabrió el acta para corregirla."""
+        return MARCA_ACTA_REABIERTA in (self.observaciones or "")
+
     def tiempo_de_evento(self, minuto):
         """Mitad a la que pertenece un evento según su minuto.
 
@@ -148,22 +176,19 @@ class Partido(db.Model):
         return actual
 
     def firma_mesa(self):
-        """«Ana Gómez (anotadora) y Luis Paz (cronometrista)» para firmar el acta.
+        """«Ana Gómez y Luis Paz» (o solo «Ana Gómez») para firmar el acta.
 
         Vive en el modelo y no en planillero_service porque partido_service la
         necesita al finalizar, y ese servicio no puede importar al otro (ya hay
         una dependencia en sentido contrario).
         """
-        etiqueta = {"ANOTADOR": "anotador", "CRONOMETRISTA": "cronometrista"}
+        # Sin puestos (la mesa es 1 o 2 personas que hacen lo mismo): solo los
+        # nombres, el planillero principal primero.
         filas = sorted(
             self.planilleros_asignados,
             key=lambda a: getattr(a.rol, "value", a.rol),
         )
-        return " y ".join(
-            f"{a.planillero.nombre} ({etiqueta[getattr(a.rol, 'value', a.rol)]})"
-            for a in filas
-            if a.planillero
-        )
+        return " y ".join(a.planillero.nombre for a in filas if a.planillero)
 
     def to_dict(self, public=False):
         # Regla del acta: el público solo ve el marcador cuando FINALIZADO.
@@ -197,9 +222,12 @@ class Partido(db.Model):
             # Tope de minuto de la etapa actual: la planilla acota su control
             # con esto en vez de recalcular la regla por su cuenta.
             "minuto_maximo": self.minuto_maximo(),
+            "minuto_minimo": self.minuto_minimo(),
             # Datos del acta visibles en el detalle (nulos hasta finalizar).
             "planillero_nombre": self.planillero_nombre,
-            "planilleros": [a.to_dict() for a in self.planilleros_asignados],
+            # La mesa trae el usuario con que entra cada planillero: no es
+            # público (revisión de roles 2026-11-27). El sitio público no la usa.
+            "planilleros": [] if public else [a.to_dict() for a in self.planilleros_asignados],
             "observaciones": self.observaciones,
             "arbitros": [a.to_dict() for a in self.arbitros],
             "created_at": self.created_at.isoformat() if self.created_at else None,

@@ -2,14 +2,16 @@ from flask import Blueprint, request
 
 from app.schemas import planillero_schema
 from app.services import planillero_service
-from app.utils.auth import ROL_ADMIN, role_required
+from app.utils.auth import ROL_ADMIN, ROLES_GESTION, role_required
 from app.utils.responses import success
 
 planilleros_bp = Blueprint("planilleros", __name__)
 
 
 @planilleros_bp.get("/planilleros")
-@role_required(ROL_ADMIN)
+# La lista la necesita el organizador para asignar la mesa de cada partido.
+# Crear, editar y borrar planilleros es manejar cuentas: solo ADMIN.
+@role_required(*ROLES_GESTION)
 def listar():
     return success(planillero_service.list_planilleros())
 

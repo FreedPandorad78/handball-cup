@@ -14,13 +14,6 @@ import { MatchCard } from "../../components/handball/MatchCard";
 
 type Tab = "partidos" | "actividades" | "todo";
 
-const ICONO_TIPO: Record<string, string> = {
-  CEREMONIA: "🎉",
-  REUNION_TECNICA: "📋",
-  RECREATIVO: "🏃",
-  PREMIACION: "🏆",
-  OTRO: "📌",
-};
 
 interface ItemFecha {
   fecha: string;
@@ -153,9 +146,6 @@ function ActividadRow({ actividad }: { actividad: ActividadAgenda }) {
           <span className="text-[10px] text-navy/50">{actividad.hora_fin}</span>
         )}
       </div>
-      <span className="text-xl" aria-hidden="true">
-        {ICONO_TIPO[actividad.tipo] ?? "📌"}
-      </span>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <p className="font-semibold text-navy">{actividad.titulo}</p>
@@ -167,7 +157,7 @@ function ActividadRow({ actividad }: { actividad: ActividadAgenda }) {
           <p className="mt-0.5 text-sm text-navy/60">{actividad.descripcion}</p>
         )}
         {actividad.ubicacion && (
-          <p className="mt-0.5 text-xs text-navy/50">📍 {actividad.ubicacion}</p>
+          <p className="mt-0.5 text-xs text-navy/50">Lugar: {actividad.ubicacion}</p>
         )}
       </div>
     </Card>

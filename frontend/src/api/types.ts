@@ -53,7 +53,7 @@ export interface Equipo {
 export interface Jugador {
   id: number;
   nombre: string;
-  numero_camiseta: number;
+  numero_camiseta: number | null;
   foto_url: string | null;
   equipo_id: number;
   created_at: string | null;
@@ -65,14 +65,20 @@ export type Tiempo = "PRIMER_TIEMPO" | "SEGUNDO_TIEMPO";
 export interface Arbitro {
   id: number;
   nombre: string;
+  /** Inactivo = ya no se ofrece para partidos nuevos (sigue en sus actas). */
+  activo?: boolean;
+  /** Partidos en los que pitó (solo en la lista de árbitros). */
+  partidos?: number;
 }
 
 /** Los dos puestos de la mesa de control de un partido. */
 export type RolMesa = "ANOTADOR" | "CRONOMETRISTA";
 
 export const ROL_MESA_LABEL: Record<RolMesa, string> = {
-  ANOTADOR: "Anotador",
-  CRONOMETRISTA: "Cronometrista",
+  // Sin puestos (2026-11-29): el primero planilla y el segundo es su respaldo.
+  // Los valores internos siguen siendo ANOTADOR / CRONOMETRISTA.
+  ANOTADOR: "Planillero",
+  CRONOMETRISTA: "Respaldo",
 };
 
 export interface PlanilleroAsignado {
@@ -107,6 +113,11 @@ export interface Partido {
   etapa: "PRIMER_TIEMPO" | "DESCANSO" | "SEGUNDO_TIEMPO" | "FINALIZADO";
   /** Minuto más alto registrable en la etapa actual (lo decide el backend). */
   minuto_maximo: number;
+  /**
+   * Minuto más bajo que la planilla deja elegir: en el 2do tiempo es la
+   * duración de un tiempo (0 si el acta se reabrió para corregirla).
+   */
+  minuto_minimo: number;
   planillero_nombre: string | null;
   /** Mesa asignada al partido (vacía en los partidos anteriores a la mesa). */
   planilleros: PlanilleroAsignado[];
@@ -119,7 +130,7 @@ export interface Partido {
 export interface PlantelItem {
   id: number;
   nombre: string;
-  numero_camiseta: number;
+  numero_camiseta: number | null;
   foto_url?: string | null;
 }
 
@@ -133,7 +144,7 @@ export interface EquipoDetalle {
 
 export interface FilaJugador {
   jugador_id: number;
-  numero_camiseta: number;
+  numero_camiseta: number | null;
   nombre: string;
   amonestaciones: number;
   exclusiones_2min: number;

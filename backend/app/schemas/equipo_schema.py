@@ -1,4 +1,4 @@
-from app.schemas import is_valid_url, require_json
+from app.schemas import is_valid_url, require_json, limitar_largo
 from app.utils.constants import CATEGORIAS_VALIDAS
 from app.utils.errors import ValidationError
 
@@ -47,6 +47,7 @@ def _validate_fields(data, errors, partial):
         else:
             cleaned["anio_edicion"] = anio
 
+    limitar_largo(cleaned, errors, {'nombre': 100, 'grupo': 10})
     return cleaned
 
 

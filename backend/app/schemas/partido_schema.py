@@ -1,8 +1,12 @@
+from app.utils.fases import GRUPO_FASE_FINAL, es_fase_de_grupos
 from datetime import datetime
 
-from app.schemas import require_json
+from app.schemas import require_json, limitar_largo
 from app.utils.constants import CATEGORIAS_VALIDAS, ESTADOS_VALIDOS
 from app.utils.errors import ValidationError
+
+DURACION_MIN = 5
+DURACION_MAX = 45
 
 
 def _validate_int_id(value, field, errors):
@@ -49,6 +53,10 @@ def _validate_fields(data, errors, partial):
             cleaned["fecha"] = datetime.strptime(fecha, "%Y-%m-%d").date()
         except (ValueError, TypeError):
             errors["fecha"] = "fecha es obligatoria con formato YYYY-MM-DD"
+        else:
+            if not 2000 <= cleaned["fecha"].year <= 2100:
+                errors["fecha"] = "Revisa el año de la fecha."
+                cleaned.pop("fecha")
 
     if "hora" in data or not partial:
         hora = data.get("hora")
@@ -82,10 +90,29 @@ def _validate_fields(data, errors, partial):
 
     if "grupo" in data or not partial:
         grupo = data.get("grupo")
-        if not isinstance(grupo, str) or not grupo.strip():
+        fase_partido = cleaned.get("fase", data.get("fase"))
+        if isinstance(fase_partido, str) and fase_partido.strip() and not es_fase_de_grupos(fase_partido):
+            # Fase final: no es de ningún grupo (los equipos vienen de grupos distintos).
+            cleaned["grupo"] = GRUPO_FASE_FINAL
+        elif not isinstance(grupo, str) or not grupo.strip():
             errors["grupo"] = "El grupo es obligatorio (ej: A, B)"
         else:
             cleaned["grupo"] = grupo.strip().upper()
+
+    # Minutos de cada tiempo. Opcional: si no llega, el partido queda con 30
+    # (el default del modelo). Mismo rango que el generador del fixture.
+    if "duracion_tiempo" in data:
+        duracion = data.get("duracion_tiempo")
+        if (
+            isinstance(duracion, bool)
+            or not isinstance(duracion, int)
+            or not DURACION_MIN <= duracion <= DURACION_MAX
+        ):
+            errors["duracion_tiempo"] = (
+                f"Los minutos de cada tiempo van de {DURACION_MIN} a {DURACION_MAX}"
+            )
+        else:
+            cleaned["duracion_tiempo"] = duracion
 
     if "estado" in data:
         estado = data.get("estado")
@@ -106,6 +133,7 @@ def _validate_fields(data, errors, partial):
         if goles is not None:
             cleaned["goles_visitante"] = goles
 
+    limitar_largo(cleaned, errors, {'cancha': 100, 'fase': 50, 'grupo': 10})
     return cleaned
 
 

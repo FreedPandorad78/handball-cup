@@ -16,7 +16,8 @@ export type MinutoValidado =
 /**
  * Interpreta el campo "minuto de registro" de la planilla.
  *
- * El campo VACÍO vale 0, que es lo que el texto de ayuda promete justo debajo
+ * El campo VACÍO vale el mínimo de la etapa (0, o el inicio del 2do tiempo),
+ * que es lo que el texto de ayuda promete justo debajo
  * ("se usará el minuto 0"). Antes se rechazaba: con la planilla recién
  * abierta, tocar a un jugador no registraba el gol y solo salía «Ingresa un
  * minuto válido», contradiciendo a la propia interfaz — el planillero tenía
@@ -24,12 +25,22 @@ export type MinutoValidado =
  */
 export function validarMinuto(
   valor: string,
-  { maxMinuto, etapa }: { maxMinuto: number; etapa: Partido["etapa"] },
+  {
+    minMinuto = 0,
+    maxMinuto,
+    etapa,
+  }: { minMinuto?: number; maxMinuto: number; etapa: Partido["etapa"] },
 ): MinutoValidado {
-  const n = valor === "" ? 0 : Number(valor);
+  const n = valor.trim() === "" ? minMinuto : Number(valor);
 
   if (!Number.isInteger(n) || n < 0) {
     return { ok: false, error: "Ingresa un minuto válido" };
+  }
+  if (n < minMinuto) {
+    return {
+      ok: false,
+      error: `En el 2do tiempo el minuto va de ${minMinuto} a ${maxMinuto}`,
+    };
   }
   if (n > maxMinuto) {
     return {

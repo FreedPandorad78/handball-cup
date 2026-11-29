@@ -134,3 +134,33 @@ export function textoSobre(fondo: string): string {
 export function palabraMasLarga(nombre: string): number {
   return Math.max(0, ...nombre.split(/\s+/).map((p) => p.length));
 }
+
+/**
+ * Número de camiseta para mostrar: el jugador puede no tener todavía (en
+ * balonmano el número cambia y se pone después), y entonces va «s/n».
+ */
+export function camiseta(numero: number | null | undefined): string {
+  return numero == null ? "s/n" : String(numero);
+}
+
+/** Para ordenar por camiseta con los «s/n» al final. */
+export function compararCamiseta(a: number | null | undefined, b: number | null | undefined): number {
+  if (a == null && b == null) return 0;
+  if (a == null) return 1;
+  if (b == null) return -1;
+  return a - b;
+}
+
+/** Hoy en la hora del celular, como "YYYY-MM-DD" (toISOString usaría UTC: de noche en Colombia ya sería mañana). */
+export function hoyLocal(ahora: Date = new Date()): string {
+  const m = String(ahora.getMonth() + 1).padStart(2, "0");
+  const d = String(ahora.getDate()).padStart(2, "0");
+  return `${ahora.getFullYear()}-${m}-${d}`;
+}
+
+/** Días enteros entre dos fechas "YYYY-MM-DD" (b - a). */
+export function diasEntre(a: string, b: string): number {
+  const [ya, ma, da] = a.split("-").map(Number);
+  const [yb, mb, db] = b.split("-").map(Number);
+  return Math.round((Date.UTC(yb, mb - 1, db) - Date.UTC(ya, ma - 1, da)) / 86_400_000);
+}

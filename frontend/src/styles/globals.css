@@ -111,9 +111,29 @@
   animation: bounceDown 1.6s ease-in-out infinite;
 }
 
+/* Sorteo de grupos: cada equipo «cae» en su grupo, uno tras otro (delay inline). */
+@keyframes sorteoIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.92);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(2px) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.sorteo-item {
+  animation: sorteoIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 /* Respeto de prefers-reduced-motion: sin animaciones ni transiciones. */
 @media (prefers-reduced-motion: reduce) {
   .reveal,
+  .sorteo-item,
   .hero-item,
   .hero-bg,
   .scroll-hint {
@@ -147,5 +167,11 @@
   .evitar-corte {
     break-inside: avoid;
     page-break-inside: avoid;
+  }
+
+  /* Varias actas seguidas (las de un día): cada una empieza en hoja nueva. */
+  .acta-siguiente {
+    break-before: page;
+    page-break-before: always;
   }
 }

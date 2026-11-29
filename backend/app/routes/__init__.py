@@ -1,4 +1,5 @@
 from .auth import auth_bp
+from .sitio import sitio_bp
 from .health import health_bp
 from .protected import protected_bp
 from .equipos import equipos_bp
@@ -13,6 +14,9 @@ from .agenda import agenda_bp
 from .planilleros import planilleros_bp
 from .transmisiones import transmisiones_bp
 from .importacion import importacion_bp
+from .usuarios import usuarios_bp
+from .inscripciones import inscripciones_bp
+from .fixture import fixture_bp
 
 __all__ = [
     "auth_bp",
@@ -30,4 +34,7 @@ __all__ = [
     "planilleros_bp",
     "transmisiones_bp",
     "importacion_bp",
+    "usuarios_bp",
+    "inscripciones_bp",
+    "fixture_bp",
 ]

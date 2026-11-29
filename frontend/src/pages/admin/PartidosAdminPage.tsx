@@ -6,10 +6,11 @@ import { planillerosApi } from "../../api/planillerosApi";
 import { jugadoresApi } from "../../api/jugadoresApi";
 import { getErrorMessage } from "../../api/client";
 import type { Categoria, EstadoPartido, Partido, RolMesa } from "../../api/types";
-import { CATEGORIAS, CATEGORIA_LABEL, ROL_MESA_LABEL } from "../../api/types";
+import { CATEGORIAS, CATEGORIA_LABEL } from "../../api/types";
 import { useAsync } from "../../hooks/useAsync";
+import { useAuth } from "../../hooks/useAuth";
 import { formatFecha } from "../../lib/format";
-import { faseLabel, opcionesFase } from "../../lib/fases";
+import { GRUPO_FASE_FINAL, esFaseDeGrupos, faseLabel, opcionesFase } from "../../lib/fases";
 import { SectionTitle } from "../../components/ui/SectionTitle";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
@@ -34,6 +35,8 @@ interface FormState {
   categoria: Categoria;
   grupo: string;
   fase: string;
+  /** Minutos de cada tiempo, como texto del campo. */
+  duracion_tiempo: string;
 }
 
 /** Un partido que ya empezó solo admite cambios de fecha, hora, cancha y fase. */
@@ -58,6 +61,7 @@ const VACIO: FormState = {
   categoria: "CADETE_MASCULINO",
   grupo: "A",
   fase: "GRUPOS",
+  duracion_tiempo: "30",
 };
 
 export function PartidosAdminPage() {
@@ -73,9 +77,13 @@ export function PartidosAdminPage() {
   const [mesaDe, setMesaDe] = useState<Partido | null>(null);
   const [auditoriaDe, setAuditoriaDe] = useState<Partido | null>(null);
   const { confirmar, pedirTexto, dialogo } = useDialogo();
+  // Reabrir un acta cerrada es solo del ADMIN (el organizador no puede).
+  const { isAdmin } = useAuth();
 
+  // Semis, final, 3.er puesto: equipos de grupos distintos (A1 vs B2), sin grupo.
+  const faseFinal = !esFaseDeGrupos(form.fase);
   // El grupo se usa como clave de los equipos elegibles: normalizado siempre.
-  const grupoNormalizado = form.grupo.trim().toUpperCase();
+  const grupoNormalizado = faseFinal ? "" : form.grupo.trim().toUpperCase();
 
   const equipos = equiposReq.data ?? [];
   const equipoMap = useMemo(
@@ -132,6 +140,7 @@ export function PartidosAdminPage() {
       categoria: p.categoria,
       grupo: p.grupo || "A",
       fase: p.fase ?? "",
+      duracion_tiempo: String(p.duracion_tiempo),
     });
     setFormError(null);
     setModalOpen(true);
@@ -152,6 +161,12 @@ export function PartidosAdminPage() {
       return;
     }
 
+    const duracion = Number(form.duracion_tiempo);
+    if (cruceEditable && (!Number.isInteger(duracion) || duracion < 5 || duracion > 45)) {
+      setFormError("Los minutos de cada tiempo van de 5 a 45.");
+      return;
+    }
+
     const payload: PartidoInput = {
       equipo_local_id: Number(form.equipo_local_id),
       equipo_visitante_id: Number(form.equipo_visitante_id),
@@ -159,8 +174,9 @@ export function PartidosAdminPage() {
       hora: form.hora,
       cancha: form.cancha.trim(),
       categoria: form.categoria,
-      grupo: form.grupo.trim().toUpperCase() || "A",
+      grupo: faseFinal ? GRUPO_FASE_FINAL : form.grupo.trim().toUpperCase() || "A",
       fase: form.fase.trim(),
+      duracion_tiempo: duracion,
     };
 
     setSaving(true);
@@ -260,9 +276,9 @@ export function PartidosAdminPage() {
   const claveElegibles = `${form.categoria}|${grupoNormalizado}`;
   const elegiblesReq = useAsync(
     () =>
-      form.categoria && grupoNormalizado
+      form.categoria && (faseFinal || grupoNormalizado)
         ? equiposApi
-            .elegibles(form.categoria, grupoNormalizado)
+            .elegibles(form.categoria, faseFinal ? undefined : grupoNormalizado)
             .then((lista) => ({ clave: claveElegibles, lista }))
         : Promise.resolve({ clave: claveElegibles, lista: [] }),
     [claveElegibles],
@@ -271,7 +287,7 @@ export function PartidosAdminPage() {
     elegiblesReq.data?.clave === claveElegibles ? elegiblesReq.data.lista : null;
   const elegibles = elegiblesAlDia ?? [];
   const cargandoElegibles = elegiblesAlDia === null;
-  const equiposListos = Boolean(form.categoria && grupoNormalizado);
+  const equiposListos = Boolean(form.categoria && (faseFinal || grupoNormalizado));
 
   const opcionDe = (e: (typeof equipos)[number]) => ({
     value: String(e.id),
@@ -393,9 +409,11 @@ export function PartidosAdminPage() {
                   </p>
                   <p className="mt-0.5 truncate text-xs text-navy/50">
                     Mesa:{" "}
-                    {p.planilleros.length === 2 ? (
-                      p.planilleros
-                        .map((m) => `${m.nombre} (${ROL_MESA_LABEL[m.rol]})`)
+                    {p.planilleros.length > 0 ? (
+                      // Mesa de 1 o 2 (2026-11-29): el principal primero; el segundo, «respaldo».
+                      [...p.planilleros]
+                        .sort((x, y) => x.rol.localeCompare(y.rol))
+                        .map((m) => (m.rol === "CRONOMETRISTA" ? `${m.nombre} (respaldo)` : m.nombre))
                         .join(" · ")
                     ) : (
                       <span className="font-semibold text-amber-700">
@@ -424,7 +442,7 @@ export function PartidosAdminPage() {
                     variant="outline"
                     size="sm"
                     onClick={() => setMesaDe(p)}
-                    title="Asigna el anotador y el cronometrista del partido"
+                    title="Asigna quién planilla el partido"
                   >
                     Mesa
                   </Button>
@@ -467,14 +485,16 @@ export function PartidosAdminPage() {
                     >
                       Ver detalle
                     </Link>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => reabrir(p)}
-                      title="Vuelve el partido a EN CURSO para corregir el acta"
-                    >
-                      Reabrir acta
-                    </Button>
+                    {isAdmin && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => reabrir(p)}
+                        title="Vuelve el partido a EN CURSO para corregir el acta"
+                      >
+                        Reabrir acta
+                      </Button>
+                    )}
                   </>
                 )}
                 <Button variant="danger" size="sm" onClick={() => eliminar(p)}>
@@ -523,21 +543,43 @@ export function PartidosAdminPage() {
               }))}
               disabled={!cruceEditable}
             />
-            <Input
-              label="Grupo"
-              disabled={!cruceEditable}
-              value={form.grupo}
-              onChange={(e) =>
-                setForm({
-                  ...form,
-                  grupo: e.target.value,
-                  equipo_local_id: "",
-                  equipo_visitante_id: "",
-                })
-              }
-              placeholder="A"
+            <Select
+              label="Fase"
+              value={form.fase}
+              onChange={(e) => {
+                const final = !esFaseDeGrupos(e.target.value);
+                // Al pasar de grupos a fase final (o al revés) cambian los equipos que se pueden elegir.
+                setForm(
+                  final === faseFinal
+                    ? { ...form, fase: e.target.value }
+                    : { ...form, fase: e.target.value, equipo_local_id: "", equipo_visitante_id: "" },
+                );
+              }}
+              options={opcionesFase(form.fase)}
               required
             />
+            {faseFinal ? (
+              <p className="self-end rounded-lg bg-gold/10 px-3 py-2 text-sm text-navy sm:col-span-2">
+                Fase final: elige equipos de cualquier grupo de la categoría (por ejemplo, 1.º del A contra 2.º del B).
+              </p>
+            ) : (
+              <Input
+                label="Grupo"
+                maxLength={10}
+                disabled={!cruceEditable}
+                value={form.grupo}
+                onChange={(e) =>
+                  setForm({
+                    ...form,
+                    grupo: e.target.value,
+                    equipo_local_id: "",
+                    equipo_visitante_id: "",
+                  })
+                }
+                placeholder="A"
+                required
+              />
+            )}
           </div>
 
           {/* 2) Equipos: solo los elegibles de esa categoría + grupo. */}
@@ -569,7 +611,8 @@ export function PartidosAdminPage() {
             <p className="-mt-2 text-xs text-navy/60">
               {elegibles.length} equipo{elegibles.length === 1 ? "" : "s"}{" "}
               inscrito{elegibles.length === 1 ? "" : "s"} en{" "}
-              {CATEGORIA_LABEL[form.categoria]} · Grupo {grupoNormalizado}
+              {CATEGORIA_LABEL[form.categoria]}
+              {faseFinal ? "" : ` · Grupo ${grupoNormalizado}`}
             </p>
           )}
 
@@ -591,18 +634,30 @@ export function PartidosAdminPage() {
           </div>
           <Input
             label="Cancha"
+            maxLength={100}
             value={form.cancha}
             onChange={(e) => setForm({ ...form, cancha: e.target.value })}
             required
           />
-          <div className="w-full sm:w-64">
-            <Select
-              label="Fase"
-              value={form.fase}
-              onChange={(e) => setForm({ ...form, fase: e.target.value })}
-              options={opcionesFase(form.fase)}
-              required
-            />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <Input
+                label="Minutos de cada tiempo"
+                type="number"
+                inputMode="numeric"
+                min={5}
+                max={45}
+                value={form.duracion_tiempo}
+                onChange={(e) => setForm({ ...form, duracion_tiempo: e.target.value })}
+                disabled={!cruceEditable}
+                required
+              />
+              <p className="mt-1 text-xs text-navy/60">
+                {cruceEditable
+                  ? `Partido de ${2 * (Number(form.duracion_tiempo) || 0)} minutos en total.`
+                  : "Ya empezó: los minutos de cada tiempo no se cambian."}
+              </p>
+            </div>
           </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="ghost" onClick={() => setModalOpen(false)}>
@@ -696,7 +751,7 @@ function AuditoriaModal({
 }
 
 /**
- * Asigna la mesa de control de un partido: un anotador y un cronometrista.
+ * Asigna la mesa de un partido: 1 planillero y, opcional, un respaldo.
  *
  * Son los dos planilleros que trabajan el partido y los que firman el acta al
  * cerrarla. Además de la firma, la asignación es lo que limita a cada
@@ -737,8 +792,8 @@ function MesaModal({
       .map((p) => ({ value: String(p.id), label: p.nombre }));
 
   const guardar = async () => {
-    if (!anotador || !cronometrista) {
-      setError("Elige quién anota y quién cronometra.");
+    if (!anotador) {
+      setError("Elige al planillero del partido.");
       return;
     }
     setGuardando(true);
@@ -746,7 +801,7 @@ function MesaModal({
     try {
       await planillerosApi.asignarMesa(partido.id, [
         { planillero_id: Number(anotador), rol: "ANOTADOR" },
-        { planillero_id: Number(cronometrista), rol: "CRONOMETRISTA" },
+        ...(cronometrista ? [{ planillero_id: Number(cronometrista), rol: "CRONOMETRISTA" as const }] : []),
       ]);
       onGuardado("Mesa asignada.");
     } catch (err) {
@@ -767,30 +822,30 @@ function MesaModal({
 
         {planillerosReq.loading ? (
           <LoadingState />
-        ) : activos.length < 2 ? (
+        ) : activos.length < 1 ? (
           <EmptyState
             title="Faltan planilleros"
-            message="Necesitas al menos dos planilleros activos. Créalos en Planilleros."
+            message="Necesitas al menos un planillero activo. Créalo en Planilleros."
           />
         ) : (
           <>
             <Select
-              label="Anotador (goles y sanciones)"
+              label="Planillero"
               value={anotador}
               onChange={(e) => setAnotador(e.target.value)}
               placeholder="Selecciona…"
               options={opciones(cronometrista)}
             />
             <Select
-              label="Cronometrista (reloj y tiempos muertos)"
+              label="Segundo planillero (opcional)"
               value={cronometrista}
               onChange={(e) => setCronometrista(e.target.value)}
-              placeholder="Selecciona…"
-              options={opciones(anotador)}
+              options={[{ value: "", label: "Ninguno" }, ...opciones(anotador)]}
             />
             <p className="text-xs text-navy/60">
-              Solo estos dos podrán planillar el partido, y el acta se firmará
-              con sus nombres.
+              Uno solo alcanza: anota todo el partido. El segundo es respaldo (si se le
+              apaga el celular, o para turnarse); lo mejor es que anote solo uno a la vez.
+              El acta se firma con sus nombres.
             </p>
             <div className="flex justify-end gap-2">
               <Button type="button" variant="ghost" onClick={onCerrar}>

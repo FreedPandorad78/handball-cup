@@ -1,4 +1,5 @@
-import { SOCIALS, type SocialKey } from "../../lib/social";
+import { type SocialKey } from "../../lib/social";
+import { useSitio } from "../../context/SitioContext";
 import { SOCIAL_ICON } from "./socialIcons";
 import { Card } from "../ui/Card";
 
@@ -11,6 +12,7 @@ const BRAND: Record<SocialKey, string> = {
 };
 
 export function SocialLinks() {
+  const { redes: SOCIALS } = useSitio();
   if (SOCIALS.length === 0) {
     return (
       <Card className="p-6 text-center text-sm text-navy/60">

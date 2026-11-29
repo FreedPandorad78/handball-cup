@@ -1,6 +1,6 @@
 from datetime import date
 
-from app.schemas import is_valid_url, require_json
+from app.schemas import is_valid_url, require_json, limitar_largo
 from app.utils.constants import CATEGORIAS_VALIDAS
 from app.utils.errors import ValidationError
 
@@ -52,6 +52,7 @@ def _validate_fields(data, errors, partial):
         else:
             cleaned["categoria"] = categoria
 
+    limitar_largo(cleaned, errors, {'titulo': 150, 'descripcion': 500})
     return cleaned
 
 

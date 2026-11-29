@@ -8,16 +8,22 @@ import {
 } from "react";
 import { authApi, type Rol } from "../api/authApi";
 import { EVENTO_SESION_CAIDA, TOKEN_KEY } from "../api/client";
+import { puedeGestionar } from "../lib/roles";
 
 export interface AuthContextValue {
   token: string | null;
   username: string | null;
   role: Rol | null;
   isAuthenticated: boolean;
+  /** Solo el ADMIN: maneja cuentas y reabre actas. */
   isAdmin: boolean;
+  /** ADMIN u ORGANIZADOR: entra al panel de gestión del torneo. */
+  puedeGestionar: boolean;
   initializing: boolean;
   /** Devuelve el rol autenticado (para redirigir según corresponda). */
   login: (username: string, password: string) => Promise<Rol>;
+  /** Abre la sesión con un token ya emitido (el registro del entrenador). */
+  entrarConToken: (token: string) => Promise<Rol>;
   logout: () => void;
 }
 
@@ -62,15 +68,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const login = useCallback(async (user: string, password: string) => {
-    const res = await authApi.login(user, password);
-    localStorage.setItem(TOKEN_KEY, res.access_token);
-    setToken(res.access_token);
+  const entrarConToken = useCallback(async (nuevo: string) => {
+    localStorage.setItem(TOKEN_KEY, nuevo);
+    setToken(nuevo);
     const me = await authApi.me();
     setUsername(me.identity);
     setRole(me.role);
     return me.role;
   }, []);
+
+  const login = useCallback(
+    async (user: string, password: string) => {
+      const res = await authApi.login(user, password);
+      return entrarConToken(res.access_token);
+    },
+    [entrarConToken],
+  );
 
   // El backend puede invalidar la sesión en cualquier momento (token vencido,
   // planillero desactivado). Cuando pasa, se cierra sesión acá para que la
@@ -99,11 +112,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       role,
       isAuthenticated: Boolean(token),
       isAdmin: role === "ADMIN",
+      puedeGestionar: puedeGestionar(role),
       initializing,
       login,
+      entrarConToken,
       logout,
     }),
-    [token, username, role, initializing, login, logout],
+    [token, username, role, initializing, login, entrarConToken, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

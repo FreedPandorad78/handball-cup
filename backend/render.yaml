@@ -47,6 +47,14 @@ services:
       # Al menos tantas conexiones como hilos tenga gunicorn.
       - key: DB_POOL_SIZE
         value: "10"
+      # Fotos de la inscripción: bucket privado de Supabase Storage del MISMO
+      # proyecto que la base de este servicio (ver app/services/almacen.py).
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
+      - key: SUPABASE_BUCKET
+        value: inscripciones
 
   # ---------------------------------------------------------------------------
   # PRODUCCIÓN
@@ -87,5 +95,13 @@ services:
       # Al menos tantas conexiones como hilos tenga gunicorn.
       - key: DB_POOL_SIZE
         value: "10"
+      # Fotos de la inscripción: bucket privado de Supabase Storage del MISMO
+      # proyecto que la base de este servicio (ver app/services/almacen.py).
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_KEY
+        sync: false
+      - key: SUPABASE_BUCKET
+        value: inscripciones
       # Sin SEED_PLANILLERO_*: en producción los planilleros se crean desde el
       # panel admin, no por semilla.

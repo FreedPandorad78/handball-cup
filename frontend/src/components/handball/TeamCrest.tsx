@@ -44,6 +44,8 @@ export function TeamCrest({
       style={{ backgroundColor: fondo, color: textoSobre(fondo) }}
       // El nombre del equipo siempre está escrito al lado; el escudo es decorativo.
       aria-hidden="true"
+      // Son siglas: el traductor las volvía palabras («JV» → «Joint Venture»).
+      translate="no"
     >
       {inicialesEquipo(nombre)}
     </div>

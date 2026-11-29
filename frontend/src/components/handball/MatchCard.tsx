@@ -54,7 +54,7 @@ export function MatchCard({
       }`}
     >
       <div className="flex items-center justify-between gap-2 border-b border-navy/5 bg-cream/60 px-4 py-2 text-xs text-navy/60">
-        <span className="min-w-0 truncate font-semibold uppercase tracking-wide">
+        <span className="line-clamp-2 min-w-0 font-semibold uppercase leading-snug tracking-wide">
           {CATEGORIA_LABEL[partido.categoria]}
           {partido.fase ? ` · ${faseLabel(partido.fase)}` : ""}
         </span>
@@ -68,7 +68,7 @@ export function MatchCard({
             logoUrl={partido.equipo_local?.logo_url}
             color={partido.equipo_local?.color}
           />
-          <span className={claseNombre(nombreEquipo(partido, "local"))}>
+          <span translate="no" className={claseNombre(nombreEquipo(partido, "local"))}>
             {nombreEquipo(partido, "local")}
           </span>
         </div>
@@ -77,7 +77,7 @@ export function MatchCard({
             ese ancho en vez de estirarlo y dejar sin lugar a los nombres. */}
         <div className="flex min-w-0 shrink-0 flex-col items-center px-1 text-center">
           {mostrarMarcador ? (
-            <span className="heading text-3xl text-navy">
+            <span translate="no" className="heading text-3xl text-navy">
               {partido.goles_local}
               <span className="mx-1 text-navy/30">:</span>
               {partido.goles_visitante}
@@ -93,7 +93,12 @@ export function MatchCard({
             {partido.hora}
           </span>
           {partido.cancha && (
-            <span className="w-0 min-w-full truncate text-xs text-navy/50" title={partido.cancha}>
+            // Hasta tres líneas: en celulares pequeños «Coliseo Hermano Gumer»
+            // quedaba en «Coliseo Her…» y no se sabía en qué cancha era.
+            <span
+              className="line-clamp-3 w-0 min-w-full break-words text-xs leading-tight text-navy/50"
+              title={partido.cancha}
+            >
               {partido.cancha}
             </span>
           )}
@@ -105,7 +110,7 @@ export function MatchCard({
             logoUrl={partido.equipo_visitante?.logo_url}
             color={partido.equipo_visitante?.color}
           />
-          <span className={claseNombre(nombreEquipo(partido, "visitante"))}>
+          <span translate="no" className={claseNombre(nombreEquipo(partido, "visitante"))}>
             {nombreEquipo(partido, "visitante")}
           </span>
         </div>

@@ -1,7 +1,6 @@
+import { useSitio } from "../../context/SitioContext";
 import {
-  CONTACTO,
   DESARROLLADOR,
-  SOCIALS,
   TESTER,
   mailtoSoporte,
 } from "../../lib/social";
@@ -10,6 +9,8 @@ import { LOGO_MHC } from "../../lib/marca";
 
 
 export function SiteFooter() {
+  // Lo que se edite en «Datos del torneo» se ve aquí al instante.
+  const { contacto: CONTACTO, redes: SOCIALS } = useSitio();
   // El nombre solo se enlaza si hay un perfil real (GitHub/LinkedIn). El correo
   // va aparte y en texto plano, no escondido tras un enlace.
   const perfilDev = DESARROLLADOR.github || DESARROLLADOR.linkedin;
@@ -32,12 +33,10 @@ export function SiteFooter() {
           <h3 className="heading text-lg text-gold">Contacto</h3>
           <ul className="mt-3 space-y-2 text-sm text-cream/70">
             <li className="flex items-center gap-2">
-              <span aria-hidden="true">📍</span>
               {CONTACTO.ubicacion}
             </li>
             {CONTACTO.email ? (
               <li className="flex items-center gap-2">
-                <span aria-hidden="true">✉️</span>
                 <a
                   href={`mailto:${CONTACTO.email}`}
                   className="min-w-0 break-all hover:text-gold focus:outline-none focus-visible:underline"
@@ -47,7 +46,6 @@ export function SiteFooter() {
               </li>
             ) : (
               <li className="flex items-center gap-2 text-cream/40">
-                <span aria-hidden="true">✉️</span>
                 Correo próximamente
               </li>
             )}

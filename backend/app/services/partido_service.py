@@ -6,10 +6,11 @@ from sqlalchemy.orm import joinedload, selectinload
 
 from app.extensions import db
 from app.models import Evento, Partido, PartidoPlanillero, TiempoMuerto
-from app.models.partido import EstadoPartidoEnum
+from app.models.partido import MARCA_ACTA_REABIERTA, EstadoPartidoEnum
 from app.services.equipo_service import get_equipo_or_404
 from app.utils.auth import exigir_acceso_al_partido
 from app.utils.demo import solo_reales
+from app.utils.fases import es_fase_de_grupos
 from app.utils.constants import TRANSICIONES_ESTADO
 from app.config import ConfigError
 from app.utils.errors import ConflictError, NotFoundError, ValidationError
@@ -138,6 +139,26 @@ def validar_inscripcion_equipos(local, visitante, categoria, grupo=None):
         raise ValidationError(details=errores)
 
 
+def _validar_cancha_libre(fecha, hora, cancha, excluir_id=None):
+    """Dos partidos en la misma cancha, el mismo día y a la misma hora es
+    siempre un error de digitación. El generador del fixture ya lo evitaba;
+    crear o mover un partido a mano, no. Solo cuentan los partidos reales."""
+    if not (fecha and hora and cancha):
+        return
+    candidatos = Partido.query.filter(
+        Partido.fecha == fecha, Partido.hora == hora, Partido.origen.is_(None)
+    ).all()
+    clave = " ".join(cancha.lower().split())
+    for otro in candidatos:
+        if otro.id != excluir_id and " ".join((otro.cancha or "").lower().split()) == clave:
+            local = otro.equipo_local.nombre if otro.equipo_local else "?"
+            visita = otro.equipo_visitante.nombre if otro.equipo_visitante else "?"
+            raise ConflictError(
+                f"A esa hora ya está «{local} vs {visita}» en la cancha {otro.cancha}. "
+                "Cambia la hora o la cancha."
+            )
+
+
 def create_partido(data):
     if data["equipo_local_id"] == data["equipo_visitante_id"]:
         raise ValidationError(
@@ -150,8 +171,12 @@ def create_partido(data):
     visitante = get_equipo_or_404(data["equipo_visitante_id"])
 
     validar_inscripcion_equipos(
-        local, visitante, data["categoria"], data.get("grupo")
+        local, visitante, data["categoria"],
+        # En la fase final los equipos vienen de grupos distintos (A1 vs B2).
+        data.get("grupo") if es_fase_de_grupos(data.get("fase")) else None,
     )
+
+    _validar_cancha_libre(data["fecha"], data["hora"], data["cancha"])
 
     partido = Partido(
         equipo_local_id=data["equipo_local_id"],
@@ -162,6 +187,7 @@ def create_partido(data):
         categoria=data["categoria"],
         grupo=data["grupo"],
         fase=data["fase"],
+        duracion_tiempo=data.get("duracion_tiempo", 30),
         estado=EstadoPartidoEnum.PROGRAMADO,
         goles_local=0,
         goles_visitante=0,
@@ -200,6 +226,25 @@ def update_partido(partido_id, data):
         )
 
     _validar_cambio_de_cruce(partido, data)
+    if {"fecha", "hora", "cancha"} & data.keys():
+        _validar_cancha_libre(
+            data.get("fecha", partido.fecha),
+            data.get("hora", partido.hora),
+            data.get("cancha", partido.cancha),
+            excluir_id=partido.id,
+        )
+
+    # La duración define los minutos de la planilla y el reloj del acta: una
+    # vez iniciado el partido ya no se cambia (los eventos quedarían rotulados
+    # con la mitad equivocada). Si llega el mismo valor, no cuenta como cambio.
+    if (
+        "duracion_tiempo" in data
+        and data["duracion_tiempo"] != partido.duracion_tiempo
+        and _valor(partido.estado) != EstadoPartidoEnum.PROGRAMADO.value
+    ):
+        raise ConflictError(
+            "Los minutos de cada tiempo solo se cambian antes de iniciar el partido."
+        )
 
     if "estado" in data:
         # Finalizar requiere planillero y árbitros: se hace por /finalizar.
@@ -259,7 +304,7 @@ def _validar_cambio_de_cruce(partido, data):
         get_equipo_or_404(nuevo["equipo_local_id"]),
         get_equipo_or_404(nuevo["equipo_visitante_id"]),
         nuevo["categoria"],
-        nuevo["grupo"],
+        nuevo["grupo"] if es_fase_de_grupos(data.get("fase", partido.fase)) else None,
     )
 
 
@@ -405,7 +450,7 @@ def reabrir_partido(partido_id, motivo):
             "Solo se puede reabrir un partido FINALIZADO. "
             f"Este partido está {partido.estado.value}."
         )
-    if not motivo or not motivo.strip():
+    if not isinstance(motivo, str) or not motivo.strip():
         raise ValidationError(
             details={"motivo": "Indica por qué se reabre el acta (queda registrado)"}
         )
@@ -418,15 +463,50 @@ def reabrir_partido(partido_id, motivo):
         partido.inicio_t2 = _now()
 
     marca = (
-        f"[Acta reabierta el {_now().strftime('%Y-%m-%d %H:%M')} UTC "
+        f"{MARCA_ACTA_REABIERTA} el {_now().strftime('%Y-%m-%d %H:%M')} UTC "
         f"por un administrador. Motivo: {motivo.strip()}]"
     )
-    partido.observaciones = (
-        f"{partido.observaciones}\n{marca}" if partido.observaciones else marca
-    )
+    nuevas = f"{partido.observaciones}\n{marca}" if partido.observaciones else marca
+    if len(nuevas) > MAX_OBSERVACIONES:
+        sobra = len(nuevas) - MAX_OBSERVACIONES
+        raise ValidationError(
+            details={"motivo": f"El motivo es muy largo para el acta: quítale {sobra} caracteres."}
+        )
+    partido.observaciones = nuevas
 
     db.session.commit()
     return partido.to_dict()
+
+
+MAX_OBSERVACIONES = 1000  # Partido.observaciones
+
+
+def _observaciones_al_cerrar(partido, observaciones):
+    """Texto de observaciones del acta al finalizar.
+
+    Si el acta se había reabierto, la nota nueva va DEBAJO de lo que ya había:
+    antes la reemplazaba y se perdía la constancia de quién la reabrió y por
+    qué. Una nota vacía no borra nada. Se valida el largo antes de tocar el
+    partido: un texto de más hacía fallar el cierre con «Error interno».
+    """
+    if observaciones is not None and not isinstance(observaciones, str):
+        raise ValidationError(details={"observaciones": "Las observaciones deben ser texto."})
+    nota = (observaciones or "").strip()
+    actuales = partido.observaciones or ""
+    if not nota:
+        return partido.observaciones
+    nuevas = f"{actuales}\n{nota}" if partido.acta_reabierta() and actuales else nota
+    if len(nuevas) > MAX_OBSERVACIONES:
+        disponibles = MAX_OBSERVACIONES - (len(nuevas) - len(nota))
+        raise ValidationError(
+            details={
+                "observaciones": (
+                    f"Las observaciones son muy largas: caben {max(disponibles, 0)} "
+                    f"caracteres y escribiste {len(nota)}."
+                )
+            }
+        )
+    return nuevas
 
 
 def finalizar_partido(partido_id, planillero_nombre, observaciones=None):
@@ -439,7 +519,7 @@ def finalizar_partido(partido_id, planillero_nombre, observaciones=None):
     # actas sin mesa (partidos anteriores a la asignación de planilleros).
     firma = partido.firma_mesa()
     if not firma:
-        if not planillero_nombre or not planillero_nombre.strip():
+        if not isinstance(planillero_nombre, str) or not planillero_nombre.strip():
             raise ValidationError(
                 details={
                     "planillero_nombre": (
@@ -450,6 +530,10 @@ def finalizar_partido(partido_id, planillero_nombre, observaciones=None):
                 }
             )
         firma = planillero_nombre.strip()
+        if len(firma) > 150:
+            raise ValidationError(
+                details={"planillero_nombre": "Máximo 150 caracteres."}
+            )
     if len(partido.arbitros) != 2:
         raise ConflictError(
             "Debes asignar los 2 árbitros del partido antes de finalizar."
@@ -459,10 +543,15 @@ def finalizar_partido(partido_id, planillero_nombre, observaciones=None):
         partido.fin_t1 = ahora
     if not partido.fin_t2:
         partido.fin_t2 = ahora
+    nuevas = _observaciones_al_cerrar(partido, observaciones)
+    # Red de seguridad: el marcador final sale de los goles registrados (por si
+    # algo lo dejó desfasado), que es lo que leen las posiciones.
+    from app.services.evento_service import _recalcular_marcador
+
+    _recalcular_marcador(partido)
     partido.estado = EstadoPartidoEnum.FINALIZADO
     partido.planillero_nombre = firma
-    if observaciones is not None:
-        partido.observaciones = observaciones
+    partido.observaciones = nuevas
     db.session.commit()
     return partido.to_dict()
 
@@ -499,7 +588,7 @@ def _plantel(equipo_id):
 
     return (
         Jugador.query.filter_by(equipo_id=equipo_id)
-        .order_by(Jugador.numero_camiseta.asc())
+        .order_by(*Jugador.orden_por_camiseta())
         .all()
     )
 
@@ -550,7 +639,9 @@ def _stats_jugadores(eventos, plantel):
             r["descalificaciones"] += 1
             r["descalificado"] = True
     return sorted(
-        rows.values(), key=lambda x: (-x["goles"], x["numero_camiseta"])
+        # Sin número («s/n») al final, sin comparar None con enteros.
+        rows.values(),
+        key=lambda x: (-x["goles"], x["numero_camiseta"] is None, x["numero_camiseta"] or 0),
     )
 
 

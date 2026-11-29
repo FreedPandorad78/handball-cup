@@ -42,6 +42,28 @@ describe("validarMinuto", () => {
     },
   );
 
+  it("en el 2do tiempo no deja usar un minuto del 1er tiempo", () => {
+    const segundo = { minMinuto: 25, maxMinuto: 50, etapa: "SEGUNDO_TIEMPO" } as const;
+    expect(validarMinuto("1", segundo)).toEqual({
+      ok: false,
+      error: "En el 2do tiempo el minuto va de 25 a 50",
+    });
+    expect(validarMinuto("25", segundo)).toEqual({ ok: true, minuto: 25 });
+    expect(validarMinuto("50", segundo)).toEqual({ ok: true, minuto: 50 });
+  });
+
+  it("en el 2do tiempo el campo vacío vale el inicio de esa mitad", () => {
+    expect(
+      validarMinuto("", { minMinuto: 25, maxMinuto: 50, etapa: "SEGUNDO_TIEMPO" }),
+    ).toEqual({ ok: true, minuto: 25 });
+  });
+
+  it("con el acta reabierta (mínimo 0) se puede corregir el 1er tiempo", () => {
+    expect(
+      validarMinuto("3", { minMinuto: 0, maxMinuto: 50, etapa: "SEGUNDO_TIEMPO" }),
+    ).toEqual({ ok: true, minuto: 3 });
+  });
+
   it("trata los espacios en blanco como campo vacío", () => {
     // Number("  ") es 0. Coincide con la regla de "vacío = minuto 0", así que
     // se acepta en vez de mostrarle un error a quien solo tocó la barra.

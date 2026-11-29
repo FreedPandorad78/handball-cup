@@ -34,7 +34,7 @@ export const planillerosApi = {
     await client.delete(`/planilleros/${id}`);
   },
 
-  /** Define la mesa de un partido: 1 anotador + 1 cronometrista. Solo ADMIN. */
+  /** Define la mesa de un partido: 1 planillero y, opcional, un respaldo. */
   async asignarMesa(
     partidoId: number,
     mesa: { planillero_id: number; rol: RolMesa }[],

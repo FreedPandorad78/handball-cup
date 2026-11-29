@@ -274,7 +274,92 @@ Las contraseñas de planillero exigen al menos
 `MIN_PASSWORD_PLANILLERO` (8) caracteres, solo al crearlas o cambiarlas: las que
 ya existen siguen funcionando.
 
-### Revocar la sesión de un planillero
+## Roles y cuentas
+
+| Rol | De dónde sale | Puede |
+| --- | --- | --- |
+| `ADMIN` | variables `ADMIN_USERNAME` / `ADMIN_PASSWORD` | todo |
+| `ORGANIZADOR` | tabla `usuarios` (la crea el ADMIN en `/admin/cuentas`) | todo lo del ADMIN **menos** manejar cuentas (`/usuarios`, crear/editar/borrar planilleros) y reabrir actas |
+| `PLANILLERO` | tabla `planilleros` | la planilla de los partidos de su mesa |
+| `DELEGADO` | tabla `usuarios` | (entrenador) por ahora solo entra; inscribirá sus equipos |
+| `ESTADISTICAS` | tabla `usuarios` | por ahora solo entra; descargará actas y estadísticas |
+
+Los grupos viven en `app/utils/auth.py`: `ROLES_GESTION` (ADMIN, ORGANIZADOR)
+y `ROLES_PLANILLA` (ADMIN, ORGANIZADOR, PLANILLERO). Para ver lo que el público
+no ve (marcador en vivo, actividades ocultas) se usa `es_gestion()`.
+
+El login prueba en orden admin → planillero → cuenta, así que el usuario es
+**único entre las tres fuentes** (`usuario_service.validar_username_libre`).
+Las cuentas de `usuarios` se guardan y se comparan en minúscula.
+
+## Reportes (rol Estadísticas)
+
+La persona de estadísticas (rol `ESTADISTICAS`) entra a `/reportes` en el
+frontend: baja el Excel del torneo y las actas en PDF. La gestión ve lo mismo
+en el menú «Reportes» del panel.
+
+| Ruta | Quién | Para qué |
+| --- | --- | --- |
+| `GET /reportes/torneo.xlsx?categoria=` | gestión, estadísticas | Excel: Resumen, Posiciones, Goleadores, Resultados, Jugadores, Jugadas |
+| `GET /partidos/:id/acta` | + estadísticas (solo lectura) | el acta, solo de partidos FINALIZADOS |
+
+El Excel usa las mismas reglas que el sitio: solo partidos finalizados y
+eventos vigentes, sin datos demo si están ocultos, y nada de la inscripción
+privada. Los textos se escriben siempre como texto (un nombre que empiece por
+«=» no se vuelve fórmula). El PDF del acta lo genera el navegador
+(«Imprimir / Guardar PDF»), también varias actas de un día en un solo PDF.
+
+## Inscripción de equipos (entrenadores)
+
+Los entrenadores crean su propia cuenta (rol `DELEGADO`) con el **código del
+torneo** y arman la inscripción de sus equipos. Nada pasa al torneo hasta que
+un organizador la aprueba.
+
+| Ruta | Quién | Para qué |
+| --- | --- | --- |
+| `GET /inscripcion/estado` | público | `{abiertas}`: mostrar o no el botón. Nunca el código |
+| `POST /inscripcion/registro` | público | crea la cuenta del entrenador y devuelve su token (entra directo) |
+| `GET/PUT /inscripcion/config` | gestión | abrir/cerrar y cambiar el código |
+| `GET /inscripciones` | entrenador (las suyas), gestión (todas) | lista con progreso y `faltantes` |
+| `POST /inscripciones` | entrenador, gestión (con `delegado_id`) | abre una inscripción en BORRADOR |
+| `GET /inscripcion/entrenadores` | gestión | cuentas de entrenador, para inscribir a nombre de uno |
+| `GET/PUT/DELETE /inscripciones/:id` | dueño o gestión | ver, renombrar, borrar (solo BORRADOR) |
+| `POST /inscripciones/:id/personas` · `PUT/DELETE …/personas/:pid` | dueño o gestión | jugadores, entrenador y asistentes |
+| `PUT/GET …/personas/:pid/fotos/cara\|documento` | dueño o gestión | subir (multipart `foto`) o ver una foto |
+| `POST /inscripciones/:id/enviar` | dueño o gestión | `{acepta_politica: true}` → ENVIADA |
+| `POST /inscripciones/:id/observar` | gestión | `{observacion, personas: [{id, observacion}]}` → OBSERVADA |
+| `POST /inscripciones/:id/aprobar` | gestión | `{grupo?}` → APROBADA: crea el `Equipo` y sus `Jugador` |
+
+Reglas: máximo 16 jugadores, 2 asistentes y 1 entrenador; mínimo 7 jugadores
+para enviar (`MIN_JUGADORES_INSCRIPCION`, por confirmar con la organización);
+camiseta y documento únicos dentro del equipo; nombre de equipo único por
+categoría (sin importar tildes ni mayúsculas). El entrenador solo edita en
+BORRADOR u OBSERVADA; una OBSERVADA se puede reenviar aunque ya hayan cerrado.
+La gestión además corrige una ENVIADA durante la revisión, e inscribe o envía
+a nombre de un entrenador aunque estén cerradas. APROBADA no se edita.
+
+**Revisión.** Aprobar pasa al torneo solo el nombre del equipo y el nombre y la
+camiseta de cada jugador; documentos, fechas y fotos se quedan en la
+inscripción. Si ya hay un equipo real con ese nombre en la categoría (p. ej.
+cargado por Excel), no aprueba (409). Para la gestión, `GET /inscripciones` y
+`GET /inscripciones/:id` traen `alertas`: documentos que también aparecen en
+otra inscripción. Avisan, no bloquean.
+
+**Privacidad.** Las tablas `inscripciones` e `inscripcion_personas` (documento,
+fecha de nacimiento, claves de fotos) no se exponen en ninguna ruta pública.
+Una inscripción ajena responde 404, no 403. Las fotos viven en un bucket
+**privado** y el backend las entrega con `Cache-Control: private, no-store`
+después de revisar permisos; cada vista de un documento queda en el log.
+Antes de guardarse, cada foto se reabre y se vuelve a guardar como JPEG nuevo
+(`services/imagenes.py`): se achica, se endereza y pierde todos los metadatos,
+incluida la ubicación GPS.
+
+**Almacenamiento** (`services/almacen.py`): carpeta local en desarrollo y tests,
+Supabase Storage en staging/producción (`SUPABASE_URL`, `SUPABASE_SERVICE_KEY`,
+`SUPABASE_BUCKET`). Si faltan, la app arranca igual y solo las fotos dan 503.
+`pg_dump` **no** respalda estos archivos: hay que respaldar el bucket aparte.
+
+### Revocar la sesión de un planillero o de una cuenta
 
 `activo` se revisa en **cada petición**, no solo al hacer login
 (`register_jwt_handlers` en `app/utils/errors.py`). Desactivar o borrar a un
@@ -285,6 +370,10 @@ Importa porque la sesión dura 12 horas: sin esto, un celular perdido a media
 mañana seguía pudiendo modificar actas hasta la noche. Cuesta una lectura por
 clave primaria en cada petición autenticada de un planillero; los ADMIN no la
 pagan, porque su usuario vive en variables de entorno y no en la base.
+
+Con las cuentas de `usuarios` pasa lo mismo y además se compara el **rol**: si
+el ADMIN cambia a un organizador a delegado, el token viejo deja de servir y
+tiene que volver a entrar con su rol nuevo.
 
 ### Concurrencia: un worker con hilos
 

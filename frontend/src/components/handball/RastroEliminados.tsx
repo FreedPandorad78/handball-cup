@@ -2,7 +2,7 @@ import type { Equipo, Evento, Jugador } from "../../api/types";
 import { TIPO_EVENTO_LABEL } from "../../api/types";
 import { formatFechaHora } from "../../lib/format";
 import { EmptyState } from "../ui/EmptyState";
-import { ICONO } from "./EventTimeline";
+import { MarcaEvento } from "./MarcaEvento";
 
 /**
  * Lo que se quitó del acta, con quién lo anotó y quién lo borró.
@@ -63,8 +63,8 @@ export function RastroEliminados({
               key={e.id}
               className="rounded-lg border border-red-200 bg-red-50/60 px-3 py-2"
             >
-              <div className="flex items-baseline gap-2">
-                <span aria-hidden="true">{ICONO[e.tipo]}</span>
+              <div className="flex items-center gap-2">
+                <MarcaEvento tipo={e.tipo} />
                 <span className="text-sm font-semibold text-navy/70 line-through">
                   {TIPO_EVENTO_LABEL[e.tipo]}
                   {jugador ? ` · ${jugador}` : ""}
@@ -74,7 +74,7 @@ export function RastroEliminados({
                 </span>
               </div>
 
-              <p className="mt-0.5 text-[11px] leading-relaxed text-navy/60">
+              <p translate="no" className="mt-0.5 text-[11px] leading-relaxed text-navy/60">
                 {nombreEquipo(e.equipo_id)}
               </p>
 

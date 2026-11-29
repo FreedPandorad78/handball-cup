@@ -181,12 +181,14 @@ export function PlanillerosAdminPage() {
           )}
           <Input
             label="Nombre"
+            maxLength={150}
             value={form.nombre}
             onChange={(e) => setForm({ ...form, nombre: e.target.value })}
             required
           />
           <Input
             label="Usuario"
+            maxLength={80}
             value={form.username}
             onChange={(e) => setForm({ ...form, username: e.target.value })}
             autoComplete="off"

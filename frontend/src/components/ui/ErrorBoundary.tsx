@@ -88,7 +88,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
         <h1 className="heading text-3xl text-navy">Algo se rompió</h1>
         <p className="mt-2 max-w-md text-sm text-navy/70">
-          No es culpa tuya: falló la aplicación. Puedes reintentar acá mismo o
+          No es culpa tuya: falló la aplicación. Puedes reintentar aquí mismo o
           volver al inicio.
         </p>
 

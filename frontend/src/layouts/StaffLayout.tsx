@@ -4,11 +4,7 @@ import { LimiteDeRuta } from "../components/ui/ErrorBoundary";
 import { useAuth } from "../hooks/useAuth";
 import { Button } from "../components/ui/Button";
 import { LOGO_MHC } from "../lib/marca";
-
-const ROL_LABEL: Record<string, string> = {
-  ADMIN: "Organizador",
-  PLANILLERO: "Planillero",
-};
+import { ROL_LABEL } from "../lib/roles";
 
 
 /** Layout mínimo para el planillero: solo su panel de planilla. */
@@ -50,7 +46,6 @@ export function StaffLayout() {
                 }`
               }
             >
-              <span aria-hidden="true">📘</span>
               Guía
             </NavLink>
             <Button

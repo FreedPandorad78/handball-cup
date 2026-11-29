@@ -56,7 +56,9 @@ export function StandingsTable({ filas }: { filas: PosicionFila[] }) {
                   title={c.titulo}
                   scope="col"
                 >
-                  {c.label}
+                  {/* Las siglas sin traducir (no caben si se vuelven palabras); el
+                      title con el nombre completo sí se traduce. */}
+                  <span translate="no">{c.label}</span>
                 </th>
               ))}
             </tr>
@@ -75,7 +77,7 @@ export function StandingsTable({ filas }: { filas: PosicionFila[] }) {
                 >
                   {/* Ancho fijo en el celular: así quedan a la vista varias
                       columnas y el resto se ve deslizando. */}
-                  <div className="w-[7.5rem] break-words sm:w-auto sm:max-w-[12rem]">
+                  <div translate="no" className="w-[7.5rem] break-words sm:w-auto sm:max-w-[12rem]">
                     {fila.nombre_equipo}
                   </div>
                 </td>

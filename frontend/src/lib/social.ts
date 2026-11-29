@@ -36,6 +36,16 @@ export const SOCIALS: Social[] = RAW.filter((s) => s.url).map((s) => ({
   handle: handleFromUrl(s.url as string),
 }));
 
+/**
+ * Redes a partir de lo que se guardó en el panel: lo que esté ahí manda; lo
+ * vacío cae a la variable de entorno de siempre.
+ */
+export function armarRedes(urls: Partial<Record<SocialKey, string | null>>): Social[] {
+  return RAW.map((s) => ({ ...s, url: urls[s.key] || s.url }))
+    .filter((s) => s.url)
+    .map((s) => ({ key: s.key, nombre: s.nombre, url: s.url as string, handle: handleFromUrl(s.url as string) }));
+}
+
 /** Contacto de la ORGANIZACIÓN del torneo: inscripciones, prensa, resultados. */
 export const CONTACTO = {
   email: env.VITE_EMAIL ?? "",

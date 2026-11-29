@@ -3,24 +3,36 @@ import { LimiteDeRuta } from "../components/ui/ErrorBoundary";
 import { useAuth } from "../hooks/useAuth";
 import { Button } from "../components/ui/Button";
 import { LOGO_MHC } from "../lib/marca";
+import { ROL_LABEL } from "../lib/roles";
 
 
-const NAV = [
-  { to: "/admin/dashboard", label: "Dashboard" },
-  { to: "/admin/equipos", label: "Equipos" },
-  { to: "/admin/jugadores", label: "Jugadores" },
-  { to: "/admin/importar", label: "Importar" },
-  { to: "/admin/partidos", label: "Partidos" },
-  { to: "/admin/planilla", label: "Planilla" },
-  { to: "/admin/transmisiones", label: "Transmisiones" },
-  { to: "/admin/galeria", label: "Galería" },
-  { to: "/admin/agenda", label: "Agenda" },
-  { to: "/admin/planilleros", label: "Planilleros" },
-  { to: "/admin/guia-planillero", label: "Guía" },
+// `soloAdmin`: manejar cuentas (planilleros y cuentas del panel) es lo único
+// que el organizador no puede hacer. El backend también lo bloquea.
+// Agrupado por tema (equipos → torneo → contenido del sitio → cuentas): una
+// raya separa cada grupo para que 15 secciones no se lean como una sola fila.
+const NAV: { to: string; label: string; soloAdmin?: boolean; grupo: number }[] = [
+  { to: "/admin/dashboard", label: "Inicio", grupo: 0 },
+  { to: "/admin/inscripciones", label: "Inscripciones", grupo: 1 },
+  { to: "/admin/equipos", label: "Equipos", grupo: 1 },
+  { to: "/admin/jugadores", label: "Jugadores", grupo: 1 },
+  { to: "/admin/importar", label: "Importar", grupo: 1 },
+  { to: "/admin/fixture", label: "Fixture", grupo: 2 },
+  { to: "/admin/partidos", label: "Partidos", grupo: 2 },
+  { to: "/admin/planilla", label: "Planilla", grupo: 2 },
+  { to: "/admin/arbitros", label: "Árbitros", grupo: 2 },
+  { to: "/admin/reportes", label: "Reportes", grupo: 2 },
+  { to: "/admin/agenda", label: "Agenda", grupo: 3 },
+  { to: "/admin/transmisiones", label: "Transmisiones", grupo: 3 },
+  { to: "/admin/galeria", label: "Galería", grupo: 3 },
+  { to: "/admin/planilleros", label: "Planilleros", soloAdmin: true, grupo: 4 },
+  { to: "/admin/cuentas", label: "Cuentas", soloAdmin: true, grupo: 4 },
+  { to: "/admin/datos", label: "Datos del torneo", soloAdmin: true, grupo: 4 },
+  { to: "/admin/guia-organizador", label: "Guías", grupo: 4 },
 ];
 
 export function AdminLayout() {
-  const { username, logout } = useAuth();
+  const { username, role, isAdmin, logout } = useAuth();
+  const nav = NAV.filter((item) => isAdmin || !item.soloAdmin);
   const navigate = useNavigate();
 
   const handleLogout = () => {
@@ -40,11 +52,13 @@ export function AdminLayout() {
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3">
           <div className="flex items-center gap-2">
             <img src={LOGO_MHC} alt="MHC" className="h-8 w-auto" />
-            <span className="heading text-lg leading-none">Panel Admin</span>
+            {/* Lo usan el admin y el organizador: el título dice cuál de los dos es. */}
+            <span className="heading text-lg leading-none">{isAdmin ? "Administración" : "Organización"}</span>
           </div>
           <div className="flex items-center gap-3">
             <span className="hidden text-xs text-cream/70 sm:inline">
               {username}
+              {role ? ` · ${ROL_LABEL[role]}` : ""}
             </span>
             <Button
               variant="outline"
@@ -74,9 +88,12 @@ export function AdminLayout() {
         </div>
         <nav className="border-t border-white/10">
           <div className="sin-barra mx-auto flex max-w-5xl gap-1 overflow-x-auto px-2 py-1">
-            {NAV.map((item) => (
+            {nav.map((item, i) => (
+              <span key={item.to} className="flex items-center gap-1">
+                {i > 0 && nav[i - 1].grupo !== item.grupo && (
+                  <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-white/20" />
+                )}
               <NavLink
-                key={item.to}
                 to={item.to}
                 className={({ isActive }) =>
                   `whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
@@ -86,6 +103,7 @@ export function AdminLayout() {
               >
                 {item.label}
               </NavLink>
+              </span>
             ))}
           </div>
         </nav>

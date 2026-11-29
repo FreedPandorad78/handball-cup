@@ -1,4 +1,5 @@
 from flask import jsonify
+from sqlalchemy.exc import DataError
 
 
 class APIError(Exception):
@@ -78,6 +79,27 @@ def register_error_handlers(app):
             "Método no permitido", status_code=405, code="METHOD_NOT_ALLOWED"
         ).to_response()
 
+    @app.errorhandler(413)
+    def handle_413(error):
+        return APIError(
+            "El archivo es demasiado grande. El máximo es 10 MB.",
+            status_code=413,
+            code="PAYLOAD_TOO_LARGE",
+        ).to_response()
+
+    @app.errorhandler(DataError)
+    def handle_data_error(error):
+        # Red de seguridad: un texto más largo que su columna (u otro valor que
+        # la base no acepta) que se haya escapado de las validaciones. Sin
+        # esto salía 500 «Error interno» y nadie sabía qué corregir.
+        from app.extensions import db
+
+        db.session.rollback()
+        return ValidationError(
+            "Algún dato es demasiado largo o no tiene el formato correcto. "
+            "Acórtalo y vuelve a intentar."
+        ).to_response()
+
     @app.errorhandler(500)
     def handle_500(error):
         return APIError().to_response()
@@ -113,9 +135,18 @@ def register_jwt_handlers(jwt):
     def verificar_token(jwt_header, jwt_data):
         # Se ejecuta en cada verify_jwt_in_request(), así que cubre todas las
         # rutas protegidas sin tener que acordarse de agregarlo una por una.
-        if jwt_data.get("role") != "PLANILLERO":
-            return True
-        return _planillero_sigue_habilitado(jwt_data)
+        from app.models.usuario import RolUsuarioEnum
+
+        rol = jwt_data.get("role")
+        if rol == "PLANILLERO":
+            return _planillero_sigue_habilitado(jwt_data)
+        if rol in {r.value for r in RolUsuarioEnum}:
+            # Cuentas de la tabla `usuarios` (organizador, delegado, estadísticas).
+            from app.services.usuario_service import usuario_sigue_habilitado
+
+            return usuario_sigue_habilitado(jwt_data.get("usuario_id"), rol)
+        # ADMIN: su usuario vive en variables de entorno, no en la base.
+        return True
 
     @jwt.token_verification_failed_loader
     def token_revocado(jwt_header, jwt_data):

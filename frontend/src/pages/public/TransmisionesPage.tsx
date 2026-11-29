@@ -9,9 +9,11 @@ import { useAsync } from "../../hooks/useAsync";
 import { useAutoRefresco } from "../../hooks/useAutoRefresco";
 import { urlEmbed } from "../../lib/youtube";
 import { SocialLinks } from "../../components/handball/SocialLinks";
-import { CONTACTO } from "../../lib/social";
+import { useSitio } from "../../context/SitioContext";
 
-const YT_CHANNEL = import.meta.env.VITE_YOUTUBE_URL ?? "https://www.youtube.com";
+// Sin canal configurado (VITE_YOUTUBE_URL) no se muestra el botón: antes
+// llevaba a la portada general de YouTube, que no le sirve a nadie.
+const YT_CHANNEL = import.meta.env.VITE_YOUTUBE_URL?.trim() || null;
 
 function Reproductor({ t }: { t: Transmision }) {
   return (
@@ -29,6 +31,7 @@ function Reproductor({ t }: { t: Transmision }) {
 }
 
 export function TransmisionesPage() {
+  const { contacto: CONTACTO } = useSitio();
   // Los videos los carga el admin (/admin/transmisiones). El refresco va en
   // segundo plano: no toca los reproductores, así no se corta lo que se ve.
   const { data, loading, error, reload, refrescar } = useAsync(
@@ -70,17 +73,19 @@ export function TransmisionesPage() {
       <section>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <h2 className="heading text-2xl text-navy">Últimas transmisiones</h2>
-          <a
-            href={YT_CHANNEL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all hover:bg-red-700 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 focus-visible:ring-offset-cream"
-          >
-            <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-              <path d="M23 12s0-3.8-.5-5.6a3 3 0 00-2.1-2.1C18.6 3.8 12 3.8 12 3.8s-6.6 0-8.4.5a3 3 0 00-2.1 2.1C1 8.2 1 12 1 12s0 3.8.5 5.6a3 3 0 002.1 2.1c1.8.5 8.4.5 8.4.5s6.6 0 8.4-.5a3 3 0 002.1-2.1C23 15.8 23 12 23 12zM10 15.5v-7l6 3.5-6 3.5z" />
-            </svg>
-            Ir al canal
-          </a>
+          {YT_CHANNEL && (
+            <a
+              href={YT_CHANNEL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[40px] items-center gap-2 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition-all hover:bg-red-700 active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 focus-visible:ring-offset-2 focus-visible:ring-offset-cream"
+            >
+              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M23 12s0-3.8-.5-5.6a3 3 0 00-2.1-2.1C18.6 3.8 12 3.8 12 3.8s-6.6 0-8.4.5a3 3 0 00-2.1 2.1C1 8.2 1 12 1 12s0 3.8.5 5.6a3 3 0 002.1 2.1c1.8.5 8.4.5 8.4.5s6.6 0 8.4-.5a3 3 0 002.1-2.1C23 15.8 23 12 23 12zM10 15.5v-7l6 3.5-6 3.5z" />
+              </svg>
+              Ir al canal
+            </a>
+          )}
         </div>
         {loading ? (
           <LoadingState />
@@ -89,7 +94,11 @@ export function TransmisionesPage() {
         ) : videos.length === 0 ? (
           <EmptyState
             title={enVivo.length ? "Sin videos anteriores" : "Pronto, las transmisiones"}
-            message="Aquí van a estar los partidos transmitidos. Mientras tanto, sigue el canal de YouTube."
+            message={
+              YT_CHANNEL
+                ? "Aquí van a estar los partidos transmitidos. Mientras tanto, sigue el canal de YouTube."
+                : "Aquí van a estar los partidos transmitidos."
+            }
           />
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -116,14 +125,14 @@ export function TransmisionesPage() {
         <h2 className="heading mb-4 text-2xl text-navy">Contacto</h2>
         <Card className="flex flex-col gap-3 p-5 text-sm sm:flex-row sm:flex-wrap sm:gap-6">
           <span className="flex items-center gap-2 text-navy">
-            <span aria-hidden="true">📍</span> {CONTACTO.ubicacion}
+            {CONTACTO.ubicacion}
           </span>
           {CONTACTO.email && (
             <a
               href={`mailto:${CONTACTO.email}`}
               className="flex items-center gap-2 text-navy hover:text-gold-dark"
             >
-              <span aria-hidden="true">✉️</span> {CONTACTO.email}
+              {CONTACTO.email}
             </a>
           )}
         </Card>

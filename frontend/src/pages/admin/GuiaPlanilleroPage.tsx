@@ -1,86 +1,14 @@
-import { useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { Card } from "../../components/ui/Card";
+import { Faq, Paso, Seccion, Tecla } from "../../components/guia/GuiaPartes";
 import { usePanelRutas } from "../../hooks/usePanelRutas";
 import { useAuth } from "../../hooks/useAuth";
-import { CONTACTO, DESARROLLADOR, mailtoSoporte } from "../../lib/social";
-
-function Paso({
-  numero,
-  titulo,
-  children,
-}: {
-  numero: number;
-  titulo: string;
-  children: ReactNode;
-}) {
-  return (
-    <li className="flex gap-3">
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-navy text-sm font-bold text-cream">
-        {numero}
-      </span>
-      <div className="min-w-0 flex-1 pt-0.5">
-        <h3 className="font-bold text-navy">{titulo}</h3>
-        <div className="mt-1 space-y-1.5 text-sm text-navy/70">{children}</div>
-      </div>
-    </li>
-  );
-}
-
-function Seccion({
-  eyebrow,
-  titulo,
-  children,
-}: {
-  eyebrow: string;
-  titulo: string;
-  children: ReactNode;
-}) {
-  return (
-    <section>
-      <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-gold-dark">
-        {eyebrow}
-      </p>
-      <h2 className="heading mt-1 text-2xl text-navy sm:text-3xl">{titulo}</h2>
-      <Card className="mt-3 p-4 sm:p-5">{children}</Card>
-    </section>
-  );
-}
-
-function Faq({ pregunta, children }: { pregunta: string; children: ReactNode }) {
-  const [abierto, setAbierto] = useState(false);
-  return (
-    <div className="border-b border-navy/10 last:border-0">
-      <button
-        type="button"
-        onClick={() => setAbierto((v) => !v)}
-        aria-expanded={abierto}
-        className="flex min-h-[48px] w-full items-center justify-between gap-3 py-3 text-left focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-      >
-        <span className="text-sm font-semibold text-navy">{pregunta}</span>
-        <span
-          className={`shrink-0 text-navy/40 transition-transform ${abierto ? "rotate-180" : ""}`}
-          aria-hidden="true"
-        >
-          ▾
-        </span>
-      </button>
-      {abierto && (
-        <div className="pb-3 text-sm text-navy/70">{children}</div>
-      )}
-    </div>
-  );
-}
-
-const Tecla = ({ children }: { children: ReactNode }) => (
-  <span className="rounded-md bg-navy/10 px-1.5 py-0.5 font-semibold text-navy">
-    {children}
-  </span>
-);
+import { DESARROLLADOR, mailtoSoporte } from "../../lib/social";
+import { useSitio } from "../../context/SitioContext";
 
 export function GuiaPlanilleroPage() {
+  const { contacto: CONTACTO } = useSitio();
   const rutas = usePanelRutas();
-  const { isAdmin: esAdmin } = useAuth();
+  const { puedeGestionar } = useAuth();
 
   return (
     <div className="space-y-8 pb-4">
@@ -101,15 +29,15 @@ export function GuiaPlanilleroPage() {
 
       <Seccion eyebrow="Paso 1" titulo="Antes del partido">
         <ol className="space-y-4">
-          <Paso numero={1} titulo="La mesa son dos: anotador y cronometrista">
+          <Paso numero={1} titulo="La mesa: tú y, si hay, un respaldo">
             <p>
-              El organizador asigna a los <strong>dos planilleros</strong> de cada
-              partido: uno como <strong>anotador</strong> (goles y sanciones) y
-              otro como <strong>cronometrista</strong> (reloj, tiempos muertos y
-              exclusiones). El acta se firma con los dos nombres, así que no hace
-              falta escribir ninguno al cerrarla.
+              El organizador asigna a <strong>un planillero</strong> por partido y, si
+              hay gente, un <strong>segundo de respaldo</strong>. Los dos pueden anotar,
+              pero <strong>lo mejor es que anote uno solo</strong>: así no se repite un
+              gol. Si los dos anotan el mismo, la planilla avisa. El acta se firma con
+              sus nombres.
             </p>
-            {esAdmin ? (
+            {puedeGestionar ? (
               <p>
                 Como organizador asignas la mesa desde{" "}
                 <Link to="/admin/partidos" className="font-semibold text-gold-dark hover:underline">
@@ -127,26 +55,20 @@ export function GuiaPlanilleroPage() {
               </p>
             )}
           </Paso>
-          <Paso numero={2} titulo="Verifica que es el partido correcto">
+          <Paso numero={2} titulo="Inicia el partido correcto">
             <p>
-              En la lista elige el partido por <strong>categoría, hora y cancha</strong>.
-              Hay equipos con el mismo nombre en distintas categorías, así que no
-              te guíes solo por el nombre.
+              En <strong>«Tu mesa»</strong>, en «Hoy te toca», busca tu partido por{" "}
+              <strong>categoría, hora y cancha</strong> (hay equipos con el mismo nombre en varias
+              categorías) y toca <Tecla>Iniciar partido</Tecla>. Hasta que no lo inicies, no se
+              registra nada.
             </p>
           </Paso>
-          <Paso numero={3} titulo="Revisa los planteles y dorsales">
+          <Paso numero={3} titulo="Revisa los planteles">
             <p>
-              Confirma que los jugadores en pantalla coinciden con los que están
-              en cancha. Si falta alguien o un dorsal no cuadra,{" "}
-              <strong>avisa al organizador</strong>: los jugadores solo los puede
-              crear o corregir un admin.
-            </p>
-          </Paso>
-          <Paso numero={4} titulo="Inicia el partido">
-            <p>
-              El botón <Tecla>Iniciar</Tecla> pasa el partido de{" "}
-              <Tecla>PROGRAMADO</Tecla> a <Tecla>EN CURSO</Tecla>. Hasta que no lo
-              hagas, el sistema no deja registrar nada.
+              Al abrir la planilla, confirma que los jugadores en pantalla son los que están en cancha.
+              Si un jugador no tiene número o tiene otro en la camiseta, corrígelo en{" "}
+              <Tecla>Números de camiseta</Tecla> (más abajo en la planilla); los goles ya anotados no se
+              pierden. Si falta un jugador, <strong>avisa al organizador</strong>.
             </p>
           </Paso>
         </ol>
@@ -160,19 +82,23 @@ export function GuiaPlanilleroPage() {
               Usa <Tecla>−</Tecla> y <Tecla>+</Tecla> (mantén presionado para ir
               rápido) o escribilo directo.
             </p>
+            <p className="mt-2">
+              Al iniciar el 2do tiempo el minuto salta solo al comienzo de esa
+              mitad (por ejemplo, al 30 si cada tiempo dura 30), y ya no deja
+              elegir minutos del 1er tiempo.
+            </p>
           </Paso>
-          <Paso numero={2} titulo="Registrá un gol">
+          <Paso numero={2} titulo="Registra un gol">
             <p>
               Con el modo en <Tecla>Gol</Tecla>, toca al jugador que anotó. El
               marcador se actualiza solo.
             </p>
           </Paso>
-          <Paso numero={3} titulo="Registrá una sanción">
+          <Paso numero={3} titulo="Registra una sanción">
             <p>
               Cambia el modo a <Tecla>Sanción</Tecla> y toca al jugador: se abre el
-              menú con <strong>Amonestación</strong> (🟨),{" "}
-              <strong>Exclusión 2 min</strong> (⏱️) y{" "}
-              <strong>Descalificación</strong> (🟥).
+              menú con <strong>Amonestación</strong>, <strong>Exclusión 2 min</strong> y{" "}
+              <strong>Descalificación</strong>.
             </p>
           </Paso>
           <Paso numero={4} titulo="Tiempos muertos">
@@ -184,7 +110,7 @@ export function GuiaPlanilleroPage() {
           <Paso numero={5} titulo="¿Te equivocaste? Deshaz enseguida">
             <p>
               <Tecla>Deshacer</Tecla> borra el <strong>último evento que registraste tú</strong>
-              (no toca lo que anotó el otro planillero de la mesa). Usalo en el momento: si registrás otras cosas encima, tendrás que
+              (no toca lo que anotó el otro planillero de la mesa). Úsalo en el momento: si registras otras cosas encima, tendrás que
               deshacerlas también para llegar al error.
             </p>
           </Paso>
@@ -262,38 +188,33 @@ export function GuiaPlanilleroPage() {
       </Seccion>
 
       <Seccion eyebrow="Importante" titulo="Reglas que aplica el sistema solo">
-        <ul className="space-y-3 text-sm text-navy/75">
-          <li className="flex gap-2">
-            <span aria-hidden="true">🟥</span>
+        <ul className="list-disc space-y-3 pl-5 text-sm text-navy/75 marker:text-gold-dark">
+          <li>
             <span>
               <strong>Jugador descalificado queda bloqueado.</strong> No podrás
               registrarle más goles ni sanciones en ese partido.
             </span>
           </li>
-          <li className="flex gap-2">
-            <span aria-hidden="true">⏱️</span>
+          <li>
             <span>
               <strong>Tercera exclusión = descalificación automática.</strong> Al
               cargar la tercera exclusión de 2 minutos, el sistema genera la roja
               solo. No la registres a mano.
             </span>
           </li>
-          <li className="flex gap-2">
-            <span aria-hidden="true">🟨</span>
+          <li>
             <span>
               <strong>Una amonestación por jugador.</strong> La segunda amarilla
               al mismo jugador se rechaza.
             </span>
           </li>
-          <li className="flex gap-2">
-            <span aria-hidden="true">🚫</span>
+          <li>
             <span>
               <strong>Acciones bloqueadas por estado.</strong> No se registra nada
               si el partido está programado, en descanso o finalizado.
             </span>
           </li>
-          <li className="flex gap-2">
-            <span aria-hidden="true">👁️</span>
+          <li>
             <span>
               <strong>El público no ve nada hasta el final.</strong> Marcador y
               eventos permanecen ocultos mientras el partido está en curso.
@@ -303,25 +224,25 @@ export function GuiaPlanilleroPage() {
       </Seccion>
 
       <Seccion eyebrow="Consejos" titulo="Buenas prácticas en cancha">
-        <ul className="space-y-2 text-sm text-navy/75">
+        <ul className="list-disc space-y-2 pl-5 text-sm text-navy/75 marker:text-gold-dark">
           <li>
-            ✅ <strong>Confirma el minuto antes de tocar al jugador.</strong> Es el
+            <strong>Confirma el minuto antes de tocar al jugador.</strong> Es el
             error más común: registrar con el minuto anterior.
           </li>
           <li>
-            ✅ <strong>Usa Deshacer de inmediato.</strong> Corregir después cuesta
+            <strong>Usa Deshacer de inmediato.</strong> Corregir después cuesta
             más.
           </li>
           <li>
-            ✅ <strong>Verifica el encabezado del partido</strong> cada vez que
+            <strong>Verifica el encabezado del partido</strong> cada vez que
             vuelves a la planilla, sobre todo si hay varios en la misma cancha.
           </li>
           <li>
-            ✅ <strong>Carga los árbitros al inicio</strong>, no al final: así el
+            <strong>Carga los árbitros al inicio</strong>, no al final: así el
             cierre es rápido.
           </li>
           <li>
-            ❌ <strong>No cierres el partido</strong> hasta que el árbitro confirme
+            <strong>No cierres el partido</strong> hasta que el árbitro confirme
             el resultado.
           </li>
         </ul>
@@ -350,8 +271,8 @@ export function GuiaPlanilleroPage() {
           </Faq>
           <Faq pregunta="Cerré el partido por error, ¿se puede reabrir?">
             Desde la planilla no: las transiciones van en un solo sentido
-            (PROGRAMADO → EN CURSO → FINALIZADO). Contacta al organizador, que
-            sí puede reabrir el acta indicando el motivo; el partido vuelve a EN
+            (PROGRAMADO → EN CURSO → FINALIZADO). Contacta a la organización: el
+            administrador del torneo puede reabrir el acta indicando el motivo; el partido vuelve a EN
             CURSO, deja de verse al público y puedes corregir los eventos. Después
             hay que finalizarlo de nuevo.
           </Faq>

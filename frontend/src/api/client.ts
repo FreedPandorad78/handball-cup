@@ -75,3 +75,21 @@ export function getErrorMessage(err: unknown): string {
   }
   return "Ocurrió un error inesperado.";
 }
+
+/**
+ * Los errores por campo del backend (`error.details`), para mostrarlos al lado
+ * de cada campo del formulario. Vacío si el error no trae detalles.
+ */
+export function getErrorDetails(err: unknown): Record<string, string> {
+  if (axios.isAxiosError(err)) {
+    const body = err.response?.data as ApiErrorBody | undefined;
+    if (body?.error && typeof body.error === "object" && body.error.details) {
+      const detalles: Record<string, string> = {};
+      for (const [campo, valor] of Object.entries(body.error.details)) {
+        if (typeof valor === "string") detalles[campo] = valor;
+      }
+      return detalles;
+    }
+  }
+  return {};
+}

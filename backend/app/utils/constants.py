@@ -31,3 +31,17 @@ EXCLUSIONES_PARA_DESCALIFICAR = 3     # a la 3ª exclusión de 2min => descalifi
 # y esto es la otra mitad. Solo aplica al crear o cambiar una contraseña: las
 # que ya existen siguen funcionando.
 MIN_PASSWORD_PLANILLERO = 8
+
+# --- Inscripción de equipos (requisitos de los organizadores, 2026-11) -----
+MAX_JUGADORES_INSCRIPCION = 16
+MAX_ASISTENTES_INSCRIPCION = 2        # además del entrenador
+# Por confirmar con la organización. 7 es lo que hace falta para salir a la
+# cancha completo en balonmano; mientras no digan otra cosa, se exige al enviar.
+MIN_JUGADORES_INSCRIPCION = 7
+# Tope de equipos por cuenta de entrenador: frena el abuso del registro abierto
+# (cada equipo sube hasta 38 fotos) sin estorbar a un colegio con varias
+# categorías.
+MAX_INSCRIPCIONES_POR_DELEGADO = 8
+# Versión del texto de la política de privacidad que se acepta. Si el texto
+# cambia, se sube la versión: cada aceptación queda guardada con la suya.
+VERSION_POLITICA_PRIVACIDAD = "2026-11"

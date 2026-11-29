@@ -153,3 +153,46 @@ def test_posiciones_categoria_sin_partidos_lista_todos_en_cero(client, app):
     assert len(filas) == 2
     assert all(f["pj"] == 0 and f["pts"] == 0 for f in filas)
     assert [f["nombre_equipo"] for f in filas] == ["Dos", "Uno"]  # nombre asc
+
+
+# --- Desempate de balonmano (2026-11-28) -------------------------------------------
+
+
+def _fila(eid, nombre, pts, gf, gc, grupo="A"):
+    return {"equipo_id": eid, "nombre_equipo": nombre, "categoria": "CADETE_MASCULINO", "grupo": grupo,
+            "pts": pts, "gf": gf, "gc": gc, "dg": gf - gc}
+
+
+def test_empate_a_puntos_lo_decide_el_enfrentamiento_directo():
+    from app.services.estadisticas_service import ordenar_posiciones
+
+    # Halcones tiene mejor diferencia general, pero perdió con Leones.
+    filas = [_fila(1, "Halcones", 4, 80, 50), _fila(2, "Leones", 4, 60, 55), _fila(3, "Pumas", 0, 40, 75)]
+    resultados = [(2, 1, 25, 24), (1, 3, 30, 10), (2, 3, 20, 15)]
+    assert [f["nombre_equipo"] for f in ordenar_posiciones(filas, resultados)] == ["Leones", "Halcones", "Pumas"]
+
+
+def test_triple_empate_mini_tabla_luego_diferencia_entre_ellos():
+    from app.services.estadisticas_service import ordenar_posiciones
+
+    # A le gana a B, B a C y C a A: 2 puntos cada uno entre ellos; decide la
+    # diferencia de goles en esos tres partidos.
+    filas = [_fila(1, "A", 4, 70, 60), _fila(2, "B", 4, 70, 60), _fila(3, "C", 4, 70, 60)]
+    resultados = [(1, 2, 25, 20), (2, 3, 22, 21), (3, 1, 30, 20)]
+    # Entre ellos: A +5-10=-5, B -5+1=-4, C -1+10=+9
+    assert [f["nombre_equipo"] for f in ordenar_posiciones(filas, resultados)] == ["C", "B", "A"]
+
+
+def test_sin_partido_entre_ellos_decide_la_diferencia_general():
+    from app.services.estadisticas_service import ordenar_posiciones
+
+    filas = [_fila(1, "Halcones", 2, 30, 28), _fila(2, "Leones", 2, 35, 20)]
+    assert [f["nombre_equipo"] for f in ordenar_posiciones(filas, [])] == ["Leones", "Halcones"]
+
+
+def test_el_desempate_no_mezcla_grupos():
+    from app.services.estadisticas_service import ordenar_posiciones
+
+    filas = [_fila(1, "A1", 2, 20, 10, "A"), _fila(2, "B1", 2, 30, 10, "B")]
+    # Mismo puntaje en grupos distintos: se ordena por diferencia general, sin «directo».
+    assert [f["nombre_equipo"] for f in ordenar_posiciones(filas, [(1, 2, 10, 30)])][0] == "B1"
