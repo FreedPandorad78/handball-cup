@@ -172,7 +172,7 @@ def acta(partido_id):
 @partidos_bp.post("/partidos/<int:partido_id>/planilleros")
 @role_required(*ROLES_GESTION)
 def asignar_planilleros(partido_id):
-    """Define la mesa del partido: 1 anotador + 1 cronometrista."""
+    """Define la mesa del partido: 1 planillero y, opcional, un respaldo."""
     data = request.get_json(silent=True) or {}
     return success(
         planillero_service.asignar_planilleros(partido_id, data.get("planilleros"))

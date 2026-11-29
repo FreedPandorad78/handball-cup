@@ -76,10 +76,16 @@ ROLES_MESA = [r.value for r in RolMesaEnum]
 
 
 def asignar_planilleros(partido_id, asignaciones):
-    """Define la mesa de un partido: exactamente 1 anotador y 1 cronometrista.
+    """Define la mesa de un partido: 1 o 2 planilleros (2026-11-29).
 
-    Espeja `arbitro_service.asignar_arbitros` (2 árbitros por partido). Es
-    idempotente: reemplaza la mesa completa, así que reasignar no acumula.
+    Antes eran exactamente 2 con puesto (anotador y cronometrista), pero en la
+    planilla los dos hacen lo mismo y la app no tiene cronómetro: el puesto
+    era solo un nombre y obligaba a tener 2 personas por cancha. Ahora el
+    primero es el planillero y el segundo, opcional, su respaldo. Internamente
+    se siguen guardando como ANOTADOR / CRONOMETRISTA (mismo esquema, sin
+    migración). Si no llega el `rol`, se asigna por orden.
+
+    Es idempotente: reemplaza la mesa completa, así que reasignar no acumula.
     """
     partido = get_partido_or_404(partido_id)
 
@@ -89,13 +95,11 @@ def asignar_planilleros(partido_id, asignaciones):
             "Reabre el acta si necesitas corregirla."
         )
 
-    if not isinstance(asignaciones, list) or len(asignaciones) != 2:
+    if not isinstance(asignaciones, list) or not 1 <= len(asignaciones) <= 2:
         raise ValidationError(
-            details={
-                "planilleros": "Debes asignar exactamente 2 planilleros "
-                "(un anotador y un cronometrista)"
-            }
+            details={"planilleros": "Asigna 1 planillero (y, si quieres, un segundo de respaldo)."}
         )
+    por_orden = [RolMesaEnum.ANOTADOR.value, RolMesaEnum.CRONOMETRISTA.value]
 
     vistos_planillero, vistos_rol, filas = set(), set(), []
     for i, item in enumerate(asignaciones):
@@ -104,7 +108,7 @@ def asignar_planilleros(partido_id, asignaciones):
                 details={"planilleros": "Cada asignación debe ser {planillero_id, rol}"}
             )
 
-        pid, rol = item.get("planillero_id"), item.get("rol")
+        pid, rol = item.get("planillero_id"), item.get("rol") or por_orden[i]
 
         if rol not in ROLES_MESA:
             raise ValidationError(
@@ -112,7 +116,7 @@ def asignar_planilleros(partido_id, asignaciones):
             )
         if rol in vistos_rol:
             raise ValidationError(
-                details={"planilleros": "No puede haber dos personas en el mismo puesto"}
+                details={"planilleros": "Hay dos personas en el mismo puesto"}
             )
 
         planillero = get_planillero_or_404(pid)
@@ -126,7 +130,7 @@ def asignar_planilleros(partido_id, asignaciones):
             )
         if planillero.id in vistos_planillero:
             raise ValidationError(
-                details={"planilleros": "Los dos planilleros deben ser distintos"}
+                details={"planilleros": "El planillero y su respaldo deben ser personas distintas"}
             )
 
         vistos_rol.add(rol)

@@ -161,8 +161,8 @@ export function GuiaOrganizadorPage() {
           </Paso>
           <Paso numero={2} titulo="Asigna la mesa de cada partido">
             <p>
-              En <Ir to="/admin/partidos">Partidos</Ir> toca <Tecla>Mesa</Tecla> y elige al anotador y
-              al cronometrista. Cada planillero solo ve los partidos de su mesa.
+              En <Ir to="/admin/partidos">Partidos</Ir> toca <Tecla>Mesa</Tecla> y elige al planillero
+              (y, si hay gente, un segundo de respaldo). Cada planillero solo ve los partidos de su mesa.
             </p>
             <p>
               Revisa también la lista de <Ir to="/admin/arbitros">Árbitros</Ir>: para cerrar cada acta la

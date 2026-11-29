@@ -29,13 +29,13 @@ export function GuiaPlanilleroPage() {
 
       <Seccion eyebrow="Paso 1" titulo="Antes del partido">
         <ol className="space-y-4">
-          <Paso numero={1} titulo="La mesa son dos: anotador y cronometrista">
+          <Paso numero={1} titulo="La mesa: tú y, si hay, un respaldo">
             <p>
-              El organizador asigna a los <strong>dos planilleros</strong> de cada
-              partido: uno como <strong>anotador</strong> (goles y sanciones) y
-              otro como <strong>cronometrista</strong> (reloj, tiempos muertos y
-              exclusiones). El acta se firma con los dos nombres, así que no hace
-              falta escribir ninguno al cerrarla.
+              El organizador asigna a <strong>un planillero</strong> por partido y, si
+              hay gente, un <strong>segundo de respaldo</strong>. Los dos pueden anotar,
+              pero <strong>lo mejor es que anote uno solo</strong>: así no se repite un
+              gol. Si los dos anotan el mismo, la planilla avisa. El acta se firma con
+              sus nombres.
             </p>
             {puedeGestionar ? (
               <p>

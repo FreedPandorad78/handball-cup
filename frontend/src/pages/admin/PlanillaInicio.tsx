@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { partidosConPendientes, procesarCola } from "../../lib/colaEnvios";
 import { getErrorMessage } from "../../api/client";
 import { partidosApi } from "../../api/partidosApi";
-import { CATEGORIA_LABEL, ROL_MESA_LABEL, type Partido } from "../../api/types";
+import { CATEGORIA_LABEL, type Partido } from "../../api/types";
 import { useAsync } from "../../hooks/useAsync";
 import { useAuth } from "../../hooks/useAuth";
 import { useAutoRefresco } from "../../hooks/useAutoRefresco";
@@ -54,7 +54,7 @@ function Puesto({ p, usuario }: { p: Partido; usuario: string | null }) {
   if (mio) {
     return (
       <span className="mt-1 inline-block rounded-full bg-gold/20 px-2 py-0.5 text-[11px] font-semibold text-gold-dark">
-        Tu puesto: {ROL_MESA_LABEL[mio.rol]}
+        {mio.rol === "CRONOMETRISTA" ? "Eres el respaldo" : "Planillas tú"}
       </span>
     );
   }

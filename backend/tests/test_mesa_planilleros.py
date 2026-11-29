@@ -173,9 +173,8 @@ def test_el_acta_se_firma_con_los_dos_planilleros(client, app, auth, seed):
     # Sin escribir ningún nombre: la firma sale de la mesa asignada.
     r = client.post(f"/api/v1/partidos/{seed['p']}/finalizar", headers=auth, json={})
     assert r.status_code == 200
-    assert r.get_json()["data"]["planillero_nombre"] == (
-        "Ana Gómez (anotador) y Luis Paz (cronometrista)"
-    )
+    # Sin puestos (2026-11-29): solo los nombres.
+    assert r.get_json()["data"]["planillero_nombre"] == "Ana Gómez y Luis Paz"
 
 
 def test_sin_mesa_el_cierre_sigue_pidiendo_el_nombre(client, app, auth, seed):
@@ -194,3 +193,48 @@ def test_sin_mesa_el_cierre_sigue_pidiendo_el_nombre(client, app, auth, seed):
     r = client.post(f"/api/v1/partidos/{seed['p']}/finalizar", headers=auth, json={})
     assert r.status_code == 422
     assert "planillero_nombre" in r.get_json()["error"]["details"]
+
+
+# --- Mesa de 1 o 2 personas, sin puestos (2026-11-29) --------------------------------
+
+
+def test_mesa_de_una_sola_persona(client, app, auth, seed):
+    a = _crear_planillero(app, "ana", "Ana Gómez")
+    r = client.post(f"/api/v1/partidos/{seed['p']}/planilleros", headers=auth,
+                    json={"planilleros": [{"planillero_id": a}]})
+    assert r.status_code == 200, r.get_json()
+    mesa = r.get_json()["data"]["planilleros"]
+    assert [m["nombre"] for m in mesa] == ["Ana Gómez"]
+
+
+def test_sin_rol_se_asigna_por_orden(client, app, auth, seed):
+    a, b = _crear_planillero(app, "ana", "Ana Gómez"), _crear_planillero(app, "luis", "Luis Paz")
+    r = client.post(f"/api/v1/partidos/{seed['p']}/planilleros", headers=auth,
+                    json={"planilleros": [{"planillero_id": a}, {"planillero_id": b}]})
+    assert r.status_code == 200
+    mesa = {m["rol"]: m["nombre"] for m in r.get_json()["data"]["planilleros"]}
+    assert mesa == {"ANOTADOR": "Ana Gómez", "CRONOMETRISTA": "Luis Paz"}
+
+
+def test_mesa_vacia_o_de_tres_no(client, app, auth, seed):
+    a, b, c = (_crear_planillero(app, n) for n in ("ana", "luis", "sara"))
+    for lista in ([], [{"planillero_id": x} for x in (a, b, c)]):
+        r = client.post(f"/api/v1/partidos/{seed['p']}/planilleros", headers=auth, json={"planilleros": lista})
+        assert r.status_code == 422
+
+
+def test_con_una_persona_el_acta_se_firma_con_su_nombre(client, app, auth, seed):
+    from app.extensions import db
+    from app.models import Arbitro
+
+    a = _crear_planillero(app, "ana", "Ana Gómez")
+    client.post(f"/api/v1/partidos/{seed['p']}/planilleros", headers=auth, json={"planilleros": [{"planillero_id": a}]})
+    with app.app_context():
+        a1, a2 = Arbitro(nombre="Arb 1"), Arbitro(nombre="Arb 2")
+        db.session.add_all([a1, a2])
+        db.session.commit()
+        ids = [a1.id, a2.id]
+    client.post(f"/api/v1/partidos/{seed['p']}/arbitros", headers=auth, json={"arbitro_ids": ids})
+    r = client.post(f"/api/v1/partidos/{seed['p']}/finalizar", headers=auth, json={})
+    assert r.status_code == 200 and r.get_json()["data"]["planillero_nombre"] == "Ana Gómez"
+

@@ -34,8 +34,8 @@ describe("PlanillaInicio (inicio del planillero)", () => {
     render(<PlanillaInicio onAbrir={onAbrir} />);
     expect(await screen.findByText("Jugando ahora")).toBeInTheDocument();
     expect(screen.getByText("5:3")).toBeInTheDocument();
-    expect(screen.getByText("Tu puesto: Anotador")).toBeInTheDocument();
-    expect(screen.getByText("Tu puesto: Cronometrista")).toBeInTheDocument();
+    expect(screen.getByText("Planillas tú")).toBeInTheDocument();
+    expect(screen.getByText("Eres el respaldo")).toBeInTheDocument();
     expect(screen.getByText(/Sin mesa asignada/)).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Iniciar partido" })).toHaveLength(2);
     await userEvent.setup().click(screen.getByRole("button", { name: /Planillar Local 1/ }));

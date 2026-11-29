@@ -176,22 +176,19 @@ class Partido(db.Model):
         return actual
 
     def firma_mesa(self):
-        """«Ana Gómez (anotadora) y Luis Paz (cronometrista)» para firmar el acta.
+        """«Ana Gómez y Luis Paz» (o solo «Ana Gómez») para firmar el acta.
 
         Vive en el modelo y no en planillero_service porque partido_service la
         necesita al finalizar, y ese servicio no puede importar al otro (ya hay
         una dependencia en sentido contrario).
         """
-        etiqueta = {"ANOTADOR": "anotador", "CRONOMETRISTA": "cronometrista"}
+        # Sin puestos (la mesa es 1 o 2 personas que hacen lo mismo): solo los
+        # nombres, el planillero principal primero.
         filas = sorted(
             self.planilleros_asignados,
             key=lambda a: getattr(a.rol, "value", a.rol),
         )
-        return " y ".join(
-            f"{a.planillero.nombre} ({etiqueta[getattr(a.rol, 'value', a.rol)]})"
-            for a in filas
-            if a.planillero
-        )
+        return " y ".join(a.planillero.nombre for a in filas if a.planillero)
 
     def to_dict(self, public=False):
         # Regla del acta: el público solo ve el marcador cuando FINALIZADO.

@@ -75,8 +75,10 @@ export interface Arbitro {
 export type RolMesa = "ANOTADOR" | "CRONOMETRISTA";
 
 export const ROL_MESA_LABEL: Record<RolMesa, string> = {
-  ANOTADOR: "Anotador",
-  CRONOMETRISTA: "Cronometrista",
+  // Sin puestos (2026-11-29): el primero planilla y el segundo es su respaldo.
+  // Los valores internos siguen siendo ANOTADOR / CRONOMETRISTA.
+  ANOTADOR: "Planillero",
+  CRONOMETRISTA: "Respaldo",
 };
 
 export interface PlanilleroAsignado {

@@ -14,6 +14,7 @@ import type {
 } from "../../api/types";
 import { ROL_MESA_LABEL, TIPO_EVENTO_LABEL } from "../../api/types";
 import { useAsync } from "../../hooks/useAsync";
+import { useAuth } from "../../hooks/useAuth";
 import {
   confirmarEvento,
   fusionarConServidor,
@@ -132,6 +133,7 @@ function PlanillaActiva({
   // viajaba el envío, hasta 15 s con mala señal, y los toques se perdían.)
   // OJO: los hooks van aquí arriba, antes de los «return» de carga.
   const ultimoToque = useRef<{ clave: string; t: number } | null>(null);
+  const { username } = useAuth();
   const [numerosAbierto, setNumerosAbierto] = useState(false);
   const seccionNumeros = useRef<HTMLDivElement | null>(null);
   const [borrandoId, setBorrandoId] = useState<number | null>(null);
@@ -378,6 +380,29 @@ function PlanillaActiva({
     const ahora = Date.now();
     if (ultimoToque.current && ultimoToque.current.clave === toque && ahora - ultimoToque.current.t < 700) return;
     ultimoToque.current = { clave: toque, t: ahora };
+
+    // Mesa de 2: si el otro planillero ya anotó lo mismo (mismo jugador y tipo,
+    // casi el mismo minuto), se pregunta antes de guardarlo dos veces.
+    const yaAnotado = eventos.find(
+      (e) =>
+        e.id > 0 &&
+        !e.eliminado &&
+        e.jugador_id === jugador.id &&
+        e.tipo === tipo &&
+        Math.abs(e.minuto - n) <= 1 &&
+        e.registrado_por &&
+        e.registrado_por !== username,
+    );
+    if (yaAnotado) {
+      const quienAnoto =
+        partido.planilleros.find((m) => m.username === yaAnotado.registrado_por)?.nombre ?? "tu compañero de mesa";
+      const seguir = await confirmar({
+        titulo: `¿Ya lo anotó ${quienAnoto}?`,
+        mensaje: `${quienAnoto} anotó ${etiqueta(tipo).toLowerCase()} de ${jugador.nombre} al minuto ${yaAnotado.minuto}. Anótalo solo si es otro distinto.`,
+        confirmar: "Es otro, anotarlo",
+      });
+      if (!seguir) return;
+    }
 
     const clave = nuevoId();
     const payload = {

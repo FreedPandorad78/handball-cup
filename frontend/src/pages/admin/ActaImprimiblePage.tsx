@@ -425,10 +425,10 @@ function Cierre({ partido }: { partido: Partido }) {
             </>
           )}
           <LineaFirma
-            rol="Anotador"
+            rol="Planillero"
             nombre={anotador?.nombre ?? partido.planillero_nombre}
           />
-          <LineaFirma rol="Cronometrista" nombre={cronometrista?.nombre} />
+          {cronometrista && <LineaFirma rol="Planillero" nombre={cronometrista.nombre} />}
         </div>
       </Seccion>
     </>
