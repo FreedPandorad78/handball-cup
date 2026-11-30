@@ -253,7 +253,7 @@ def torneo_con_inscripcion(client, auth, sesiones):
         assert r.status_code == 201, r.get_json()
         pid = r.get_json()["data"]["id"]
         pids.append(pid)
-        for tipo in ("cara", "documento"):
+        for tipo in ("cara", "documento", "reverso"):
             r = client.put(f"{API}/inscripciones/{iid}/personas/{pid}/fotos/{tipo}", headers=profe,
                            data={"foto": (io.BytesIO(_jpeg()), "f.jpg")}, content_type="multipart/form-data")
             assert r.status_code == 200, r.get_json()

@@ -56,7 +56,7 @@ NOMBRE_TIPO = {
     TipoPersonaEnum.ENTRENADOR.value: "entrenador",
     TipoPersonaEnum.ASISTENTE.value: "asistentes técnicos",
 }
-COLUMNA_FOTO = {"cara": "foto_cara_key", "documento": "foto_documento_key"}
+COLUMNA_FOTO = {"cara": "foto_cara_key", "documento": "foto_documento_key", "reverso": "foto_reverso_key"}
 
 
 def _ahora():

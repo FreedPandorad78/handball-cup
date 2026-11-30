@@ -119,6 +119,8 @@ def _equipo_completo(client, h, iid, jugadores=7):
         pid = r.get_json()["data"]["id"]
         assert _subir(client, h, iid, pid, "cara").status_code == 200
         assert _subir(client, h, iid, pid, "documento").status_code == 200
+        if r.get_json()["data"]["pide_reverso"]:
+            assert _subir(client, h, iid, pid, "reverso").status_code == 200
 
 
 @pytest.fixture()
@@ -1051,6 +1053,7 @@ def _aprobada_con_sin_numero(client, auth, profe):
         pid = r.get_json()["data"]["id"]
         _subir(client, profe, iid, pid, "cara")
         _subir(client, profe, iid, pid, "documento")
+        _subir(client, profe, iid, pid, "reverso")
     assert client.post(f"{API}/inscripciones/{iid}/enviar", headers=profe, json={"acepta_politica": True}).status_code == 200
     r = client.post(f"{API}/inscripciones/{iid}/aprobar", headers=auth, json={})
     assert r.status_code == 200, r.get_json()
@@ -1177,4 +1180,37 @@ def test_reglas_invalidas_no_se_guardan(client, auth):
     # No quedó nada a medias.
     config = client.get(f"{API}/inscripcion/config", headers=auth).get_json()["data"]
     assert (config["min_jugadores"], config["max_jugadores"]) == (7, 16)
+
+
+# --- Reverso del documento (2026-11-30) ------------------------------------
+# En la TI la fecha de nacimiento está atrás: TI, CC y CE piden la foto de atrás.
+
+
+def test_ti_y_cedula_piden_el_reverso_pasaporte_no(client, profe):
+    iid = _crear(client, profe)
+    ti = _agregar(client, profe, iid, _persona(1)).get_json()["data"]
+    pas = _agregar(client, profe, iid, _persona(2, tipo_documento="PASAPORTE", numero_documento="AB123456")).get_json()["data"]
+    assert ti["pide_reverso"] is True and pas["pide_reverso"] is False
+    for p in (ti, pas):
+        _subir(client, profe, iid, p["id"], "cara")
+        _subir(client, profe, iid, p["id"], "documento")
+    faltan = client.get(f"{API}/inscripciones/{iid}", headers=profe).get_json()["data"]["faltantes"]
+    assert any("falta la foto de atrás del documento" in f and _nombre(1) in f for f in faltan)
+    assert not any(_nombre(2) in f for f in faltan)
+    r = _subir(client, profe, iid, ti["id"], "reverso")
+    assert r.status_code == 200 and r.get_json()["data"]["tiene_foto_reverso"] is True
+    faltan = client.get(f"{API}/inscripciones/{iid}", headers=profe).get_json()["data"]["faltantes"]
+    assert not any(_nombre(1) in f for f in faltan)
+
+
+def test_el_reverso_se_ve_y_se_borra_con_la_persona(client, profe, almacen):
+    iid = _crear(client, profe)
+    pid = _agregar(client, profe, iid, _persona(1)).get_json()["data"]["id"]
+    assert _subir(client, profe, iid, pid, "reverso").status_code == 200
+    foto = client.get(f"{API}/inscripciones/{iid}/personas/{pid}/fotos/reverso", headers=profe)
+    assert foto.status_code == 200 and foto.mimetype == "image/jpeg"
+    carpeta = almacen.base / str(iid)
+    assert len(list(carpeta.iterdir())) == 1
+    assert client.delete(f"{API}/inscripciones/{iid}/personas/{pid}", headers=profe).status_code == 200
+    assert list(carpeta.iterdir()) == []
 

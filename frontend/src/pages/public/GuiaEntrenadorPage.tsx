@@ -128,7 +128,9 @@ export function GuiaEntrenadorPage() {
           <div className="rounded-xl border border-navy/10 p-3">
             <p className="font-semibold text-navy">Foto del documento</p>
             <p className="mt-1 text-sm text-navy/70">
-              Completo y derecho, que se lean el nombre y la fecha. Sin flash.
+              Completo y derecho, que se lean el nombre y la fecha. Sin flash. La tarjeta de
+              identidad y la cédula llevan además una foto <strong>por detrás</strong> (en la TI
+              la fecha de nacimiento está atrás).
             </p>
           </div>
         </div>

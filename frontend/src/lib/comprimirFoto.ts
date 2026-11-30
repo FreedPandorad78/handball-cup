@@ -12,7 +12,7 @@ import type { TipoFoto } from "../api/inscripcionesApi";
 
 // Un poco más que lo que guarda el backend (cara 800, documento 1600) para
 // que su reproceso no pierda nitidez.
-export const LADO_MAXIMO: Record<TipoFoto, number> = { cara: 1200, documento: 2000 };
+export const LADO_MAXIMO: Record<TipoFoto, number> = { cara: 1200, documento: 2000, reverso: 2000 };
 export const CALIDAD_JPEG = 0.85;
 /** Igual al límite del backend (MAX_BYTES_FOTO). */
 export const MAX_BYTES_FOTO = 10 * 1024 * 1024;

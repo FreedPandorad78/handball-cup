@@ -21,11 +21,11 @@ const LADO_ANALISIS = 512;
 // texto de un documento nítido da miles y borroso, ilegible, < 75. Se eligieron
 // bajos a propósito: mejor dejar pasar una regular que molestar con una buena.
 export const UMBRALES = {
-  nitidezMinima: { cara: 12, documento: 50 } as Record<TipoFoto, number>,
+  nitidezMinima: { cara: 12, documento: 50, reverso: 50 } as Record<TipoFoto, number>,
   brilloMinimo: 45,
   brilloMaximo: 235,
   /** Un poco más que los mínimos del backend (cara 200, documento 400). */
-  ladoMinimo: { cara: 300, documento: 600 } as Record<TipoFoto, number>,
+  ladoMinimo: { cara: 300, documento: 600, reverso: 600 } as Record<TipoFoto, number>,
   /** La cara debe ocupar al menos esta fracción del ancho de la foto. */
   anchoCaraMinimo: 0.15,
 };
@@ -81,7 +81,7 @@ export function avisosFoto(tipo: TipoFoto, m: Medidas, caras: CaraDetectada[] | 
   // Oscura ya baja el contraste y parece «borrosa»: con un aviso basta.
   if (!oscura && m.nitidez < UMBRALES.nitidezMinima[tipo]) {
     avisos.push(
-      tipo === "documento"
+      tipo !== "cara"
         ? "La foto se ve borrosa y puede que no se lean los datos. Apoya el celular y tómala de nuevo."
         : "La foto se ve borrosa. Quédate quieto y tómala de nuevo.",
     );

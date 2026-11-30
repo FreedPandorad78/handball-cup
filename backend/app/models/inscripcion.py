@@ -45,6 +45,10 @@ class TipoDocumentoEnum(str, enum.Enum):
     OTRO = "OTRO"
 
 
+# Documentos de dos caras: se pide también la foto de atrás.
+DOCUMENTOS_CON_REVERSO = ("TI", "CC", "CE")
+
+
 class ConfigInscripcion(db.Model):
     """Una sola fila (id=1): si se puede inscribir y con qué código.
 
@@ -208,6 +212,8 @@ class InscripcionPersona(db.Model):
     # Claves dentro del almacenamiento privado (nunca URLs públicas).
     foto_cara_key = db.Column(db.String(200), nullable=True)
     foto_documento_key = db.Column(db.String(200), nullable=True)
+    # Reverso: en TI y cédula la fecha de nacimiento está atrás (2026-11-30).
+    foto_reverso_key = db.Column(db.String(200), nullable=True)
     # Lo que el organizador marca en esta persona puntual (fase D).
     observacion = db.Column(db.Text, nullable=True)
     created_at = db.Column(db.DateTime(timezone=True), default=_ahora)
@@ -238,10 +244,23 @@ class InscripcionPersona(db.Model):
             faltan.append("cara")
         if not self.foto_documento_key:
             faltan.append("documento")
+        if self.pide_reverso and not self.foto_reverso_key:
+            faltan.append("reverso")
         return faltan
 
+    @property
+    def pide_reverso(self):
+        """TI, cédula y cédula de extranjería tienen datos atrás (la fecha de
+        nacimiento de la TI). Registro civil, pasaporte y otros: una sola foto."""
+        tipo = getattr(self.tipo_documento, "value", self.tipo_documento)
+        return tipo in DOCUMENTOS_CON_REVERSO
+
     def faltantes(self):
-        nombres = {"cara": "falta la foto de la cara", "documento": "falta la foto del documento"}
+        nombres = {
+            "cara": "falta la foto de la cara",
+            "documento": "falta la foto del documento",
+            "reverso": "falta la foto de atrás del documento",
+        }
         return [nombres[f] for f in self.fotos_faltantes()]
 
     def edad(self, hoy=None):
@@ -262,6 +281,8 @@ class InscripcionPersona(db.Model):
             "edad": self.edad(),
             "tiene_foto_cara": bool(self.foto_cara_key),
             "tiene_foto_documento": bool(self.foto_documento_key),
+            "tiene_foto_reverso": bool(self.foto_reverso_key),
+            "pide_reverso": self.pide_reverso,
             "observacion": self.observacion,
             "created_at": _iso(self.created_at),
             "updated_at": _iso(self.updated_at),

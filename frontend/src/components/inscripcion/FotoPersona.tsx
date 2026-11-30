@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ChangeEvent } from "react";
 import { getErrorMessage } from "../../api/client";
 import { inscripcionesApi, type Persona, type TipoFoto } from "../../api/inscripcionesApi";
+import { tieneFoto } from "../../lib/inscripcion";
 import { FotoInvalida, prepararFoto } from "../../lib/comprimirFoto";
 import { revisarFoto } from "../../lib/revisarFoto";
 import { cn } from "../../lib/cn";
@@ -13,6 +14,10 @@ const TEXTOS: Record<TipoFoto, { titulo: string; consejo: string }> = {
   documento: {
     titulo: "Foto del documento",
     consejo: "El documento completo y derecho, que se lean el nombre y la fecha de nacimiento.",
+  },
+  reverso: {
+    titulo: "Documento por detrás",
+    consejo: "La parte de atrás, completa y derecha. En la TI ahí está la fecha de nacimiento.",
   },
 };
 
@@ -125,7 +130,7 @@ export function FotoPersona({
       setEstado(null);
     }
   };
-  const tiene = tipo === "cara" ? persona.tiene_foto_cara : persona.tiene_foto_documento;
+  const tiene = tieneFoto(persona, tipo);
   const { titulo, consejo } = TEXTOS[tipo];
 
   const alElegir = async (e: ChangeEvent<HTMLInputElement>) => {

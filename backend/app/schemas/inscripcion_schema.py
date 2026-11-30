@@ -12,7 +12,7 @@ from app.utils.errors import ValidationError
 
 TIPOS_DOCUMENTO = [t.value for t in TipoDocumentoEnum]
 TIPOS_PERSONA = [t.value for t in TipoPersonaEnum]
-FOTOS_VALIDAS = ("cara", "documento")
+FOTOS_VALIDAS = ("cara", "documento", "reverso")
 
 _CORREO = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 # Documentos colombianos: solo números. Pasaporte y «otro» (documentos de otros

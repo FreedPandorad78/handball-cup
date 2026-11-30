@@ -13,6 +13,8 @@ import {
   camisetasOcupadas,
   personasDe,
   TIPO_PERSONA_LABEL,
+  fotosDe,
+  fotosFaltantes,
 } from "../../lib/inscripcion";
 
 /** Qué muestra la ventana: alta de alguien nuevo, o una persona ya guardada. */
@@ -67,20 +69,9 @@ export function PersonaModal({
 
   const fotos = persona && (
     <div className="space-y-4">
-      <FotoPersona
-        inscripcionId={inscripcion.id}
-        persona={persona}
-        tipo="cara"
-        editable
-        onSubida={alSubirFoto}
-      />
-      <FotoPersona
-        inscripcionId={inscripcion.id}
-        persona={persona}
-        tipo="documento"
-        editable
-        onSubida={alSubirFoto}
-      />
+      {fotosDe(persona).map((t) => (
+        <FotoPersona key={t} inscripcionId={inscripcion.id} persona={persona} tipo={t} editable onSubida={alSubirFoto} />
+      ))}
     </div>
   );
 
@@ -111,11 +102,11 @@ export function PersonaModal({
 
   if (estado.modo === "fotos") {
     const quedanCupos = personasDe(inscripcion.personas, p.tipo).length < tope(p.tipo);
-    const completas = p.tiene_foto_cara && p.tiene_foto_documento;
+    const completas = fotosFaltantes(p) === 0;
     return (
       <Modal open title={`Fotos de ${p.nombre}`} onClose={cerrar}>
         <p className="mb-4 rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
-          ✓ Datos guardados. Ahora toma las dos fotos.
+          ✓ Datos guardados. Ahora toma {fotosDe(p).length === 3 ? "las tres fotos" : "las dos fotos"}.
         </p>
         {fotos}
         <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

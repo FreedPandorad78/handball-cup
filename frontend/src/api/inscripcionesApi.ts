@@ -12,7 +12,7 @@ import type { Categoria } from "../lib/categories";
 export type EstadoInscripcion = "BORRADOR" | "ENVIADA" | "OBSERVADA" | "APROBADA";
 export type TipoPersona = "JUGADOR" | "ENTRENADOR" | "ASISTENTE";
 export type TipoDocumento = "TI" | "CC" | "RC" | "CE" | "PASAPORTE" | "OTRO";
-export type TipoFoto = "cara" | "documento";
+export type TipoFoto = "cara" | "documento" | "reverso";
 
 /** Reglas de la inscripción, editables desde el panel. */
 export interface ReglasInscripcion {
@@ -53,6 +53,9 @@ export interface Persona {
   edad: number;
   tiene_foto_cara: boolean;
   tiene_foto_documento: boolean;
+  /** Foto de atrás del documento (TI, CC y CE la piden: la fecha de nacimiento de la TI está atrás). */
+  tiene_foto_reverso?: boolean;
+  pide_reverso?: boolean;
   observacion: string | null;
   created_at: string | null;
   updated_at: string | null;
