@@ -27,6 +27,7 @@ Image.MAX_IMAGE_PIXELS = MAX_PIXELES
 TAMANOS = {
     "cara": (800, 200),
     "documento": (1600, 400),
+    "reverso": (1600, 400),
 }
 FORMATOS_ACEPTADOS = {"JPEG", "PNG", "WEBP", "MPO"}  # MPO: JPEG de algunas cámaras
 CALIDAD_JPEG = 85

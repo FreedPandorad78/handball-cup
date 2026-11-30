@@ -3,6 +3,7 @@ import type {
   InscripcionResumen,
   Persona,
   TipoDocumento,
+  TipoFoto,
   TipoPersona,
 } from "../api/inscripcionesApi";
 import { CONTACTO } from "./social";
@@ -210,8 +211,19 @@ export function personasDe(personas: Persona[], tipo: TipoPersona): Persona[] {
   return personas.filter((p) => p.tipo === tipo);
 }
 
+/** Las fotos que pide esta persona: cara, documento y, en TI/CC/CE, el reverso. */
+export function fotosDe(p: Persona): TipoFoto[] {
+  return p.pide_reverso ? ["cara", "documento", "reverso"] : ["cara", "documento"];
+}
+
+export function tieneFoto(p: Persona, tipo: TipoFoto): boolean {
+  if (tipo === "cara") return p.tiene_foto_cara;
+  if (tipo === "documento") return p.tiene_foto_documento;
+  return Boolean(p.tiene_foto_reverso);
+}
+
 export function fotosFaltantes(p: Persona): number {
-  return Number(!p.tiene_foto_cara) + Number(!p.tiene_foto_documento);
+  return fotosDe(p).filter((t) => !tieneFoto(p, t)).length;
 }
 
 /** Resumen para «Mis equipos»: qué tan cerca está de poder enviarse. */
@@ -227,13 +239,13 @@ export function resumenProgreso(i: InscripcionResumen): {
   }
   // Pesa sobre todo llegar al mínimo de jugadores; las fotos el resto. Las
   // fotos se miden contra las que hacen falta como mínimo (7 jugadores + el
-  // entrenador, 2 cada uno), no contra las cargadas: si no, una inscripción
+  // entrenador, ~3 cada uno: cara, frente y reverso), no contra las cargadas: si no, una inscripción
   // vacía —sin fotos pendientes porque no hay nadie— salía casi a la mitad.
   const { min_jugadores: MIN_JUGADORES, max_jugadores: MAX_JUGADORES } = reglasActuales();
   const jugadores = Math.min(i.total_jugadores, MIN_JUGADORES) / MIN_JUGADORES;
   const personas = i.total_jugadores + i.total_asistentes;
-  const fotosHechas = Math.max(personas * 2 - i.fotos_pendientes, 0);
-  const fotosEsperadas = Math.max(personas, MIN_JUGADORES + 1) * 2;
+  const fotosHechas = Math.max(personas * 3 - i.fotos_pendientes, 0);
+  const fotosEsperadas = Math.max(personas, MIN_JUGADORES + 1) * 3;
   const fotos = Math.min(fotosHechas / fotosEsperadas, 1);
   const porcentaje = Math.min(95, Math.round((jugadores * 0.6 + fotos * 0.4) * 100));
   const partes = [`${i.total_jugadores} de ${MAX_JUGADORES} jugadores`];

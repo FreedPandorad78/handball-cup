@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { getErrorDetails, getErrorMessage } from "../../api/client";
-import {
+import { type TipoFoto,
   inscripcionesApi,
   type Inscripcion,
   type Persona,
@@ -30,6 +30,8 @@ import {
   formatoFecha,
   personasDe,
   TIPO_DOCUMENTO_LABEL,
+  fotosDe,
+  tieneFoto,
 } from "../../lib/inscripcion";
 
 const PASOS = [
@@ -349,10 +351,10 @@ function PasoEnviar({
 // --- Vista de solo lectura (enviada o aprobada) ------------------------------
 
 /** Miniatura chica de una foto guardada (vista de solo lectura). */
-function FotoChica({ inscripcion, persona, tipo }: { inscripcion: Inscripcion; persona: Persona; tipo: "cara" | "documento" }) {
-  const tiene = tipo === "cara" ? persona.tiene_foto_cara : persona.tiene_foto_documento;
+function FotoChica({ inscripcion, persona, tipo }: { inscripcion: Inscripcion; persona: Persona; tipo: TipoFoto }) {
+  const tiene = tieneFoto(persona, tipo);
   const { url } = useFotoUrlSiHay(inscripcion.id, persona, tipo, tiene);
-  const titulo = tipo === "cara" ? "Foto de la cara" : "Foto del documento";
+  const titulo = { cara: "Foto de la cara", documento: "Foto del documento", reverso: "Documento por detrás" }[tipo];
   return (
     <span className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-navy/10 bg-navy/5 text-[10px] text-navy/50">
       {url ? <img src={url} alt={`${titulo} de ${persona.nombre}`} className="h-full w-full object-cover" /> : tiene ? "…" : "Falta"}
@@ -360,7 +362,7 @@ function FotoChica({ inscripcion, persona, tipo }: { inscripcion: Inscripcion; p
   );
 }
 
-function useFotoUrlSiHay(id: number, persona: Persona, tipo: "cara" | "documento", tiene: boolean) {
+function useFotoUrlSiHay(id: number, persona: Persona, tipo: TipoFoto, tiene: boolean) {
   // El hook siempre se llama (reglas de React); si no hay foto, se ignora el resultado.
   const r = useFotoUrl(id, persona, tipo);
   return tiene ? r : { url: null, fallo: false };
@@ -408,8 +410,9 @@ function VistaEnviada({ inscripcion }: { inscripcion: Inscripcion }) {
                       {TIPO_DOCUMENTO_LABEL[p.tipo_documento]} {p.numero_documento} · {formatoFecha(p.fecha_nacimiento)}
                     </p>
                   </div>
-                  <FotoChica inscripcion={inscripcion} persona={p} tipo="cara" />
-                  <FotoChica inscripcion={inscripcion} persona={p} tipo="documento" />
+                  {fotosDe(p).map((t) => (
+                    <FotoChica key={t} inscripcion={inscripcion} persona={p} tipo={t} />
+                  ))}
                 </li>
               ))}
             </ul>

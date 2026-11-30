@@ -29,6 +29,8 @@ import {
   numeroWhatsApp,
   personasDe,
   TIPO_DOCUMENTO_LABEL,
+  fotosDe,
+  tieneFoto,
 } from "../../lib/inscripcion";
 
 const GRUPOS: [string, TipoPersona][] = [
@@ -37,7 +39,7 @@ const GRUPOS: [string, TipoPersona][] = [
   ["Asistentes técnicos", "ASISTENTE"],
 ];
 
-const TITULO_FOTO: Record<TipoFoto, string> = { cara: "Cara", documento: "Documento" };
+const TITULO_FOTO: Record<TipoFoto, string> = { cara: "Cara", documento: "Documento", reverso: "Documento (atrás)" };
 
 function fechaHora(iso: string | null | undefined): string {
   if (!iso) return "—";
@@ -78,7 +80,7 @@ function FotoCargada({ inscripcionId, persona, tipo }: { inscripcionId: number; 
 }
 
 function FotoRevision({ inscripcionId, persona, tipo }: { inscripcionId: number; persona: Persona; tipo: TipoFoto }) {
-  const tiene = tipo === "cara" ? persona.tiene_foto_cara : persona.tiene_foto_documento;
+  const tiene = tieneFoto(persona, tipo);
   return (
     <figure>
       <figcaption className="mb-1 text-xs font-semibold text-navy/60">{TITULO_FOTO[tipo]}</figcaption>
@@ -172,9 +174,10 @@ function PersonaRevision({
         </p>
       )}
 
-      <div className="mt-3 grid grid-cols-2 gap-3">
-        <FotoRevision inscripcionId={inscripcion.id} persona={persona} tipo="cara" />
-        <FotoRevision inscripcionId={inscripcion.id} persona={persona} tipo="documento" />
+      <div className={cn("mt-3 grid gap-3", persona.pide_reverso ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2")}>
+        {fotosDe(persona).map((t) => (
+          <FotoRevision key={t} inscripcionId={inscripcion.id} persona={persona} tipo={t} />
+        ))}
       </div>
 
       {marcada && (

@@ -35,7 +35,7 @@ def _actor():
 
 def _tipo_foto(tipo):
     if tipo not in inscripcion_schema.FOTOS_VALIDAS:
-        raise ValidationError(details={"tipo": "La foto debe ser «cara» o «documento»."})
+        raise ValidationError(details={"tipo": "La foto debe ser «cara», «documento» o «reverso»."})
     return tipo
 
 
@@ -209,7 +209,7 @@ def subir_foto(inscripcion_id, persona_id, tipo):
 def ver_foto(inscripcion_id, persona_id, tipo):
     _tipo_foto(tipo)
     contenido = inscripcion_service.leer_foto(_actor(), inscripcion_id, persona_id, tipo)
-    if tipo == "documento":
+    if tipo in ("documento", "reverso"):
         # Rastro de quién mira documentos de identidad (datos de menores).
         current_app.logger.info(
             "Documento visto: inscripcion=%s persona=%s por %s (%s)",

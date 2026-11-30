@@ -1,20 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { InscripcionResumen, Persona } from "../api/inscripcionesApi";
-import {
-  errorDocumento,
-  errorNombre,
-  limpiarDocumento,
-  limpiarNombre,
-  numeroWhatsApp,
-  errorTelefono,
-  aniosDeNacimiento,
-  camisetasOcupadas,
-  enlaceWhatsApp,
-  fechaDePartes,
-  formatoFecha,
-  partesDeFecha,
-  resumenProgreso,
-} from "./inscripcion";
+import { errorDocumento, errorNombre, limpiarDocumento, limpiarNombre, numeroWhatsApp, errorTelefono, aniosDeNacimiento, camisetasOcupadas, enlaceWhatsApp, fechaDePartes, formatoFecha, partesDeFecha, resumenProgreso, fotosDe, fotosFaltantes } from "./inscripcion";
 
 const resumen = (over: Partial<InscripcionResumen>): InscripcionResumen => ({
   id: 1,
@@ -187,5 +173,26 @@ describe("camiseta (s/n)", () => {
     expect(camiseta(7)).toBe("7");
     expect(camiseta(null)).toBe("s/n");
     expect([null, 9, 3, null].sort(compararCamiseta)).toEqual([3, 9, null, null]);
+  });
+});
+
+describe("foto de atrás del documento (2026-11-30)", () => {
+  const base = {
+    id: 1, inscripcion_id: 1, tipo: "JUGADOR", nombre: "Ana", numero_camiseta: null, tipo_documento: "TI",
+    numero_documento: "1020304", fecha_nacimiento: "2011-05-20", edad: 15, tiene_foto_cara: true,
+    tiene_foto_documento: true, observacion: null, created_at: null, updated_at: null,
+  } as Persona;
+
+  it("la TI pide tres fotos y cuenta el reverso que falta", () => {
+    const ti = { ...base, pide_reverso: true, tiene_foto_reverso: false };
+    expect(fotosDe(ti)).toEqual(["cara", "documento", "reverso"]);
+    expect(fotosFaltantes(ti)).toBe(1);
+    expect(fotosFaltantes({ ...ti, tiene_foto_reverso: true })).toBe(0);
+  });
+
+  it("el pasaporte sigue con dos", () => {
+    const pas = { ...base, tipo_documento: "PASAPORTE", pide_reverso: false } as Persona;
+    expect(fotosDe(pas)).toEqual(["cara", "documento"]);
+    expect(fotosFaltantes(pas)).toBe(0);
   });
 });
