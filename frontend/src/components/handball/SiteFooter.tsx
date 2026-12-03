@@ -6,6 +6,31 @@ import {
 } from "../../lib/social";
 import { SOCIAL_ICON } from "./socialIcons";
 import { LOGO_MHC } from "../../lib/marca";
+import { APOYOS, type Apoyo } from "../../lib/apoyos";
+
+/** Logo en un recuadro blanco: el pie es oscuro y los logos vienen sobre blanco. */
+function LogoApoyo({ apoyo }: { apoyo: Apoyo }) {
+  const img = (
+    <img
+      src={apoyo.logo}
+      alt={apoyo.nombre}
+      width={apoyo.ancho}
+      height={apoyo.alto}
+      loading="lazy"
+      decoding="async"
+      className="h-8 w-auto max-w-[8.5rem] object-contain sm:h-10 sm:max-w-[10rem]"
+    />
+  );
+  const caja = "flex h-12 items-center justify-center rounded-lg bg-white px-3 sm:h-14";
+  return apoyo.url ? (
+    <a href={apoyo.url} target="_blank" rel="noreferrer noopener" title={apoyo.nombre}
+       className={`${caja} transition-transform hover:-translate-y-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold`}>
+      {img}
+    </a>
+  ) : (
+    <span className={caja} title={apoyo.nombre}>{img}</span>
+  );
+}
 
 
 export function SiteFooter() {
@@ -78,6 +103,23 @@ export function SiteFooter() {
           )}
         </div>
       </div>
+
+      {APOYOS.length > 0 && (
+        <section aria-labelledby="apoyos" className="border-t border-white/10">
+          <div className="mx-auto max-w-5xl px-4 py-6">
+            <h3 id="apoyos" className="text-center text-xs font-bold uppercase tracking-[0.2em] text-cream/50">
+              Con el apoyo de
+            </h3>
+            <ul className="mt-4 flex flex-wrap items-center justify-center gap-3">
+              {APOYOS.map((a) => (
+                <li key={a.logo}>
+                  <LogoApoyo apoyo={a} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
 
       <div className="border-t border-white/10 py-4 text-center text-xs text-cream/50">
         <p>
