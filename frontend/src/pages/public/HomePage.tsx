@@ -125,7 +125,7 @@ export function HomePage() {
           />
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {masPartidos.map((p) => (
-              <MatchCard key={p.id} partido={p} desde="/" />
+              <MatchCard key={p.id} partido={p} clickable desde="/" />
             ))}
           </div>
         </Reveal>

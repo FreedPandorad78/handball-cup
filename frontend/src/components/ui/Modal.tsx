@@ -10,6 +10,33 @@ const ENFOCABLES =
 // un formulario, Escape cerraba las dos y se perdía lo escrito.
 const pila: symbol[] = [];
 
+/**
+ * Congela la página de fondo mientras haya una ventana abierta.
+ *
+ * Con solo `overflow: hidden` en el body, Safari del iPhone igual deslizaba lo
+ * de atrás (al tocar fuera del panel, o dentro cuando el panel no tenía nada
+ * más para deslizar): se movía la lista de equipos en vez de los jugadores.
+ * Fijar el body en su posición sí lo detiene en todos los celulares; al
+ * cerrar se devuelve al mismo punto donde estaba.
+ */
+let fondo: { y: number; estilos: Partial<CSSStyleDeclaration> } | null = null;
+
+function congelarFondo() {
+  const b = document.body.style;
+  const y = window.scrollY;
+  fondo = { y, estilos: { position: b.position, top: b.top, left: b.left, right: b.right, width: b.width, overflow: b.overflow } };
+  Object.assign(b, { position: "fixed", top: `-${y}px`, left: "0", right: "0", width: "100%", overflow: "hidden" });
+}
+
+function soltarFondo() {
+  if (!fondo) return;
+  Object.assign(document.body.style, fondo.estilos);
+  // "instant": la hoja de estilos pide scroll suave, y el salto animado lo
+  // cortaba el foco que vuelve al botón: la página quedaba en otro lugar.
+  window.scrollTo?.({ top: fondo.y, left: 0, behavior: "instant" });
+  fondo = null;
+}
+
 export function Modal({
   open,
   title,
@@ -34,6 +61,7 @@ export function Modal({
   useEffect(() => {
     if (!open) return;
     const yo = Symbol("modal");
+    if (pila.length === 0) congelarFondo();
     pila.push(yo);
     const enCima = () => pila[pila.length - 1] === yo;
 
@@ -74,17 +102,13 @@ export function Modal({
     };
     document.addEventListener("keydown", onKey);
 
-    // Sin scroll del fondo mientras la ventana está abierta.
-    const overflowPrevio = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
     return () => {
       document.removeEventListener("keydown", onKey);
       const i = pila.indexOf(yo);
       if (i >= 0) pila.splice(i, 1);
-      if (pila.length === 0) document.body.style.overflow = overflowPrevio;
+      if (pila.length === 0) soltarFondo();
       // Al cerrar, el foco vuelve al botón que la abrió.
-      if (previo && document.contains(previo)) previo.focus();
+      if (previo && document.contains(previo)) previo.focus({ preventScroll: true });
     };
   }, [open]);
 
@@ -107,7 +131,10 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={tituloId}
         tabIndex={-1}
-        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-cream p-5 shadow-xl outline-none sm:rounded-2xl"
+        // dvh: en el celular 90vh incluye la barra del navegador y el final
+        // del panel quedaba fuera de la pantalla. overscroll-contain: al llegar
+        // al final de la lista no se pasa a deslizar el fondo.
+        className="max-h-[90vh] supports-[max-height:90dvh]:max-h-[90dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-2xl bg-cream p-5 shadow-xl outline-none sm:rounded-2xl"
       >
         <div className="mb-4 flex items-center justify-between">
           <h3 id={tituloId} className="heading text-2xl text-navy">

@@ -22,7 +22,9 @@ export function ScrollArriba() {
     if (anterior.current === pathname) return;
     anterior.current = pathname;
     if (tipo === "POP" || hash) return;
-    window.scrollTo?.({ top: 0, left: 0 });
+    // Sin animación: la hoja de estilos pide scroll suave y se veía la página
+    // nueva subir desde abajo.
+    window.scrollTo?.({ top: 0, left: 0, behavior: "instant" });
   }, [pathname, hash, tipo]);
 
   return null;
