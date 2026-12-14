@@ -1,4 +1,5 @@
 from app.models.evento import TipoEventoEnum
+from app.models.partido import TIEMPOS_VALIDOS
 from app.schemas import require_json
 from app.utils.constants import TIPOS_EVENTO_VALIDOS
 from app.utils.errors import ValidationError
@@ -55,6 +56,16 @@ def validate_create(data):
     cleaned["client_event_id"] = _validate_client_event_id(
         data.get("client_event_id"), errors
     )
+
+    # Mitad en que se tocó el evento en la planilla. Opcional (las colas
+    # guardadas por versiones viejas no la traen); sirve para que un registro
+    # atrasado del 1er tiempo no quede en el 2do.
+    tiempo = data.get("tiempo")
+    if tiempo is not None:
+        if tiempo not in TIEMPOS_VALIDOS:
+            errors["tiempo"] = f"Valores permitidos: {TIEMPOS_VALIDOS}"
+        else:
+            cleaned["tiempo"] = tiempo
 
     if errors:
         raise ValidationError(details=errors)

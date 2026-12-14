@@ -19,6 +19,9 @@ def listar_arbitros():
 def asignar_arbitros(partido_id):
     partido_service.get_partido_autorizado(partido_id)
     data = request.get_json(silent=True) or {}
+    # La planilla los escribe a mano (`nombres`); el panel puede mandar ids.
+    if "nombres" in data:
+        return success(arbitro_service.asignar_arbitros_por_nombre(partido_id, data["nombres"]))
     arbitro_ids = data.get("arbitro_ids")
     if not isinstance(arbitro_ids, list):
         raise ValidationError(

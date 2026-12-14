@@ -654,7 +654,7 @@ export function PartidosAdminPage() {
               />
               <p className="mt-1 text-xs text-navy/60">
                 {cruceEditable
-                  ? `Partido de ${2 * (Number(form.duracion_tiempo) || 0)} minutos en total.`
+                  ? `Referencia: partido de ${2 * (Number(form.duracion_tiempo) || 0)} minutos. La planilla no corta ahí: si se alarga o se recorta, se registra igual.`
                   : "Ya empezó: los minutos de cada tiempo no se cambian."}
               </p>
             </div>

@@ -45,7 +45,7 @@ export function SiteFooter() {
       <div className="mx-auto grid grid-cols-1 max-w-5xl gap-8 px-4 py-10 sm:grid-cols-3">
         <div>
           <div className="flex items-center gap-2">
-            <img src={LOGO_MHC} alt="Medellín Handball Cup" className="h-10 w-auto" />
+            <img src={LOGO_MHC} alt="Medellín Handball Cup" className="h-12 w-auto" />
             <span className="heading text-xl leading-none">Medellín Handball Cup</span>
           </div>
           <p className="mt-3 max-w-xs text-sm text-cream/60">

@@ -8,6 +8,10 @@ from app.models.equipo import CategoriaEnum
 # que permite saber, sin una columna nueva, que el acta se está corrigiendo.
 MARCA_ACTA_REABIERTA = "[Acta reabierta"
 
+# Tope del minuto de un evento. No es la duración del partido (esa varía según
+# el día): solo ataja un dedazo de tres cifras.
+MINUTO_MAXIMO = 99
+
 
 class EstadoPartidoEnum(str, enum.Enum):
     PROGRAMADO = "PROGRAMADO"
@@ -18,6 +22,9 @@ class EstadoPartidoEnum(str, enum.Enum):
 class TiempoEnum(str, enum.Enum):
     PRIMER_TIEMPO = "PRIMER_TIEMPO"
     SEGUNDO_TIEMPO = "SEGUNDO_TIEMPO"
+
+
+TIEMPOS_VALIDOS = (TiempoEnum.PRIMER_TIEMPO.value, TiempoEnum.SEGUNDO_TIEMPO.value)
 
 
 class Partido(db.Model):
@@ -127,51 +134,49 @@ class Partido(db.Model):
         return None
 
     def minuto_maximo(self):
-        """Minuto más alto que se puede registrar en la etapa actual.
+        """Minuto más alto que se puede registrar.
 
-        Durante el 1er tiempo el tope es la duración de una mitad: antes se
-        aceptaba el doble, así que un dedazo ponía el minuto 58 en un gol del
-        primer tiempo y el acta quedaba mal sin que nada avisara.
+        Ya no depende de la duración: los partidos se alargan o se recortan
+        según el día (a veces se acorta el tiempo para cumplir la programación)
+        y la planilla no debe impedir registrar un gol del minuto 23 en un
+        tiempo «de 20». El tope solo ataja dedazos de tres cifras.
         """
-        if self.etapa() == "PRIMER_TIEMPO":
-            return self.duracion_tiempo
-        return self.duracion_tiempo * 2
+        return MINUTO_MAXIMO
 
     def minuto_minimo(self):
-        """Minuto más bajo que la planilla deja ELEGIR en la etapa actual.
+        """Minuto más bajo que la planilla deja elegir: siempre 0.
 
-        En el 2do tiempo de un partido en vivo no tiene sentido elegir el
-        minuto 1: si el planillero olvidaba subir el minuto al arrancar la
-        segunda mitad, sus goles quedaban rotulados como del 1er tiempo y el
-        marcador al descanso del acta salía mal.
-
-        Dos excepciones, y por eso el backend NO rechaza esos minutos al
-        registrar (ver evento_service):
-          · un acta reabierta para corregir puede necesitar cargar un gol del
-            1er tiempo (aquí el mínimo vuelve a 0);
-          · un gol del 1er tiempo que quedó en la cola del celular sin señal
-            puede llegar ya empezado el 2do, y debe entrar en su mitad.
+        Antes el 2do tiempo arrancaba en el minuto `duracion_tiempo`, pero si
+        el 1er tiempo se recortaba (p. ej. a 15 de 20) el planillero no podía
+        escribir el minuto 16. La mitad del evento ya no sale del minuto sino
+        de la etapa en que se tocó (ver `tiempo_de_evento`).
         """
-        if self.etapa() == "SEGUNDO_TIEMPO" and not self.acta_reabierta():
-            return self.duracion_tiempo
         return 0
 
     def acta_reabierta(self):
         """True si un administrador reabrió el acta para corregirla."""
         return MARCA_ACTA_REABIERTA in (self.observaciones or "")
 
-    def tiempo_de_evento(self, minuto):
-        """Mitad a la que pertenece un evento según su minuto.
+    def tiempo_de_evento(self, minuto, tiempo_cliente=None):
+        """Mitad a la que pertenece un evento.
 
-        Casi siempre es la que se está jugando. La excepción es corregir un
-        acta reabierta: `reabrir_partido` deja el partido en el 2do tiempo,
-        pero puede hacer falta cargar un gol del 1ro. El minuto es lo único que
-        los distingue sin ambigüedad, así que un minuto estrictamente dentro de
-        la primera mitad se etiqueta como tal. Antes todo lo cargado en una
-        corrección quedaba rotulado «2do tiempo», aunque fuera del primero.
+        Casi siempre es la que se está jugando. Dos excepciones:
+          · un registro del 1er tiempo que quedó en la cola del celular sin
+            señal y llega ya empezado el 2do: la planilla manda la mitad en que
+            se tocó (`tiempo_cliente`), y esa manda;
+          · corregir un acta reabierta: `reabrir_partido` deja el partido en el
+            2do tiempo, pero puede hacer falta cargar un gol del 1ro. Ahí la
+            planilla no sabe la mitad y se deduce del minuto, tomando la
+            duración del tiempo como referencia.
+        Si no llega `tiempo_cliente` (una cola guardada por una versión vieja
+        de la planilla) también se deduce del minuto, como antes.
         """
         actual = self.tiempo_actual()
-        if actual == TiempoEnum.SEGUNDO_TIEMPO.value and minuto < self.duracion_tiempo:
+        if actual != TiempoEnum.SEGUNDO_TIEMPO.value:
+            return actual
+        if tiempo_cliente in TIEMPOS_VALIDOS and not self.acta_reabierta():
+            return tiempo_cliente
+        if minuto < self.duracion_tiempo:
             return TiempoEnum.PRIMER_TIEMPO.value
         return actual
 

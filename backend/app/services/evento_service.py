@@ -165,9 +165,11 @@ def create_evento(data):
     # quedó en la cola del celular sin señal y llega después de que se cerró la
     # mitad. Antes se rechazaba con 409, la cola lo marcaba como rechazado y el
     # gol se perdía del acta. Registrar algo NUEVO en el descanso sigue
-    # bloqueado (la planilla tampoco lo permite).
+    # bloqueado (la planilla tampoco lo permite). Ya no se mira el minuto: si
+    # el 1er tiempo se alargó, su último gol puede pasar de la duración.
     en_descanso = partido.etapa() == "DESCANSO"
-    if en_descanso and minuto > partido.duracion_tiempo:
+    tiempo_cliente = data.get("tiempo")
+    if en_descanso and tiempo_cliente == TiempoEnum.SEGUNDO_TIEMPO.value:
         raise ConflictError(
             "El partido está en descanso. Inicia el segundo tiempo para continuar."
         )
@@ -180,14 +182,8 @@ def create_evento(data):
 
     limite_minuto = partido.minuto_maximo()
     if minuto > limite_minuto:
-        etapa = "el 1er tiempo" if partido.etapa() == "PRIMER_TIEMPO" else "el partido"
         raise ValidationError(
-            details={
-                "minuto": (
-                    f"El minuto {minuto} no existe en {etapa}: "
-                    f"el máximo es {limite_minuto}"
-                )
-            }
+            details={"minuto": f"Revisa el minuto: {minuto} no es válido (máximo {limite_minuto})."}
         )
 
     jugador_id = data.get("jugador_id")
@@ -243,7 +239,7 @@ def create_evento(data):
     tiempo = (
         TiempoEnum.PRIMER_TIEMPO.value
         if en_descanso
-        else partido.tiempo_de_evento(minuto)
+        else partido.tiempo_de_evento(minuto, tiempo_cliente)
     )
 
     usuario, rol = actor_actual()

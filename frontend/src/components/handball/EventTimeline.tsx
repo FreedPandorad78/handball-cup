@@ -1,8 +1,10 @@
+import { Fragment } from "react";
 import type { Equipo, Evento, Jugador } from "../../api/types";
 import { TIPO_EVENTO_LABEL } from "../../api/types";
 import { EmptyState } from "../ui/EmptyState";
 import { Button } from "../ui/Button";
 import { MarcaEvento } from "./MarcaEvento";
+import { DOS_MINUTOS_EQUIPO, rojaConDosMinutos } from "../../lib/sanciones";
 
 
 export function EventTimeline({
@@ -48,10 +50,10 @@ export function EventTimeline({
   return (
     <ul className="space-y-2">
       {ordenados.map((ev) => (
-        // id negativo = registrado en la planilla pero todavía no confirmado
-        // por el servidor (quedó en la cola de envíos por falta de señal).
+        <Fragment key={ev.id}>
+        {/* id negativo = registrado en la planilla pero todavía no confirmado
+            por el servidor (quedó en la cola de envíos por falta de señal). */}
         <li
-          key={ev.id}
           className={`flex items-center gap-3 rounded-lg border px-3 py-2 ${
             ev.id < 0
               ? "border-dashed border-amber-400 bg-amber-50"
@@ -89,6 +91,24 @@ export function EventTimeline({
             </Button>
           )}
         </li>
+        {rojaConDosMinutos(ev, eventos) && (
+          // Consecuencia de la roja, no un evento aparte: no se borra sola
+          // (se va al borrar la roja).
+          <li className="ml-6 flex items-center gap-3 rounded-lg border border-dashed border-red-200 bg-red-50/60 px-3 py-2">
+            <span className="flex h-9 w-12 shrink-0 items-center justify-center rounded-md bg-navy/80 font-display text-base text-cream">
+              {ev.minuto}'
+            </span>
+            <MarcaEvento tipo="EXCLUSION_2MIN" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-semibold text-navy">{DOS_MINUTOS_EQUIPO}</p>
+              <p className="truncate text-xs text-navy/60">
+                <span translate="no">{nombreEquipo(ev.equipo_id)}</span>
+                {" · por la roja"}
+              </p>
+            </div>
+          </li>
+        )}
+        </Fragment>
       ))}
     </ul>
   );

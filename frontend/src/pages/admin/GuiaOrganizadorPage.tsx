@@ -165,8 +165,9 @@ export function GuiaOrganizadorPage() {
               (y, si hay gente, un segundo de respaldo). Cada planillero solo ve los partidos de su mesa.
             </p>
             <p>
-              Revisa también la lista de <Ir to="/admin/arbitros">Árbitros</Ir>: para cerrar cada acta la
-              mesa elige 2. Agrega los que falten y desactiva los que ya no estén.
+              Para cerrar cada acta la mesa escribe los 2 árbitros; los nombres nuevos se agregan solos a
+              la lista de <Ir to="/admin/arbitros">Árbitros</Ir>. Ahí puedes corregir un nombre mal escrito
+              o desactivar a quien ya no esté.
             </p>
           </Paso>
           <Paso numero={3} titulo="Inicia el partido">

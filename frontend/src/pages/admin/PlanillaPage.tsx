@@ -44,7 +44,6 @@ import {
 } from "../../lib/colaEnvios";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
-import { Select } from "../../components/ui/Select";
 import { Input } from "../../components/ui/Input";
 import { LoadingState } from "../../components/ui/LoadingState";
 import { ErrorState } from "../../components/ui/ErrorState";
@@ -196,8 +195,8 @@ function PlanillaActiva({
         ...pendientesComoEventos(leerCola(pt.id), idProvisional),
       ]);
       setTiemposMuertos(inicial.data.acta.tiempos_muertos);
-      if (pt.arbitros[0]) setArbitro1(String(pt.arbitros[0].id));
-      if (pt.arbitros[1]) setArbitro2(String(pt.arbitros[1].id));
+      if (pt.arbitros[0]) setArbitro1(pt.arbitros[0].nombre);
+      if (pt.arbitros[1]) setArbitro2(pt.arbitros[1].nombre);
     }
   }, [inicial.data]);
 
@@ -330,7 +329,7 @@ function PlanillaActiva({
   const asignados = new Set((partido?.arbitros ?? []).map((a) => a.id));
   const arbitrosOfrecidos = arbitros
     .filter((a) => a.activo !== false || asignados.has(a.id))
-    .map((a) => ({ value: String(a.id), label: a.nombre }));
+    .map((a) => a.nombre);
   const todosJugadores = [...rosterLocal, ...rosterVisitante];
 
   const flash = (tone: "ok" | "err", msg: string) => {
@@ -338,9 +337,8 @@ function PlanillaActiva({
     window.setTimeout(() => setToast(null), 2200);
   };
 
-  // Lo calcula el backend según la etapa: en el 1er tiempo el tope es una
-  // mitad, no el partido entero. Antes acá se usaba siempre duracion * 2, así
-  // que la planilla dejaba escribir el minuto 58 en el primer tiempo.
+  // Tope que da el backend. Ya no es la duración del partido (los tiempos se
+  // alargan o se recortan según el día): solo ataja un dedazo de tres cifras.
   const maxMinuto = partido.minuto_maximo;
 
   // Mesa asignada al partido (anotador + cronometrista). Cuando existe, el
@@ -412,6 +410,10 @@ function PlanillaActiva({
       minuto: n,
       jugador_id: jugador.id,
       client_event_id: clave,
+      // La mitad en que se tocó: si el envío queda en cola y llega ya en el
+      // 2do tiempo, el backend lo deja en el 1ro. El minuto ya no sirve para
+      // saberlo, porque la duración de cada tiempo varía.
+      tiempo: partido.tiempo_actual ?? undefined,
     };
 
     // El evento se pinta de una, antes de saber si el servidor lo recibió: en
@@ -696,22 +698,35 @@ function PlanillaActiva({
     );
   };
 
-  const guardarArbitros = async () => {
-    if (!arbitro1 || !arbitro2 || arbitro1 === arbitro2) {
-      flash("err", "Selecciona 2 árbitros distintos");
-      return;
+  // Los árbitros se escriben: si a la mesa no le pasaron la lista, igual
+  // tiene que poder cerrar el acta. El backend reutiliza el que ya exista con
+  // ese nombre (sin importar tildes ni mayúsculas) o lo crea.
+  const nombresArbitros = [arbitro1, arbitro2].map((n) => n.trim().replace(/\s+/g, " "));
+  const arbitrosSinGuardar =
+    nombresArbitros.some(Boolean) &&
+    nombresArbitros.join("|").toLowerCase() !==
+      partido.arbitros.map((a) => a.nombre).join("|").toLowerCase();
+
+  const guardarArbitros = async (): Promise<boolean> => {
+    const [a, b] = nombresArbitros;
+    if (a.length < 3 || b.length < 3) {
+      flash("err", "Escribe el nombre de los 2 árbitros");
+      return false;
+    }
+    if (a.toLowerCase() === b.toLowerCase()) {
+      flash("err", "Los 2 árbitros deben ser distintos");
+      return false;
     }
     setBusy(true);
     try {
-      const p = await arbitrosApi.asignar(partido.id, [
-        Number(arbitro1),
-        Number(arbitro2),
-      ]);
+      const p = await arbitrosApi.asignarPorNombre(partido.id, [a, b]);
       cambioLocal();
       setPartido(p);
       flash("ok", "Árbitros guardados");
+      return true;
     } catch (err) {
       flash("err", getErrorMessage(err));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -727,8 +742,10 @@ function PlanillaActiva({
       );
     if (!hayMesa && !planilleroNombre.trim())
       return flash("err", "Escribe el nombre del planillero");
-    if (partido.arbitros.length !== 2)
-      return flash("err", "Asigna y guarda los 2 árbitros");
+    // Si escribió los árbitros y no tocó «Guardar», se guardan aquí.
+    if (arbitrosSinGuardar && !(await guardarArbitros())) return;
+    if (!arbitrosSinGuardar && partido.arbitros.length !== 2)
+      return flash("err", "Escribe los 2 árbitros");
     if (
       !(await confirmar({
         titulo: "Finalizar el partido",
@@ -1039,24 +1056,36 @@ function PlanillaActiva({
         {cierreAbierto && (
           <div className="mt-4 space-y-4">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Select
+              <Input
                 label="Árbitro 1"
                 value={arbitro1}
                 onChange={(e) => setArbitro1(e.target.value)}
-                placeholder="Selecciona…"
-                options={arbitrosOfrecidos}
+                placeholder="Nombre y apellido"
+                list="arbitros-sugeridos"
+                autoComplete="off"
+                maxLength={150}
               />
-              <Select
+              <Input
                 label="Árbitro 2"
                 value={arbitro2}
                 onChange={(e) => setArbitro2(e.target.value)}
-                placeholder="Selecciona…"
-                options={arbitrosOfrecidos}
+                placeholder="Nombre y apellido"
+                list="arbitros-sugeridos"
+                autoComplete="off"
+                maxLength={150}
               />
+              <datalist id="arbitros-sugeridos">
+                {arbitrosOfrecidos.map((n) => (
+                  <option key={n} value={n} />
+                ))}
+              </datalist>
             </div>
-            <Button variant="outline" size="sm" onClick={guardarArbitros} disabled={busy}>
+            <p className="text-xs text-navy/60">
+              Escríbelos tal como se llaman. Si ya están en la lista, aparecen como sugerencia.
+            </p>
+            <Button variant="outline" size="sm" onClick={() => void guardarArbitros()} disabled={busy}>
               Guardar árbitros
-              {partido.arbitros.length === 2 ? " ✓" : ""}
+              {partido.arbitros.length === 2 && !arbitrosSinGuardar ? " ✓" : ""}
             </Button>
             {hayMesa ? (
               <div className="rounded-xl border border-navy/10 bg-white p-3">
@@ -1298,8 +1327,10 @@ function MinuteInputCompact({
     onPointerCancel: stop,
   });
 
+  // Botones grandes: se tocan rápido y con el partido andando, y los de
+  // 56 px se quedaban cortos (la mesa pedía más área para no equivocarse).
   const btn =
-    "flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-navy text-3xl font-bold text-cream select-none active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold";
+    "flex h-20 min-w-0 flex-1 max-w-[9rem] touch-manipulation items-center justify-center rounded-2xl bg-navy text-5xl font-bold text-cream select-none active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold";
 
   return (
     <div className="w-full rounded-xl border border-navy/10 bg-white p-2 text-center">
@@ -1313,7 +1344,7 @@ function MinuteInputCompact({
           ⓘ
         </span>
       </label>
-      <div className="mt-1 flex w-full items-center justify-center gap-2">
+      <div className="mt-1 flex w-full items-center justify-center gap-3">
         <button
           type="button"
           {...holdProps(-1)}
@@ -1343,7 +1374,7 @@ function MinuteInputCompact({
           }}
           placeholder={String(min)}
           inputMode="numeric"
-          className="h-14 w-16 rounded-xl border-2 border-navy/20 text-center text-3xl font-bold text-navy outline-none focus:border-gold focus:ring-2 focus:ring-gold/30"
+          className="h-20 w-20 shrink-0 rounded-2xl border-2 border-navy/20 text-center text-4xl font-bold text-navy outline-none focus:border-gold focus:ring-2 focus:ring-gold/30"
           aria-label="Minuto de registro"
         />
         <button

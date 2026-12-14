@@ -14,6 +14,7 @@ import {
   StaffRoute,
 } from "./ProtectedRoute";
 import { LimiteDeRuta } from "../components/ui/ErrorBoundary";
+import { ScrollArriba } from "./ScrollArriba";
 
 import { HomePage } from "../pages/public/HomePage";
 import { FixturePage } from "../pages/public/FixturePage";
@@ -147,6 +148,7 @@ const ActaImprimiblePage = lazy(() =>
 export function AppRouter() {
   return (
     <BrowserRouter>
+      <ScrollArriba />
       <Routes>
         <Route element={<PublicLayout />}>
           <Route index element={<HomePage />} />

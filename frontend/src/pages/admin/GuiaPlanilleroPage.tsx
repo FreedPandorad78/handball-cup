@@ -80,12 +80,12 @@ export function GuiaPlanilleroPage() {
             <p>
               El minuto es global: el que esté en pantalla es el que se guarda.
               Usa <Tecla>−</Tecla> y <Tecla>+</Tecla> (mantén presionado para ir
-              rápido) o escribilo directo.
+              rápido) o escríbelo directo.
             </p>
             <p className="mt-2">
-              Al iniciar el 2do tiempo el minuto salta solo al comienzo de esa
-              mitad (por ejemplo, al 30 si cada tiempo dura 30), y ya no deja
-              elegir minutos del 1er tiempo.
+              No hay límite de tiempo: si el partido se alarga o se recorta, el
+              minuto se registra igual. Lo que va en el 1er o el 2do tiempo lo
+              decide el botón de la etapa, no el minuto.
             </p>
           </Paso>
           <Paso numero={2} titulo="Registra un gol">
@@ -166,7 +166,9 @@ export function GuiaPlanilleroPage() {
           </Paso>
           <Paso numero={2} titulo="Completa los datos obligatorios">
             <p>
-              El sistema exige <strong>exactamente 2 árbitros</strong>. La firma
+              El sistema exige <strong>exactamente 2 árbitros</strong>. Escribe
+              su nombre y apellido: si ya están en la lista aparecen como
+              sugerencia, y si no, se agregan solos. La firma
               del acta sale sola de la mesa asignada; solo se pide escribir un
               nombre si el partido no tiene mesa.
             </p>
@@ -200,6 +202,13 @@ export function GuiaPlanilleroPage() {
               <strong>Tercera exclusión = descalificación automática.</strong> Al
               cargar la tercera exclusión de 2 minutos, el sistema genera la roja
               solo. No la registres a mano.
+            </span>
+          </li>
+          <li>
+            <span>
+              <strong>Roja = 2 minutos para el equipo.</strong> Al registrar una
+              descalificación, el minuto a minuto muestra además los 2 minutos
+              que el equipo juega con uno menos. No los registres aparte.
             </span>
           </li>
           <li>

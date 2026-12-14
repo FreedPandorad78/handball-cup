@@ -146,3 +146,42 @@ def asignar_arbitros(partido_id, arbitro_ids):
     partido.arbitros = arbitros
     db.session.commit()
     return partido.to_dict()
+
+
+def asignar_arbitros_por_nombre(partido_id, nombres):
+    """Los 2 árbitros escritos a mano en la planilla.
+
+    La mesa no siempre recibe la lista de árbitros antes del partido, y sin
+    ellos no se puede cerrar el acta. Ahora se escriben: si el nombre ya está
+    en la lista (sin importar tildes ni mayúsculas) se usa ese, y si no se
+    crea. Uno desactivado que se vuelve a escribir se reactiva: está pitando.
+    """
+    partido = get_partido_or_404(partido_id)
+
+    if not isinstance(nombres, list) or len(nombres) != 2:
+        raise ValidationError(details={"nombres": "Escribe los 2 árbitros."})
+    limpios = []
+    for i, valor in enumerate(nombres, start=1):
+        try:
+            limpios.append(validar_nombre(valor))
+        except ValidationError:
+            raise ValidationError(
+                details={"nombres": f"Escribe el nombre del árbitro {i}."}
+            ) from None
+    if _clave(limpios[0]) == _clave(limpios[1]):
+        raise ValidationError(details={"nombres": "Los dos árbitros deben ser distintos."})
+
+    existentes = {_clave(a.nombre): a for a in Arbitro.query.all()}
+    arbitros = []
+    for nombre in limpios:
+        arbitro = existentes.get(_clave(nombre))
+        if arbitro is None:
+            arbitro = Arbitro(nombre=nombre, activo=True)
+            db.session.add(arbitro)
+        elif not arbitro.activo:
+            arbitro.activo = True
+        arbitros.append(arbitro)
+
+    partido.arbitros = arbitros
+    db.session.commit()
+    return partido.to_dict()
