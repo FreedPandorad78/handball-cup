@@ -3,7 +3,14 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 
-const m = vi.hoisted(() => ({ camisetas: vi.fn(async () => []) }));
+const m = vi.hoisted(() => ({
+  camisetas: vi.fn(async () => []),
+  // Devuelve el partido con los árbitros puestos (como el backend).
+  asignarPorNombre: vi.fn(async (_id: number, nombres: string[]) => ({
+    ...partido,
+    arbitros: nombres.map((nombre, i) => ({ id: i + 1, nombre, activo: true })),
+  })),
+}));
 
 // Prueba de humo de la planilla (2026-11-28): un cambio dejó dos hooks después
 // de los «return» de carga y la planilla se caía apenas cargaba el partido.
@@ -36,7 +43,12 @@ vi.mock("../../api/jugadoresApi", () => ({
     ),
   },
 }));
-vi.mock("../../api/arbitrosApi", () => ({ arbitrosApi: { list: vi.fn(async () => []) } }));
+vi.mock("../../api/arbitrosApi", () => ({
+  arbitrosApi: {
+    list: vi.fn(async () => [{ id: 9, nombre: "Paula Henao", activo: true }]),
+    asignarPorNombre: m.asignarPorNombre,
+  },
+}));
 vi.mock("../../api/eventosApi", () => ({ eventosApi: { create: vi.fn(), remove: vi.fn(), deshacer: vi.fn() } }));
 vi.mock("../../hooks/useAuth", () => ({ useAuth: () => ({ username: "admin", role: "ADMIN", isAdmin: true }) }));
 vi.mock("../../hooks/useWakeLock", () => ({ useWakeLock: () => {} }));
@@ -92,5 +104,20 @@ describe("PlanillaPage (humo)", () => {
     expect(dialogo).toHaveTextContent("¿Ya lo anotó tu compañero de mesa?");
     expect(dialogo).toHaveTextContent("al minuto 5");
   });
-});
 
+  it("los árbitros se escriben a mano (no hace falta que estén en la lista)", async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={["/staff/planilla?partido=1"]}>
+        <Routes>
+          <Route path="/staff/planilla" element={<PlanillaPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await user.click(await screen.findByRole("button", { name: /Cierre del acta/ }));
+    await user.type(screen.getByLabelText("Árbitro 1"), "  Juan   Pérez ");
+    await user.type(screen.getByLabelText("Árbitro 2"), "Paula Henao");
+    await user.click(screen.getByRole("button", { name: /Guardar árbitros/ }));
+    await waitFor(() => expect(m.asignarPorNombre).toHaveBeenCalledWith(1, ["Juan Pérez", "Paula Henao"]));
+  });
+});

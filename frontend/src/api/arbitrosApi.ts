@@ -21,6 +21,12 @@ export const arbitrosApi = {
     await client.delete(`/arbitros/${id}`);
   },
 
+  /** Los 2 árbitros escritos en la planilla: reutiliza o crea por nombre. */
+  async asignarPorNombre(partidoId: number, nombres: string[]): Promise<Partido> {
+    const res = await client.post<{ data: Partido }>(`/partidos/${partidoId}/arbitros`, { nombres });
+    return unwrap(res.data);
+  },
+
   async asignar(partidoId: number, arbitroIds: number[]): Promise<Partido> {
     const res = await client.post<{ data: Partido }>(
       `/partidos/${partidoId}/arbitros`,

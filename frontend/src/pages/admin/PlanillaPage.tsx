@@ -44,7 +44,6 @@ import {
 } from "../../lib/colaEnvios";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
-import { Select } from "../../components/ui/Select";
 import { Input } from "../../components/ui/Input";
 import { LoadingState } from "../../components/ui/LoadingState";
 import { ErrorState } from "../../components/ui/ErrorState";
@@ -196,8 +195,8 @@ function PlanillaActiva({
         ...pendientesComoEventos(leerCola(pt.id), idProvisional),
       ]);
       setTiemposMuertos(inicial.data.acta.tiempos_muertos);
-      if (pt.arbitros[0]) setArbitro1(String(pt.arbitros[0].id));
-      if (pt.arbitros[1]) setArbitro2(String(pt.arbitros[1].id));
+      if (pt.arbitros[0]) setArbitro1(pt.arbitros[0].nombre);
+      if (pt.arbitros[1]) setArbitro2(pt.arbitros[1].nombre);
     }
   }, [inicial.data]);
 
@@ -330,7 +329,7 @@ function PlanillaActiva({
   const asignados = new Set((partido?.arbitros ?? []).map((a) => a.id));
   const arbitrosOfrecidos = arbitros
     .filter((a) => a.activo !== false || asignados.has(a.id))
-    .map((a) => ({ value: String(a.id), label: a.nombre }));
+    .map((a) => a.nombre);
   const todosJugadores = [...rosterLocal, ...rosterVisitante];
 
   const flash = (tone: "ok" | "err", msg: string) => {
@@ -699,22 +698,35 @@ function PlanillaActiva({
     );
   };
 
-  const guardarArbitros = async () => {
-    if (!arbitro1 || !arbitro2 || arbitro1 === arbitro2) {
-      flash("err", "Selecciona 2 árbitros distintos");
-      return;
+  // Los árbitros se escriben: si a la mesa no le pasaron la lista, igual
+  // tiene que poder cerrar el acta. El backend reutiliza el que ya exista con
+  // ese nombre (sin importar tildes ni mayúsculas) o lo crea.
+  const nombresArbitros = [arbitro1, arbitro2].map((n) => n.trim().replace(/\s+/g, " "));
+  const arbitrosSinGuardar =
+    nombresArbitros.some(Boolean) &&
+    nombresArbitros.join("|").toLowerCase() !==
+      partido.arbitros.map((a) => a.nombre).join("|").toLowerCase();
+
+  const guardarArbitros = async (): Promise<boolean> => {
+    const [a, b] = nombresArbitros;
+    if (a.length < 3 || b.length < 3) {
+      flash("err", "Escribe el nombre de los 2 árbitros");
+      return false;
+    }
+    if (a.toLowerCase() === b.toLowerCase()) {
+      flash("err", "Los 2 árbitros deben ser distintos");
+      return false;
     }
     setBusy(true);
     try {
-      const p = await arbitrosApi.asignar(partido.id, [
-        Number(arbitro1),
-        Number(arbitro2),
-      ]);
+      const p = await arbitrosApi.asignarPorNombre(partido.id, [a, b]);
       cambioLocal();
       setPartido(p);
       flash("ok", "Árbitros guardados");
+      return true;
     } catch (err) {
       flash("err", getErrorMessage(err));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -730,8 +742,10 @@ function PlanillaActiva({
       );
     if (!hayMesa && !planilleroNombre.trim())
       return flash("err", "Escribe el nombre del planillero");
-    if (partido.arbitros.length !== 2)
-      return flash("err", "Asigna y guarda los 2 árbitros");
+    // Si escribió los árbitros y no tocó «Guardar», se guardan aquí.
+    if (arbitrosSinGuardar && !(await guardarArbitros())) return;
+    if (!arbitrosSinGuardar && partido.arbitros.length !== 2)
+      return flash("err", "Escribe los 2 árbitros");
     if (
       !(await confirmar({
         titulo: "Finalizar el partido",
@@ -1042,24 +1056,36 @@ function PlanillaActiva({
         {cierreAbierto && (
           <div className="mt-4 space-y-4">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Select
+              <Input
                 label="Árbitro 1"
                 value={arbitro1}
                 onChange={(e) => setArbitro1(e.target.value)}
-                placeholder="Selecciona…"
-                options={arbitrosOfrecidos}
+                placeholder="Nombre y apellido"
+                list="arbitros-sugeridos"
+                autoComplete="off"
+                maxLength={150}
               />
-              <Select
+              <Input
                 label="Árbitro 2"
                 value={arbitro2}
                 onChange={(e) => setArbitro2(e.target.value)}
-                placeholder="Selecciona…"
-                options={arbitrosOfrecidos}
+                placeholder="Nombre y apellido"
+                list="arbitros-sugeridos"
+                autoComplete="off"
+                maxLength={150}
               />
+              <datalist id="arbitros-sugeridos">
+                {arbitrosOfrecidos.map((n) => (
+                  <option key={n} value={n} />
+                ))}
+              </datalist>
             </div>
-            <Button variant="outline" size="sm" onClick={guardarArbitros} disabled={busy}>
+            <p className="text-xs text-navy/60">
+              Escríbelos tal como se llaman. Si ya están en la lista, aparecen como sugerencia.
+            </p>
+            <Button variant="outline" size="sm" onClick={() => void guardarArbitros()} disabled={busy}>
               Guardar árbitros
-              {partido.arbitros.length === 2 ? " ✓" : ""}
+              {partido.arbitros.length === 2 && !arbitrosSinGuardar ? " ✓" : ""}
             </Button>
             {hayMesa ? (
               <div className="rounded-xl border border-navy/10 bg-white p-3">

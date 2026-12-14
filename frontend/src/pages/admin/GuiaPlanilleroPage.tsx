@@ -166,7 +166,9 @@ export function GuiaPlanilleroPage() {
           </Paso>
           <Paso numero={2} titulo="Completa los datos obligatorios">
             <p>
-              El sistema exige <strong>exactamente 2 árbitros</strong>. La firma
+              El sistema exige <strong>exactamente 2 árbitros</strong>. Escribe
+              su nombre y apellido: si ya están en la lista aparecen como
+              sugerencia, y si no, se agregan solos. La firma
               del acta sale sola de la mesa asignada; solo se pide escribir un
               nombre si el partido no tiene mesa.
             </p>
