@@ -1,5 +1,5 @@
 import { client, unwrap } from "./client";
-import type { Evento, Partido, TipoEvento } from "./types";
+import type { Evento, Partido, Tiempo, TipoEvento } from "./types";
 
 /** Lo que devuelve borrar o deshacer: si era la 3.ª exclusión, se va también su roja automática (o al revés). */
 export interface EventoBorrado {
@@ -16,6 +16,8 @@ export interface EventoInput {
   jugador_id?: number | null;
   /** Clave de idempotencia: un reintento con la misma no duplica el evento. */
   client_event_id?: string;
+  /** Mitad en que se tocó en la planilla (para registros que llegan tarde). */
+  tiempo?: Tiempo;
 }
 
 export interface EventoCreado {

@@ -180,7 +180,7 @@ describe("PartidosAdminPage · minutos de cada tiempo", () => {
     expect(campo).toHaveValue(30);
     await user.clear(campo);
     await user.type(campo, "25");
-    expect(within(dialogo).getByText("Partido de 50 minutos en total.")).toBeInTheDocument();
+    expect(within(dialogo).getByText(/Referencia: partido de 50 minutos/)).toBeInTheDocument();
     await waitFor(() => expect(within(dialogo).getByText(/2 equipos inscritos/)).toBeInTheDocument());
     await user.click(within(dialogo).getByRole("button", { name: "Guardar cambios" }));
     await waitFor(() => expect(api.update).toHaveBeenCalledTimes(1));

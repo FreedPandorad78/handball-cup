@@ -184,10 +184,18 @@ def test_gol_del_1t_que_llega_en_el_descanso_se_guarda(client, auth, seed, app):
 
 def test_en_el_descanso_no_entra_nada_del_2t(client, auth, seed, app):
     _cerrar_1t(client, auth, seed)
-    duracion = _partido(app, seed)["duracion"]
-    r = _gol(client, auth, seed, duracion + 1)
+    r = _gol(client, auth, seed, 5, tiempo="SEGUNDO_TIEMPO")
     assert r.status_code == 409
     assert "descanso" in r.get_json()["error"]["message"]
+
+
+def test_gol_atrasado_de_un_1t_alargado_entra_en_el_descanso(client, auth, seed, app):
+    """Si el 1er tiempo se alargó, su último gol puede pasar de la duración."""
+    _cerrar_1t(client, auth, seed)
+    duracion = _partido(app, seed)["duracion"]
+    r = _gol(client, auth, seed, duracion + 2, tiempo="PRIMER_TIEMPO")
+    assert r.status_code == 201
+    assert r.get_json()["data"]["evento"]["tiempo"] == "PRIMER_TIEMPO"
 
 
 # --- Deshacer en una mesa de dos ----------------------------------------

@@ -11,7 +11,7 @@
  * a la API y los archivos de /assets pasan directo a la red, sin tocarlos (la
  * cola de envíos de la planilla vive en la app, no acá).
  */
-const CACHE = "mhc-offline-v2";
+const CACHE = "mhc-offline-v3";
 const OFFLINE = "/offline.html";
 
 self.addEventListener("install", (event) => {

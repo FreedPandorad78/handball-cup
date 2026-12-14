@@ -172,7 +172,7 @@ def test_minutos_de_cada_tiempo_al_crear(client, auth, app):
     con = _crear(client, auth, a, b, duracion_tiempo=25, hora="11:30")
     assert con.status_code == 201
     p = con.get_json()["data"]
-    assert p["duracion_tiempo"] == 25 and p["minuto_maximo"] == 25
+    assert p["duracion_tiempo"] == 25
     for malo in (0, 60, "30", True):
         r = _crear(client, auth, a, b, duracion_tiempo=malo)
         assert r.status_code == 422 and "duracion_tiempo" in r.get_json()["error"]["details"]

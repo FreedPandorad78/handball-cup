@@ -38,7 +38,7 @@ export function EntrenadorLayout() {
       <header className="sticky top-0 z-30 bg-navy text-cream">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3">
           <Link to="/entrenador" className="flex min-w-0 items-center gap-2">
-            <img src={LOGO_MHC} alt="MHC" className="h-8 w-auto" />
+            <img src={LOGO_MHC} alt="MHC" className="h-10 w-auto" />
             <span className="heading truncate text-lg leading-none">Mis equipos</span>
           </Link>
           <div className="flex shrink-0 items-center gap-2">

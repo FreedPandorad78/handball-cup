@@ -27,12 +27,7 @@ describe("validarMinuto", () => {
   it("rechaza pasarse del límite", () => {
     const r = validarMinuto("61", CTX);
     expect(r.ok).toBe(false);
-    expect(r).toHaveProperty("error", "El minuto no puede superar 60");
-  });
-
-  it("en el primer tiempo explica que el tiempo termina antes", () => {
-    const r = validarMinuto("31", { maxMinuto: 30, etapa: "PRIMER_TIEMPO" });
-    expect(r).toHaveProperty("error", "El 1er tiempo termina en el minuto 30");
+    expect(r).toHaveProperty("error", "Revisa el minuto: 61 no es válido (máximo 60)");
   });
 
   it.each(["abc", "-1", "5.5", "1e3x", "12abc"])(
@@ -42,11 +37,11 @@ describe("validarMinuto", () => {
     },
   );
 
-  it("en el 2do tiempo no deja usar un minuto del 1er tiempo", () => {
+  it("respeta un mínimo si lo hay", () => {
     const segundo = { minMinuto: 25, maxMinuto: 50, etapa: "SEGUNDO_TIEMPO" } as const;
     expect(validarMinuto("1", segundo)).toEqual({
       ok: false,
-      error: "En el 2do tiempo el minuto va de 25 a 50",
+      error: "El minuto no puede ser menor que 25",
     });
     expect(validarMinuto("25", segundo)).toEqual({ ok: true, minuto: 25 });
     expect(validarMinuto("50", segundo)).toEqual({ ok: true, minuto: 50 });

@@ -28,8 +28,12 @@ export function validarMinuto(
   {
     minMinuto = 0,
     maxMinuto,
-    etapa,
-  }: { minMinuto?: number; maxMinuto: number; etapa: Partido["etapa"] },
+  }: {
+    minMinuto?: number;
+    /** Solo ataja dedazos: la duración del partido ya no es un límite. */
+    maxMinuto: number;
+    etapa?: Partido["etapa"];
+  },
 ): MinutoValidado {
   const n = valor.trim() === "" ? minMinuto : Number(valor);
 
@@ -37,19 +41,10 @@ export function validarMinuto(
     return { ok: false, error: "Ingresa un minuto válido" };
   }
   if (n < minMinuto) {
-    return {
-      ok: false,
-      error: `En el 2do tiempo el minuto va de ${minMinuto} a ${maxMinuto}`,
-    };
+    return { ok: false, error: `El minuto no puede ser menor que ${minMinuto}` };
   }
   if (n > maxMinuto) {
-    return {
-      ok: false,
-      error:
-        etapa === "PRIMER_TIEMPO"
-          ? `El 1er tiempo termina en el minuto ${maxMinuto}`
-          : `El minuto no puede superar ${maxMinuto}`,
-    };
+    return { ok: false, error: `Revisa el minuto: ${n} no es válido (máximo ${maxMinuto})` };
   }
   return { ok: true, minuto: n };
 }

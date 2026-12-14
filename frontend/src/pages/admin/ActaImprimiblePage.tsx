@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { Fragment, useMemo } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { partidosApi, type Acta } from "../../api/partidosApi";
 import { jugadoresApi } from "../../api/jugadoresApi";
@@ -7,6 +7,7 @@ import { CATEGORIA_LABEL, TIPO_EVENTO_LABEL } from "../../api/types";
 import { useAsync } from "../../hooks/useAsync";
 import { camiseta, compararCamiseta, formatFechaLarga } from "../../lib/format";
 import { GRUPO_FASE_FINAL, faseLabel } from "../../lib/fases";
+import { DOS_MINUTOS_EQUIPO, rojaConDosMinutos } from "../../lib/sanciones";
 import { Button } from "../../components/ui/Button";
 import { LoadingState } from "../../components/ui/LoadingState";
 import { ErrorState } from "../../components/ui/ErrorState";
@@ -324,7 +325,7 @@ function Cronologia({
             {ordenados.map((e) => {
               const j = e.jugador_id ? nombre.get(e.jugador_id) : null;
               const esLocal = e.equipo_id === partido.equipo_local_id;
-              return (
+              const fila = (
                 <tr key={e.id} className="border-t border-navy/10">
                   <td className="py-1 font-semibold">{e.minuto}'</td>
                   <td className="py-1 text-navy/60">
@@ -342,6 +343,22 @@ function Cronologia({
                   </td>
                   <td className="py-1">{TIPO_EVENTO_LABEL[e.tipo]}</td>
                 </tr>
+              );
+              if (!rojaConDosMinutos(e, ordenados)) return fila;
+              // La roja deja al equipo 2 minutos con uno menos (regla del balonmano).
+              return (
+                <Fragment key={e.id}>
+                  {fila}
+                  <tr className="text-navy/70">
+                    <td className="py-1">{e.minuto}'</td>
+                    <td className="py-1">{e.tiempo === "SEGUNDO_TIEMPO" ? "2.º" : "1.º"}</td>
+                    <td className="py-1">
+                      {esLocal ? partido.equipo_local?.nombre : partido.equipo_visitante?.nombre}
+                    </td>
+                    <td className="py-1">—</td>
+                    <td className="py-1">{DOS_MINUTOS_EQUIPO} (por la descalificación)</td>
+                  </tr>
+                </Fragment>
               );
             })}
           </tbody>

@@ -18,6 +18,7 @@ import { TeamCrest } from "../../components/handball/TeamCrest";
 import { useAutoRefresco } from "../../hooks/useAutoRefresco";
 import { faseLabel } from "../../lib/fases";
 import { MarcaEvento } from "../../components/handball/MarcaEvento";
+import { DOS_MINUTOS_EQUIPO, rojaConDosMinutos } from "../../lib/sanciones";
 
 
 // Rutas desde las que se puede llegar al detalle. Si se entra por enlace
@@ -510,6 +511,33 @@ function TimelineDetalle({ detalle }: { detalle: PartidoDetalle }) {
     );
   };
 
+  /** Los 2 minutos que deja la roja al equipo, del mismo lado que la roja. */
+  const filaDosMinutos = (e: TimelineItem) => {
+    const esLocal = e.equipo_lado === "local";
+    const texto = (
+      <div
+        className={`flex min-w-0 items-center gap-2 ${
+          esLocal ? "justify-end text-right" : "justify-start text-left"
+        }`}
+      >
+        {esLocal && <span className="text-xs italic text-navy/70">{DOS_MINUTOS_EQUIPO}</span>}
+        <MarcaEvento tipo="EXCLUSION_2MIN" />
+        {!esLocal && <span className="text-xs italic text-navy/70">{DOS_MINUTOS_EQUIPO}</span>}
+      </div>
+    );
+    return (
+      <li className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 py-1">
+        <span className="sr-only">
+          {esLocal ? detalle.equipos.local.nombre : detalle.equipos.visitante.nombre}
+          {`: 2 minutos con uno menos por la descalificación, al minuto ${e.minuto}`}
+        </span>
+        <div aria-hidden="true">{esLocal ? texto : null}</div>
+        <span className="w-12" aria-hidden="true" />
+        <div aria-hidden="true">{!esLocal ? texto : null}</div>
+      </li>
+    );
+  };
+
   return (
     <Card className="p-3 sm:p-4">
       {/* Encabezado de columnas: sin esto, con pocos eventos no se entiende
@@ -531,6 +559,7 @@ function TimelineDetalle({ detalle }: { detalle: PartidoDetalle }) {
               </li>
             )}
             {fila(e)}
+            {rojaConDosMinutos(e, eventos) && filaDosMinutos(e)}
           </Fragment>
         ))}
       </ul>
