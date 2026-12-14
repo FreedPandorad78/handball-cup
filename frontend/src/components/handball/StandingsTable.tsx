@@ -17,6 +17,11 @@ const COLS = [
 // En el celular la tabla se desliza de lado: posición y equipo quedan fijos a
 // la izquierda y los PUNTOS a la derecha, que es lo que más mira el público.
 // Desde `sm` cabe entera y nada queda fijo.
+//
+// Posición y equipo van en UNA sola celda fija. Eran dos, la del equipo pegada
+// a `left-8` dando por hecho que la de la posición medía justo 2rem; en el
+// celular medía distinto y por la rendija se asomaba la columna PJ («0» entre
+// la posición y el nombre) al deslizar del todo a la derecha.
 const FIJO = "sticky z-10 bg-white sm:static";
 const SOMBRA_IZQ = "shadow-[6px_0_6px_-6px_rgba(15,23,42,0.25)] sm:shadow-none";
 const SOMBRA_DER = "shadow-[-6px_0_6px_-6px_rgba(15,23,42,0.25)] sm:shadow-none";
@@ -40,9 +45,9 @@ export function StandingsTable({ filas }: { filas: PosicionFila[] }) {
         <table className="w-full border-collapse text-sm">
           <thead>
             <tr className="border-b border-navy/10 text-xs uppercase text-navy/60">
-              <th className={`${FIJO} left-0 w-8 py-2 pl-2 text-left font-semibold`}>#</th>
-              <th className={`${FIJO} left-8 py-2 text-left font-semibold ${SOMBRA_IZQ}`}>
-                Equipo
+              <th className={`${FIJO} left-0 py-2 pl-2 text-left font-semibold ${SOMBRA_IZQ}`}>
+                <span className="inline-block w-6" aria-hidden="true">#</span>
+                <span className="sr-only">Posición y </span>Equipo
               </th>
               {COLS.map((c) => (
                 <th
@@ -69,16 +74,18 @@ export function StandingsTable({ filas }: { filas: PosicionFila[] }) {
                 key={fila.equipo_id}
                 className="border-b border-navy/5 last:border-0"
               >
-                <td className={`${FIJO} left-0 py-2.5 pl-2 font-display text-base text-navy/40`}>
-                  {i + 1}
-                </td>
                 <td
-                  className={`${FIJO} left-8 py-2.5 pr-2 font-semibold leading-tight text-navy ${SOMBRA_IZQ}`}
+                  className={`${FIJO} left-0 py-2.5 pl-2 pr-2 font-semibold leading-tight text-navy ${SOMBRA_IZQ}`}
                 >
-                  {/* Ancho fijo en el celular: así quedan a la vista varias
-                      columnas y el resto se ve deslizando. */}
-                  <div translate="no" className="w-[7.5rem] break-words sm:w-auto sm:max-w-[12rem]">
-                    {fila.nombre_equipo}
+                  <div className="flex items-center">
+                    <span className="w-6 shrink-0 font-display text-base font-normal text-navy/40">
+                      {i + 1}
+                    </span>
+                    {/* Ancho fijo en el celular: así quedan a la vista varias
+                        columnas y el resto se ve deslizando. */}
+                    <span translate="no" className="w-[7.5rem] break-words sm:w-auto sm:max-w-[12rem]">
+                      {fila.nombre_equipo}
+                    </span>
                   </div>
                 </td>
                 {COLS.map((c) => (

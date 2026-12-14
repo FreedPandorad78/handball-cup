@@ -33,7 +33,12 @@ describe("StandingsTable", () => {
 
   it("al deslizar en el celular quedan fijos el equipo y los puntos", () => {
     render(<StandingsTable filas={[fila({})]} />);
-    expect(screen.getByRole("columnheader", { name: "Equipo" })).toHaveClass("sticky", "left-8");
+    // Posición y equipo en UNA celda fija: con dos, por la rendija entre ellas
+    // se asomaba la columna PJ al deslizar del todo.
+    const equipo = screen.getByRole("columnheader", { name: /Equipo/ });
+    expect(equipo).toHaveClass("sticky", "left-0");
+    expect(screen.getAllByRole("columnheader").filter((c) => c.classList.contains("left-0"))).toHaveLength(1);
+    expect(screen.getByRole("cell", { name: /Tigres/ })).toHaveTextContent("1Tigres");
     expect(columna("PTS")).toHaveClass("sticky", "right-0");
     expect(columna("GF")).not.toHaveClass("sticky");
     // Desde tablet la tabla cabe entera y nada queda fijo.

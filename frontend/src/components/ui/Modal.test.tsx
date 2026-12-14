@@ -99,4 +99,19 @@ describe("Modal", () => {
     );
     expect(screen.getByRole("dialog")).toHaveFocus();
   });
+
+  it("mientras está abierta el fondo no se desliza, y al cerrar vuelve a su lugar", async () => {
+    const user = userEvent.setup();
+    const scroll = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+    Object.defineProperty(window, "scrollY", { value: 640, configurable: true });
+    render(<ConFormulario />);
+    await user.click(screen.getByText("Abrir"));
+    expect(document.body.style.position).toBe("fixed");
+    expect(document.body.style.top).toBe("-640px");
+    await user.keyboard("{Escape}");
+    expect(document.body.style.position).toBe("");
+    expect(scroll).toHaveBeenCalledWith({ top: 640, left: 0, behavior: "instant" });
+    Object.defineProperty(window, "scrollY", { value: 0, configurable: true });
+    scroll.mockRestore();
+  });
 });

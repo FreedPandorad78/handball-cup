@@ -26,7 +26,7 @@ describe("ScrollArriba", () => {
     montar();
     scroll.mockClear();
     act(() => navegar("/equipos"));
-    expect(scroll).toHaveBeenCalledWith({ top: 0, left: 0 });
+    expect(scroll).toHaveBeenCalledWith({ top: 0, left: 0, behavior: "instant" });
   });
 
   it("con «atrás» no lo toca (vuelve a donde estaba)", () => {
