@@ -69,6 +69,14 @@ class Partido(db.Model):
     # Ver Equipo.origen: NULL = real, "seed_demo" = generado para la demo.
     origen = db.Column(db.String(20), nullable=True, index=True)
     planillero_nombre = db.Column(db.String(150), nullable=True)
+    # Jugador más valioso, lo elige la mesa al cerrar el acta. Nulo en los
+    # partidos cerrados antes de que existiera.
+    mvp_jugador_id = db.Column(
+        db.Integer,
+        db.ForeignKey("jugadores.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
 
     created_at = db.Column(
         db.DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
@@ -87,6 +95,7 @@ class Partido(db.Model):
         foreign_keys=[equipo_visitante_id],
         back_populates="partidos_visitante",
     )
+    mvp = db.relationship("Jugador", foreign_keys=[mvp_jugador_id])
     eventos = db.relationship("Evento", back_populates="partido", lazy="dynamic")
     tiempos_muertos = db.relationship(
         "TiempoMuerto", back_populates="partido", lazy="dynamic"
@@ -195,6 +204,18 @@ class Partido(db.Model):
         )
         return " y ".join(a.planillero.nombre for a in filas if a.planillero)
 
+    def mvp_dict(self):
+        j = self.mvp
+        if not j:
+            return None
+        return {
+            "jugador_id": j.id,
+            "nombre": j.nombre,
+            "numero_camiseta": j.numero_camiseta,
+            "foto_url": j.foto_url,
+            "equipo_id": j.equipo_id,
+        }
+
     def to_dict(self, public=False):
         # Regla del acta: el público solo ve el marcador cuando FINALIZADO.
         ocultar_marcador = public and not self.esta_finalizado
@@ -234,6 +255,8 @@ class Partido(db.Model):
             # público (revisión de roles 2026-11-27). El sitio público no la usa.
             "planilleros": [] if public else [a.to_dict() for a in self.planilleros_asignados],
             "observaciones": self.observaciones,
+            # El público lo ve con el resultado: al terminar el partido.
+            "mvp": None if ocultar_marcador else self.mvp_dict(),
             "arbitros": [a.to_dict() for a in self.arbitros],
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,

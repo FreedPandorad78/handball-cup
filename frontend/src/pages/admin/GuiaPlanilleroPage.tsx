@@ -172,6 +172,13 @@ export function GuiaPlanilleroPage() {
               del acta sale sola de la mesa asignada; solo se pide escribir un
               nombre si el partido no tiene mesa.
             </p>
+            <p className="mt-2">
+              También hay que elegir el <strong>MVP del partido</strong>: el
+              jugador más valioso, de cualquiera de los dos equipos. En la lista
+              salen primero los que más goles hicieron. Si no sabes a quién
+              poner, pregúntale a los árbitros. Sale destacado en la página del
+              partido.
+            </p>
           </Paso>
           <Paso numero={3} titulo="No queden registros sin enviar">
             <p>

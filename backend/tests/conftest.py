@@ -119,3 +119,18 @@ def seed(app):
         db.session.add(p)
         db.session.commit()
         return {"e1": e1.id, "e2": e2.id, "j1": j1.id, "j2": j2.id, "p": p.id}
+
+
+def mvp_para(app, partido_id):
+    """Un jugador del equipo local para cerrar el acta (el MVP es obligatorio)."""
+    from app.extensions import db
+    from app.models import Jugador, Partido
+
+    with app.app_context():
+        p = db.session.get(Partido, partido_id)
+        j = Jugador.query.filter_by(equipo_id=p.equipo_local_id).first()
+        if not j:
+            j = Jugador(nombre="Figura del partido", numero_camiseta=10, equipo_id=p.equipo_local_id)
+            db.session.add(j)
+            db.session.commit()
+        return j.id

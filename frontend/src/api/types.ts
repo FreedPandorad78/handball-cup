@@ -122,6 +122,8 @@ export interface Partido {
   /** Mesa asignada al partido (vacía en los partidos anteriores a la mesa). */
   planilleros: PlanilleroAsignado[];
   observaciones: string | null;
+  /** Jugador más valioso: lo elige la mesa al cerrar el acta. */
+  mvp?: MvpPartido | null;
   arbitros: Arbitro[];
   created_at: string | null;
   updated_at: string | null;
@@ -177,6 +179,17 @@ export interface TimelineItem {
   color: string;
 }
 
+export interface MvpPartido {
+  jugador_id: number;
+  nombre: string;
+  numero_camiseta: number | null;
+  foto_url: string | null;
+  equipo_id: number;
+  /** Solo en el detalle del partido. */
+  equipo_lado?: "local" | "visitante";
+  goles?: number;
+}
+
 export interface PartidoDetalle {
   disponible: boolean;
   estado: EstadoPartido;
@@ -204,6 +217,7 @@ export interface PartidoDetalle {
   };
   timeline: TimelineItem[];
   metadata: { planillero_nombre: string | null; observaciones: string | null } | null;
+  mvp?: MvpPartido | null;
   partido: Partido;
 }
 

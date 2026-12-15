@@ -11,6 +11,8 @@ from datetime import date, time
 import pytest
 from sqlalchemy.exc import DataError
 
+from tests.conftest import mvp_para
+
 API = "/api/v1"
 LARGO = "Texto largo " * 100  # 1200 caracteres
 
@@ -132,7 +134,7 @@ def _en_curso_con_arbitros(app, partido_id):
 
 
 def _finalizar(client, auth, pid, obs=None):
-    cuerpo = {"planillero_nombre": "Marta Ruiz"}
+    cuerpo = {"planillero_nombre": "Marta Ruiz", "mvp_jugador_id": mvp_para(client.application, pid)}
     if obs is not None:
         cuerpo["observaciones"] = obs
     return client.post(f"{API}/partidos/{pid}/finalizar", headers=auth, json=cuerpo)

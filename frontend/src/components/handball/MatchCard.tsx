@@ -115,6 +115,14 @@ export function MatchCard({
           </span>
         </div>
       </div>
+      {finalizado && partido.mvp && (
+        <div className="flex items-center justify-center gap-2 border-t border-gold/30 bg-navy px-4 py-1.5 text-xs text-cream">
+          <span className="font-display text-sm tracking-widest text-gold">★ MVP</span>
+          <span translate="no" className="truncate font-semibold">
+            {partido.mvp.nombre}
+          </span>
+        </div>
+      )}
     </Card>
   );
 

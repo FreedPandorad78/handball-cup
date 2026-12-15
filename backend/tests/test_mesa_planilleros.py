@@ -171,7 +171,7 @@ def test_el_acta_se_firma_con_los_dos_planilleros(client, app, auth, seed):
         f"/api/v1/partidos/{seed['p']}/arbitros", headers=auth, json={"arbitro_ids": ids}
     )
     # Sin escribir ningún nombre: la firma sale de la mesa asignada.
-    r = client.post(f"/api/v1/partidos/{seed['p']}/finalizar", headers=auth, json={})
+    r = client.post(f"/api/v1/partidos/{seed['p']}/finalizar", headers=auth, json={"mvp_jugador_id": seed["j1"]})
     assert r.status_code == 200
     # Sin puestos (2026-11-29): solo los nombres.
     assert r.get_json()["data"]["planillero_nombre"] == "Ana Gómez y Luis Paz"
@@ -190,7 +190,7 @@ def test_sin_mesa_el_cierre_sigue_pidiendo_el_nombre(client, app, auth, seed):
     client.post(
         f"/api/v1/partidos/{seed['p']}/arbitros", headers=auth, json={"arbitro_ids": ids}
     )
-    r = client.post(f"/api/v1/partidos/{seed['p']}/finalizar", headers=auth, json={})
+    r = client.post(f"/api/v1/partidos/{seed['p']}/finalizar", headers=auth, json={"mvp_jugador_id": seed["j1"]})
     assert r.status_code == 422
     assert "planillero_nombre" in r.get_json()["error"]["details"]
 
@@ -235,6 +235,6 @@ def test_con_una_persona_el_acta_se_firma_con_su_nombre(client, app, auth, seed)
         db.session.commit()
         ids = [a1.id, a2.id]
     client.post(f"/api/v1/partidos/{seed['p']}/arbitros", headers=auth, json={"arbitro_ids": ids})
-    r = client.post(f"/api/v1/partidos/{seed['p']}/finalizar", headers=auth, json={})
+    r = client.post(f"/api/v1/partidos/{seed['p']}/finalizar", headers=auth, json={"mvp_jugador_id": seed["j1"]})
     assert r.status_code == 200 and r.get_json()["data"]["planillero_nombre"] == "Ana Gómez"
 

@@ -509,7 +509,30 @@ def _observaciones_al_cerrar(partido, observaciones):
     return nuevas
 
 
-def finalizar_partido(partido_id, planillero_nombre, observaciones=None):
+def _validar_mvp(partido, mvp_jugador_id):
+    """El MVP es obligatorio y tiene que jugar en uno de los dos equipos."""
+    from app.models import Jugador
+
+    if mvp_jugador_id in (None, ""):
+        raise ValidationError(
+            details={"mvp_jugador_id": "Elige el MVP del partido antes de finalizar."}
+        )
+    try:
+        jugador_id = int(mvp_jugador_id)
+    except (TypeError, ValueError):
+        jugador_id = None
+    jugador = db.session.get(Jugador, jugador_id) if jugador_id else None
+    if not jugador or jugador.equipo_id not in (
+        partido.equipo_local_id,
+        partido.equipo_visitante_id,
+    ):
+        raise ValidationError(
+            details={"mvp_jugador_id": "El MVP tiene que ser un jugador de uno de los dos equipos."}
+        )
+    return jugador
+
+
+def finalizar_partido(partido_id, planillero_nombre, observaciones=None, mvp_jugador_id=None):
     partido = get_partido_or_404(partido_id)
     if partido.estado != EstadoPartidoEnum.EN_CURSO:
         raise ConflictError(
@@ -538,6 +561,7 @@ def finalizar_partido(partido_id, planillero_nombre, observaciones=None):
         raise ConflictError(
             "Debes asignar los 2 árbitros del partido antes de finalizar."
         )
+    mvp = _validar_mvp(partido, mvp_jugador_id)
     ahora = _now()
     if not partido.fin_t1:
         partido.fin_t1 = ahora
@@ -552,6 +576,7 @@ def finalizar_partido(partido_id, planillero_nombre, observaciones=None):
     partido.estado = EstadoPartidoEnum.FINALIZADO
     partido.planillero_nombre = firma
     partido.observaciones = nuevas
+    partido.mvp_jugador_id = mvp.id
     db.session.commit()
     return partido.to_dict()
 
@@ -657,6 +682,22 @@ def _totales_equipo(eventos_equipo):
     }
 
 
+def _mvp_detalle(partido, ev_local, ev_visit, plantel_local, plantel_visitante):
+    """El MVP con su lado y sus números en este partido, para la tarjeta pública."""
+    mvp = partido.mvp_dict()
+    if not mvp:
+        return None
+    local = mvp["equipo_id"] == partido.equipo_local_id
+    stats = _stats_jugadores(
+        ev_local if local else ev_visit,
+        plantel_local if local else plantel_visitante,
+    )
+    fila = next((r for r in stats if r["jugador_id"] == mvp["jugador_id"]), None)
+    mvp["equipo_lado"] = "local" if local else "visitante"
+    mvp["goles"] = fila["goles"] if fila else 0
+    return mvp
+
+
 def get_detalle(partido_id, public=False):
     """
     Detalle unificado del partido (estilo acta IHF adaptado).
@@ -719,6 +760,7 @@ def get_detalle(partido_id, public=False):
                 },
                 "timeline": [],
                 "metadata": None,
+                "mvp": None,
             }
         )
         return base
@@ -797,6 +839,7 @@ def get_detalle(partido_id, public=False):
                 "visitante": _stats_jugadores(ev_visit, plantel_visitante),
             },
             "timeline": timeline,
+            "mvp": _mvp_detalle(partido, ev_local, ev_visit, plantel_local, plantel_visitante),
             "metadata": {
                 "planillero_nombre": partido.planillero_nombre,
                 "observaciones": partido.observaciones,
