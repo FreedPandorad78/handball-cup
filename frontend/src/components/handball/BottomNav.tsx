@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router-dom";
 import type { ReactNode } from "react";
+import { REGLAMENTO_URL } from "../../lib/reglamento";
 
 interface NavItem {
   to: string;
@@ -43,6 +44,13 @@ const ICONOS = {
     <svg className={iconClass} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
       <rect x="4" y="3" width="16" height="18" rx="2" />
       <path strokeLinecap="round" d="M8 8h8M8 12h8M8 16h5" />
+    </svg>
+  ),
+  reglamento: (
+    <svg className={iconClass} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+      <path strokeLinejoin="round" d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+      <path strokeLinejoin="round" d="M14 3v5h5" />
+      <path strokeLinecap="round" d="M9 13h6M9 17h4" />
     </svg>
   ),
   galeria: (
@@ -154,6 +162,20 @@ export function BottomNav() {
                   </NavLink>
                 </li>
               ))}
+              {/* El reglamento es un PDF: se abre en otra pestaña con el visor del celular. */}
+              <li className="col-span-2">
+                <a
+                  href={REGLAMENTO_URL}
+                  target="_blank"
+                  rel="noopener"
+                  role="menuitem"
+                  className="flex min-h-[48px] items-center gap-2 rounded-lg px-3 text-sm font-medium text-cream/80 transition-colors hover:bg-white/10"
+                >
+                  {ICONOS.reglamento}
+                  Reglamento del torneo
+                  <span className="ml-auto text-[10px] font-semibold uppercase tracking-wider text-cream/40">PDF</span>
+                </a>
+              </li>
             </ul>
           </div>
         )}

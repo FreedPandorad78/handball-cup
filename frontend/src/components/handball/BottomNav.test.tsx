@@ -37,4 +37,13 @@ describe("BottomNav", () => {
     barra("/goleadores");
     expect(screen.getByRole("button", { name: /Más/ })).toHaveClass("text-gold");
   });
+
+  it("«Más» tiene el reglamento del torneo (PDF en otra pestaña)", async () => {
+    const user = userEvent.setup();
+    barra();
+    await user.click(screen.getByRole("button", { name: /Más/ }));
+    const link = within(screen.getByRole("menu")).getByRole("menuitem", { name: /Reglamento del torneo/ });
+    expect(link).toHaveAttribute("href", "/reglamento-medellin-handball-cup-2026.pdf");
+    expect(link).toHaveAttribute("target", "_blank");
+  });
 });
