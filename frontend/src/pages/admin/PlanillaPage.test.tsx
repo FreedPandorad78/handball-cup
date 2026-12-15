@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 
 const m = vi.hoisted(() => ({
   camisetas: vi.fn(async () => []),
+  finalizar: vi.fn(async () => ({})),
   // Devuelve el partido con los árbitros puestos (como el backend).
   asignarPorNombre: vi.fn(async (_id: number, nombres: string[]) => ({
     ...partido,
@@ -31,6 +32,7 @@ vi.mock("../../api/partidosApi", () => ({
     acta: vi.fn(async () => ({ partido, eventos: [evento], tiempos_muertos: [] })),
     list: vi.fn(async () => []),
     camisetas: m.camisetas,
+    finalizar: m.finalizar,
   },
   tiemposMuertosApi: { create: vi.fn() },
 }));
@@ -119,5 +121,33 @@ describe("PlanillaPage (humo)", () => {
     await user.type(screen.getByLabelText("Árbitro 2"), "Paula Henao");
     await user.click(screen.getByRole("button", { name: /Guardar árbitros/ }));
     await waitFor(() => expect(m.asignarPorNombre).toHaveBeenCalledWith(1, ["Juan Pérez", "Paula Henao"]));
+  });
+
+  it("no se cierra sin MVP; con MVP lo manda al finalizar", async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={["/staff/planilla?partido=1"]}>
+        <Routes>
+          <Route path="/staff/planilla" element={<PlanillaPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await user.click(await screen.findByRole("button", { name: /Cierre del acta/ }));
+    await user.type(screen.getByLabelText("Árbitro 1"), "Juan Pérez");
+    await user.type(screen.getByLabelText("Árbitro 2"), "Paula Henao");
+    await user.type(screen.getByLabelText("Nombre del planillero *"), "Marta");
+    await user.click(screen.getByRole("button", { name: /Finalizar y publicar marcador/ }));
+    expect(await screen.findByText("Elige el MVP del partido")).toBeInTheDocument();
+    expect(m.finalizar).not.toHaveBeenCalled();
+
+    // El goleador sale con sus goles para elegirlo sin hacer memoria.
+    const select = screen.getByLabelText(/MVP del partido/);
+    expect(screen.getByRole("option", { name: "#7 Andrés Soto · 1 gol" })).toBeInTheDocument();
+    await user.selectOptions(select, "10");
+    await user.click(screen.getByRole("button", { name: /Finalizar y publicar marcador/ }));
+    const dialogo = await screen.findByRole("dialog");
+    expect(dialogo).toHaveTextContent("Andrés Soto como MVP");
+    await user.click(screen.getByRole("button", { name: "Finalizar y publicar" }));
+    await waitFor(() => expect(m.finalizar).toHaveBeenCalledWith(1, "Marta", undefined, 10));
   });
 });

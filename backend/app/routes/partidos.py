@@ -118,7 +118,7 @@ def finalizar(partido_id):
     observaciones = data.get("observaciones")
     return success(
         partido_service.finalizar_partido(
-            partido_id, planillero_nombre, observaciones
+            partido_id, planillero_nombre, observaciones, data.get("mvp_jugador_id")
         )
     )
 

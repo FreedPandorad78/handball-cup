@@ -85,6 +85,13 @@ def delete_jugador(jugador_id):
             f"«{jugador.nombre}» tiene goles o sanciones registrados en actas: "
             "no se puede eliminar sin alterar esos resultados."
         )
+    from app.models import Partido
+
+    if Partido.query.filter_by(mvp_jugador_id=jugador.id).first():
+        raise ConflictError(
+            f"«{jugador.nombre}» fue elegido MVP de un partido: "
+            "no se puede eliminar sin borrar ese reconocimiento."
+        )
     db.session.delete(jugador)
     db.session.commit()
 

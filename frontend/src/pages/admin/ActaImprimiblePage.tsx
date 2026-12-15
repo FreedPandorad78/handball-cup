@@ -418,6 +418,20 @@ function Cierre({ partido }: { partido: Partido }) {
 
   return (
     <>
+      {partido.mvp && (
+        <Seccion titulo="MVP del partido">
+          <p className="text-xs">
+            <span className="font-semibold">
+              {partido.mvp.numero_camiseta != null ? `#${partido.mvp.numero_camiseta} ` : ""}
+              {partido.mvp.nombre}
+            </span>
+            {" · "}
+            {partido.mvp.equipo_id === partido.equipo_local_id
+              ? partido.equipo_local?.nombre
+              : partido.equipo_visitante?.nombre}
+          </p>
+        </Seccion>
+      )}
       <Seccion titulo="Observaciones">
         {partido.observaciones ? (
           <p className="whitespace-pre-wrap text-xs">{partido.observaciones}</p>

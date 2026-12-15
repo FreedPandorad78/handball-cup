@@ -158,6 +158,12 @@ function PlanillaActiva({
   const [planilleroNombre, setPlanilleroNombre] = useState("");
   const [arbitro1, setArbitro1] = useState("");
   const [arbitro2, setArbitro2] = useState("");
+  const [mvpId, setMvpId] = useState("");
+  // Si el acta se reabrió, ya trae el MVP que se eligió al cerrarla.
+  const mvpGuardado = partido?.mvp?.jugador_id;
+  useEffect(() => {
+    if (mvpGuardado) setMvpId((actual) => actual || String(mvpGuardado));
+  }, [mvpGuardado]);
   const [toast, setToast] = useState<{ tone: "ok" | "err"; msg: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [sancionPara, setSancionPara] = useState<Jugador | null>(null);
@@ -732,6 +738,21 @@ function PlanillaActiva({
     }
   };
 
+  // Opciones del MVP: los dos planteles, con los goles de cada uno en este
+  // partido para que la mesa no tenga que hacer memoria.
+  const golesPorJugador = new Map<number, number>();
+  for (const e of eventos)
+    if (e.tipo === "GOL" && e.jugador_id)
+      golesPorJugador.set(e.jugador_id, (golesPorJugador.get(e.jugador_id) ?? 0) + 1);
+  const opcionesMvp = (roster: Jugador[]) =>
+    [...roster].sort(
+      (a, b) =>
+        (golesPorJugador.get(b.id) ?? 0) - (golesPorJugador.get(a.id) ?? 0) ||
+        (a.numero_camiseta ?? 999) - (b.numero_camiseta ?? 999),
+    );
+  const nombreMvp =
+    [...rosterLocal, ...rosterVisitante].find((j) => String(j.id) === mvpId)?.nombre ?? "";
+
   const finalizar = async () => {
     // Cerrar el acta con registros sin enviar publicaría un marcador que no es
     // el del partido. Se bloquea hasta vaciar la cola (o descartarla a mano).
@@ -746,6 +767,7 @@ function PlanillaActiva({
     if (arbitrosSinGuardar && !(await guardarArbitros())) return;
     if (!arbitrosSinGuardar && partido.arbitros.length !== 2)
       return flash("err", "Escribe los 2 árbitros");
+    if (!mvpId) return flash("err", "Elige el MVP del partido");
     if (
       !(await confirmar({
         titulo: "Finalizar el partido",
@@ -755,7 +777,8 @@ function PlanillaActiva({
             <strong>
               {marcador.local} – {marcador.visitante}
             </strong>{" "}
-            y las estadísticas quedan visibles al público. Después solo el
+            y las estadísticas quedan visibles al público, con{" "}
+            <strong>{nombreMvp}</strong> como MVP. Después solo el
             administrador del torneo puede reabrir el acta.
           </>
         ),
@@ -770,6 +793,7 @@ function PlanillaActiva({
         partido.id,
         hayMesa ? undefined : planilleroNombre.trim(),
         observaciones.trim() || undefined,
+        Number(mvpId),
       );
       onVolver();
     } catch (err) {
@@ -1115,6 +1139,38 @@ function PlanillaActiva({
                 placeholder="Quién diligencia el acta"
               />
             )}
+            <div className="rounded-xl border-2 border-gold/60 bg-gradient-to-br from-gold/10 to-white p-3">
+              <label htmlFor="mvp-partido" className="flex items-center gap-2 text-sm font-semibold text-navy">
+                <span aria-hidden="true">★</span> MVP del partido *
+              </label>
+              <p className="mt-0.5 text-xs text-navy/60">
+                El jugador más valioso. Sale destacado en la página del partido.
+              </p>
+              <select
+                id="mvp-partido"
+                value={mvpId}
+                onChange={(e) => setMvpId(e.target.value)}
+                className="mt-2 min-h-[48px] w-full rounded-lg border border-navy/20 bg-white px-3 text-base text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+              >
+                <option value="">Elige un jugador…</option>
+                {[
+                  { nombre: partido.equipo_local?.nombre ?? "Local", roster: rosterLocal },
+                  { nombre: partido.equipo_visitante?.nombre ?? "Visitante", roster: rosterVisitante },
+                ].map((g) => (
+                  <optgroup key={g.nombre} label={g.nombre}>
+                    {opcionesMvp(g.roster).map((j) => {
+                      const goles = golesPorJugador.get(j.id) ?? 0;
+                      return (
+                        <option key={j.id} value={j.id}>
+                          #{camiseta(j.numero_camiseta)} {j.nombre}
+                          {goles ? ` · ${goles} ${goles === 1 ? "gol" : "goles"}` : ""}
+                        </option>
+                      );
+                    })}
+                  </optgroup>
+                ))}
+              </select>
+            </div>
             <Input
               label="Observaciones (opcional)"
               maxLength={1000}

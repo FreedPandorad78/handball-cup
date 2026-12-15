@@ -18,6 +18,7 @@ import { TeamCrest } from "../../components/handball/TeamCrest";
 import { useAutoRefresco } from "../../hooks/useAutoRefresco";
 import { faseLabel } from "../../lib/fases";
 import { MarcaEvento } from "../../components/handball/MarcaEvento";
+import { MvpDestacado } from "../../components/handball/MvpDestacado";
 import { DOS_MINUTOS_EQUIPO, rojaConDosMinutos } from "../../lib/sanciones";
 
 
@@ -163,6 +164,15 @@ export function PartidoDetallePage() {
         />
       ) : (
         <>
+          {/* MVP: lo primero después del marcador. */}
+          {d.mvp && (
+            <MvpDestacado
+              mvp={d.mvp}
+              equipo={d.mvp.equipo_lado === "visitante" ? d.equipos.visitante : d.equipos.local}
+              femenina={d.contexto.categoria.endsWith("FEMENINO")}
+            />
+          )}
+
           {/* 4. Franja de totales por equipo */}
           {d.totales && (
             /* En el celular van apilados: lado a lado, cada columna de las 4
