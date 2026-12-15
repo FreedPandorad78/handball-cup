@@ -62,7 +62,9 @@ services:
   - type: web
     name: handball-cup-api
     runtime: python
-    plan: free
+    # Starter: el plan free se duerme a los 15 min sin visitas y tarda ~1 min
+    # en despertar; en pleno partido eso deja la planilla colgada.
+    plan: starter
     branch: main
     rootDir: backend
     # Ver el servicio de staging: migraciones en el build (plan free).
