@@ -8,6 +8,7 @@ describe("fases", () => {
     expect(esFaseDeGrupos("")).toBe(true);
     expect(esFaseDeGrupos("SEMIFINAL")).toBe(false);
     expect(esFaseDeGrupos("TERCER_PUESTO")).toBe(false);
+    expect(esFaseDeGrupos("QUINTO_PUESTO")).toBe(false);
   });
   it("la fase final se muestra como «Fase final»", () => {
     expect(etiquetaGrupo(GRUPO_FASE_FINAL)).toBe("Fase final");
