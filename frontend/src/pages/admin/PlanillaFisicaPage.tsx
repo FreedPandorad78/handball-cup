@@ -5,7 +5,7 @@ import { inscripcionesApi } from "../../api/inscripcionesApi";
 import type { Jugador, Partido } from "../../api/types";
 import { useAsync } from "../../hooks/useAsync";
 import { CATEGORIAS, categoriaLabel, type Categoria } from "../../lib/categories";
-import { camiseta, compararCamiseta, formatFechaLarga } from "../../lib/format";
+import { compararCamiseta, formatFechaLarga } from "../../lib/format";
 import { GRUPO_FASE_FINAL, esFaseDeGrupos, faseLabel, minutosExclusion } from "../../lib/fases";
 import { LOGO_MHC } from "../../lib/marca";
 import { Button } from "../../components/ui/Button";
@@ -19,7 +19,7 @@ import { ErrorState } from "../../components/ui/ErrorState";
  * («Planilla de Juego»): equipos A y B, marcador por tiempos, tiempos muertos,
  * conteo de goles 1–50, jugadores con faltas y goles, oficiales, firmas,
  * observaciones de los árbitros y mesa. La diferencia es que sale ya llena con
- * lo que el sistema sabe antes del partido (equipos, planteles con su número,
+ * lo que el sistema sabe antes del partido (equipos, planteles sin el número,
  * cuerpo técnico, fecha, hora, cancha, árbitros y mesa) y se imprime en
  * horizontal, una hoja por partido.
  */
@@ -477,9 +477,9 @@ function TablaEquipo({
           const j = ordenados[i];
           return (
             <tr key={i} className="h-[17px]">
-              <td className={`${B} text-center text-[11px] font-bold`}>
-                {j && j.numero_camiseta != null ? camiseta(j.numero_camiseta) : ""}
-              </td>
+              {/* El número va en blanco: la mesa lo escribe a mano con el que
+                  traiga cada jugador ese día, como en la planilla de Excel. */}
+              <td className={B} />
               <td className={`${B} truncate px-1 text-[11px]`}>{j?.nombre ?? ""}</td>
               <td className={B} />
               <td className={B} />
