@@ -215,15 +215,16 @@ export function GuiaPlanilleroPage() {
           <li>
             <span>
               <strong>Tercera exclusión = descalificación automática.</strong> Al
-              cargar la tercera exclusión de 2 minutos, el sistema genera la roja
+              cargar la tercera exclusión, el sistema genera la roja
               solo. No la registres a mano.
             </span>
           </li>
           <li>
             <span>
-              <strong>Roja = 2 minutos para el equipo.</strong> Al registrar una
-              descalificación, el minuto a minuto muestra además los 2 minutos
-              que el equipo juega con uno menos. No los registres aparte.
+              <strong>Roja = el equipo juega con uno menos.</strong> 1 minuto en
+              la fase de grupos y 2 en semis y finales, igual que una exclusión.
+              Al registrar una descalificación, el minuto a minuto muestra además
+              esos minutos. No los registres aparte.
             </span>
           </li>
           <li>

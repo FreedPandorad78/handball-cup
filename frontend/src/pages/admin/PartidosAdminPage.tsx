@@ -10,7 +10,8 @@ import { CATEGORIAS, CATEGORIA_LABEL } from "../../api/types";
 import { useAsync } from "../../hooks/useAsync";
 import { useAuth } from "../../hooks/useAuth";
 import { formatFecha } from "../../lib/format";
-import { GRUPO_FASE_FINAL, esFaseDeGrupos, faseLabel, opcionesFase } from "../../lib/fases";
+import { GRUPO_FASE_FINAL, esFaseDeGrupos, faseLabel, minutosExclusion, opcionesFase } from "../../lib/fases";
+import { MinutosExclusionContext } from "../../components/handball/MarcaEvento";
 import { SectionTitle } from "../../components/ui/SectionTitle";
 import { Button } from "../../components/ui/Button";
 import { Card } from "../../components/ui/Card";
@@ -734,11 +735,13 @@ function AuditoriaModal({
         <ErrorState message={datosReq.error} onRetry={datosReq.reload} />
       )}
       {datosReq.data && (
-        <RastroEliminados
-          eventos={datosReq.data.acta.eventos}
-          jugadores={datosReq.data.jugadores}
-          equipos={equipos}
-        />
+        <MinutosExclusionContext.Provider value={minutosExclusion(partido.fase)}>
+          <RastroEliminados
+            eventos={datosReq.data.acta.eventos}
+            jugadores={datosReq.data.jugadores}
+            equipos={equipos}
+          />
+        </MinutosExclusionContext.Provider>
       )}
 
       <div className="mt-4 flex justify-end">

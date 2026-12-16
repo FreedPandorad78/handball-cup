@@ -43,6 +43,16 @@ function instalarLocalStorage() {
 
 instalarLocalStorage();
 
+// jsdom no trae scrollIntoView ni scrollTo (no dibuja la página). La planilla
+// los usa para llevar la vista a una sección; sin esto la suite terminaba con
+// «Unhandled error» aunque todas las pruebas pasaran. En el navegador existen.
+if (typeof Element !== "undefined" && !Element.prototype.scrollIntoView) {
+  Element.prototype.scrollIntoView = () => {};
+}
+if (typeof window !== "undefined") {
+  window.scrollTo = () => {};
+}
+
 // Cada test arranca con el DOM limpio y sin restos del anterior: la cola de
 // envíos persiste en localStorage y se filtraría entre pruebas.
 afterEach(() => {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { partidosApi, tiemposMuertosApi } from "../../api/partidosApi";
 import { jugadoresApi } from "../../api/jugadoresApi";
 import { eventosApi, type EventoInput } from "../../api/eventosApi";
@@ -24,8 +24,12 @@ import { useConexion } from "../../hooks/useConexion";
 import { useAutoRefresco } from "../../hooks/useAutoRefresco";
 import { usePanelRutas } from "../../hooks/usePanelRutas";
 import { camiseta, textoSobre } from "../../lib/format";
-import { esFaseDeGrupos } from "../../lib/fases";
-import { MarcaEvento } from "../../components/handball/MarcaEvento";
+import { esFaseDeGrupos, minutosExclusion } from "../../lib/fases";
+import {
+  MarcaEvento,
+  MinutosExclusionContext,
+  useMinutosExclusion,
+} from "../../components/handball/MarcaEvento";
 import { PlanillaInicio } from "./PlanillaInicio";
 import { NumerosMesa } from "../../components/planilla/NumerosMesa";
 
@@ -80,16 +84,24 @@ export function PlanillaPage() {
   // a mitad del partido, o se usa «atrás» del celular, vuelve al mismo partido.
   const [params, setParams] = useSearchParams();
   const abierto = Number(params.get("partido")) || null;
+  const { role } = useAuth();
+  const navigate = useNavigate();
+  // Estadísticas entra a la planilla solo a corregir un acta reabierta: al
+  // salir vuelve a su lista de verificación, no a la lista de la mesa.
+  const esEstadisticas = role === "ESTADISTICAS";
 
   if (abierto) {
     return (
       <PlanillaActiva
         key={abierto}
         partidoId={abierto}
-        onVolver={() => setParams({}, { replace: false })}
+        onVolver={() =>
+          esEstadisticas ? navigate("/reportes/verificacion") : setParams({}, { replace: false })
+        }
       />
     );
   }
+  if (esEstadisticas) return <Navigate to="/reportes/verificacion" replace />;
   return <PlanillaInicio onAbrir={(p: Partido) => setParams({ partido: String(p.id) })} />;
 }
 
@@ -133,7 +145,7 @@ function PlanillaActiva({
   // viajaba el envío, hasta 15 s con mala señal, y los toques se perdían.)
   // OJO: los hooks van aquí arriba, antes de los «return» de carga.
   const ultimoToque = useRef<{ clave: string; t: number } | null>(null);
-  const { username } = useAuth();
+  const { username, role } = useAuth();
   const [numerosAbierto, setNumerosAbierto] = useState(false);
   const seccionNumeros = useRef<HTMLDivElement | null>(null);
   const [borrandoId, setBorrandoId] = useState<number | null>(null);
@@ -160,6 +172,24 @@ function PlanillaActiva({
   const [arbitro1, setArbitro1] = useState("");
   const [arbitro2, setArbitro2] = useState("");
   const [mvpId, setMvpId] = useState("");
+  // Precaución antes de editar un acta ya cerrada (reabierta para corregir):
+  // hay que aceptarla una vez por partido en esta sesión del navegador.
+  const claveAviso = `acta-reabierta-aviso-${partidoId}`;
+  const [avisoAceptado, setAvisoAceptado] = useState(() => {
+    try {
+      return sessionStorage.getItem(claveAviso) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const aceptarAviso = () => {
+    try {
+      sessionStorage.setItem(claveAviso, "1");
+    } catch {
+      /* sin almacenamiento: vale para esta pantalla */
+    }
+    setAvisoAceptado(true);
+  };
   // Serie de 7 m (fase final con empate). Si el acta se reabrió, ya la trae.
   const [g7mLocal, setG7mLocal] = useState("");
   const [g7mVisitante, setG7mVisitante] = useState("");
@@ -814,7 +844,7 @@ function PlanillaActiva({
             )}{" "}
             y las estadísticas quedan visibles al público, con{" "}
             <strong>{nombreMvp}</strong> como MVP. Después solo el
-            administrador del torneo puede reabrir el acta.
+            administrador o Estadísticas pueden reabrir el acta.
           </>
         ),
         confirmar: "Finalizar y publicar",
@@ -843,7 +873,21 @@ function PlanillaActiva({
   const tmUsados = (equipoId: number) =>
     tiemposMuertos.filter((t) => t.equipo_id === equipoId).length;
 
+  const corrigiendo = partido.estado === "EN_CURSO" && Boolean(partido.acta_reabierta);
+  if (corrigiendo && !avisoAceptado) {
+    return (
+      <AvisoCorreccion
+        partido={partido}
+        onAceptar={aceptarAviso}
+        onVolver={onVolver}
+        textoVolver={role === "ESTADISTICAS" ? "Volver a verificación" : "Volver"}
+      />
+    );
+  }
+
   return (
+    // 1' o 2' en las marcas de exclusión, según la fase (reglamento, punto 16).
+    <MinutosExclusionContext.Provider value={minutosExclusion(partido.fase)}>
     <div className="space-y-4 pb-6">
       <button
         onClick={async () => {
@@ -863,8 +907,18 @@ function PlanillaActiva({
         }}
         className="text-sm font-semibold text-gold-dark hover:underline"
       >
-        ← Cambiar de partido
+        {role === "ESTADISTICAS" ? "← Volver a verificación" : "← Cambiar de partido"}
       </button>
+
+      {corrigiendo && (
+        <div role="note" className="rounded-xl border-2 border-red-300 bg-red-50 px-4 py-3 text-sm text-red-900">
+          <p className="font-bold">Estás corrigiendo un acta oficial</p>
+          <p className="mt-0.5 text-red-800">
+            Cambia solo lo que no coincide con la planilla física. Al terminar,
+            finaliza el partido otra vez en «Cierre del acta» para que vuelva a publicarse.
+          </p>
+        </div>
+      )}
 
       <EstadoEnvios
         pendientes={pendientes}
@@ -883,10 +937,17 @@ function PlanillaActiva({
         <div className="flex flex-col items-center">
           {/* Fila de badges — centrada */}
           <div className="flex flex-wrap items-center justify-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
-              En vivo
-            </span>
+            {corrigiendo ? (
+              // Un acta reabierta no se está jugando: no es «en vivo».
+              <span className="inline-flex items-center rounded-full bg-gold px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-navy">
+                Corrigiendo acta
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-red-600 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
+                En vivo
+              </span>
+            )}
             {partido.tiempo_actual && (
               <span className="rounded-full bg-slate-600 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-white">
                 {TIEMPO_LABEL[partido.tiempo_actual]}
@@ -1280,6 +1341,7 @@ function PlanillaActiva({
       {/* Feedback flotante */}
       {toast && <LiveEventFeedback tone={toast.tone} mensaje={toast.msg} />}
     </div>
+    </MinutosExclusionContext.Provider>
   );
 }
 
@@ -1317,6 +1379,61 @@ function etiqueta(tipo: TipoEvento): string {
 }
 
 /* ============ Componentes UI ============ */
+
+/** Pantalla de precaución antes de editar un acta que ya estaba cerrada. */
+function AvisoCorreccion({
+  partido,
+  onAceptar,
+  onVolver,
+  textoVolver,
+}: {
+  partido: Partido;
+  onAceptar: () => void;
+  onVolver: () => void;
+  textoVolver: string;
+}) {
+  return (
+    <div className="mx-auto max-w-lg py-4">
+      <Card className="overflow-hidden">
+        <div className="bg-red-600 px-5 py-4 text-white">
+          <p className="text-xs font-bold uppercase tracking-widest text-white/80">Precaución</p>
+          <h2 className="heading text-2xl leading-tight">Vas a editar un acta oficial</h2>
+        </div>
+        <div className="space-y-3 px-5 py-4 text-sm text-navy/80">
+          <p translate="no" className="font-semibold text-navy">
+            {partido.equipo_local?.nombre} {partido.goles_local ?? ""} – {partido.goles_visitante ?? ""}{" "}
+            {partido.equipo_visitante?.nombre}
+          </p>
+          <ul className="list-disc space-y-1.5 pl-5">
+            <li>
+              Lo que cambies <strong>modifica el resultado, los goleadores y la tabla de posiciones</strong>{" "}
+              apenas vuelvas a cerrar el acta.
+            </li>
+            <li>
+              Corrige <strong>solo lo que no coincide con la planilla física</strong>. Tenla a la mano
+              antes de tocar algo.
+            </li>
+            <li>
+              Todo queda registrado: quién borró o agregó cada evento y a qué hora.
+            </li>
+            <li>
+              Mientras no la finalices otra vez, <strong>el partido no se ve como terminado</strong> en la
+              página pública. No la dejes a medias.
+            </li>
+          </ul>
+        </div>
+        <div className="flex flex-col gap-2 border-t border-navy/10 px-5 py-4 sm:flex-row-reverse">
+          <Button variant="danger" onClick={onAceptar} className="sm:flex-1">
+            Entendido, voy a corregir
+          </Button>
+          <Button variant="ghost" onClick={onVolver}>
+            {textoVolver}
+          </Button>
+        </div>
+      </Card>
+    </div>
+  );
+}
 
 /**
  * Estado de los envíos: sin conexión, pendientes por reintentar y rechazados.
@@ -1613,6 +1730,7 @@ function PlayerActionRow({
   busy: boolean;
 }) {
   const descalificado = estado?.descalificado;
+  const minutosExcl = useMinutosExclusion();
   return (
     <button
       onClick={onTap}
@@ -1659,7 +1777,7 @@ function PlayerActionRow({
           )}
           {(estado?.exclusiones ?? 0) > 0 && (
             <span className="text-navy/60" title="Exclusiones">
-              2′×{estado!.exclusiones}
+              {minutosExcl}′×{estado!.exclusiones}
             </span>
           )}
           {descalificado && (

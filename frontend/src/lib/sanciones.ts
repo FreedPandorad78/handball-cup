@@ -9,10 +9,12 @@ interface Sancion {
 
 /**
  * Regla del balonmano: con la descalificación (roja) el jugador sale y su
- * equipo juega 2 minutos con uno menos. El minuto a minuto lo muestra como una
- * línea aparte («2 minutos para el equipo») debajo de la roja.
+ * equipo juega con uno menos lo que dura una exclusión: 1 minuto en la fase de
+ * grupos y 2 en la fase final (reglamento del torneo, punto 16). El minuto a
+ * minuto lo muestra como una línea aparte («1 minuto para el equipo») debajo
+ * de la roja.
  *
- * Si la roja vino por la 3.ª exclusión, esos 2 minutos ya los marca la propia
+ * Si la roja vino por la 3.ª exclusión, esos minutos ya los marca la propia
  * exclusión (mismo jugador, mismo minuto): no se repiten.
  */
 export function rojaConDosMinutos<T extends Sancion>(roja: T, eventos: T[]): boolean {
@@ -26,4 +28,7 @@ export function rojaConDosMinutos<T extends Sancion>(roja: T, eventos: T[]): boo
   );
 }
 
-export const DOS_MINUTOS_EQUIPO = "2 minutos para el equipo";
+/** «1 minuto para el equipo» / «2 minutos para el equipo». */
+export function minutosParaEquipo(minutos: number): string {
+  return `${minutos} ${minutos === 1 ? "minuto" : "minutos"} para el equipo`;
+}

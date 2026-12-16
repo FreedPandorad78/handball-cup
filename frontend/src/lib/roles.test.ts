@@ -22,7 +22,7 @@ describe("roles", () => {
     expect(panelInicial("ORGANIZADOR")).toBe("/admin/dashboard");
     expect(panelInicial("PLANILLERO")).toBe("/staff/planilla");
     expect(panelInicial("DELEGADO")).toBe("/entrenador");
-    expect(panelInicial("ESTADISTICAS")).toBe("/reportes");
+    expect(panelInicial("ESTADISTICAS")).toBe("/reportes/verificacion");
   });
 
   it("los reportes los ven la gestión y Estadísticas", () => {

@@ -1,5 +1,5 @@
 from flask import Blueprint, request
-from flask_jwt_extended import jwt_required
+from flask_jwt_extended import get_jwt_identity, jwt_required
 
 from app.schemas import partido_schema
 from app.schemas.partido_schema import (
@@ -9,10 +9,11 @@ from app.schemas.partido_schema import (
 )
 from app.services import partido_service, planillero_service
 from app.utils.auth import (
-    ROL_ADMIN,
     ROL_ESTADISTICAS,
+    ROLES_CORRECCION,
     ROLES_GESTION,
     ROLES_PLANILLA,
+    ROLES_REABRIR,
     current_role,
     es_gestion,
     planillero_actual_id,
@@ -110,7 +111,7 @@ def iniciar_segundo_tiempo(partido_id):
 
 
 @partidos_bp.post("/partidos/<int:partido_id>/finalizar")
-@role_required(*ROLES_PLANILLA)
+@role_required(*ROLES_CORRECCION)
 def finalizar(partido_id):
     partido_service.get_partido_autorizado(partido_id)
     data = request.get_json(silent=True) or {}
@@ -128,22 +129,48 @@ def finalizar(partido_id):
 
 
 @partidos_bp.post("/partidos/<int:partido_id>/reabrir")
-@role_required(ROL_ADMIN)
+@role_required(*ROLES_REABRIR)
 def reabrir(partido_id):
-    """Reabre un acta finalizada para corregirla. Solo ADMIN."""
+    """Reabre un acta finalizada para corregirla. ADMIN o Estadísticas."""
     data = request.get_json(silent=True) or {}
-    return success(partido_service.reabrir_partido(partido_id, data.get("motivo")))
+    quien = (
+        f"{get_jwt_identity()} (Estadísticas)"
+        if current_role() == ROL_ESTADISTICAS
+        else "un administrador"
+    )
+    return success(partido_service.reabrir_partido(partido_id, data.get("motivo"), quien))
+
+
+@partidos_bp.get("/partidos/verificacion")
+@role_required(*ROLES_GESTION, ROL_ESTADISTICAS)
+def para_verificar():
+    """Actas para comparar con la planilla física (?fecha=AAAA-MM-DD)."""
+    fecha_raw = request.args.get("fecha")
+    fecha = parse_filtro_fecha(fecha_raw) if fecha_raw else None
+    return success(partido_service.listar_para_verificar(fecha))
+
+
+@partidos_bp.post("/partidos/<int:partido_id>/verificacion")
+@role_required(*ROLES_GESTION, ROL_ESTADISTICAS)
+def verificar(partido_id):
+    data = request.get_json(silent=True) or {}
+    return success(
+        partido_service.verificar_partido(
+            partido_id, data.get("estado"), data.get("nota"), get_jwt_identity()
+        )
+    )
 
 
 @partidos_bp.get("/partidos/<int:partido_id>/acta")
 @role_required(*ROLES_PLANILLA, ROL_ESTADISTICAS)
 def acta(partido_id):
     if current_role() == ROL_ESTADISTICAS:
-        # Estadísticas solo LEE actas (para imprimirlas o pasarlas a PDF), sin
-        # importar qué mesa tiene el partido. Y solo de partidos terminados:
-        # ve lo mismo que el público, que no ve el marcador en vivo.
+        # Estadísticas lee actas (para verificarlas, imprimirlas o pasarlas a
+        # PDF), sin importar qué mesa tiene el partido: las terminadas y las
+        # que reabrió para corregir. Un partido en juego no: ve lo mismo que
+        # el público, que no ve el marcador en vivo.
         partido = partido_service.get_partido_or_404(partido_id)
-        if not partido.esta_finalizado:
+        if not (partido.esta_finalizado or partido.acta_reabierta()):
             raise APIError(
                 "El acta se puede ver cuando el partido termina.",
                 status_code=403,
@@ -157,7 +184,7 @@ def acta(partido_id):
     # solo lo confunde.
     incluir = (
         request.args.get("incluir_eliminados") in ("1", "true", "True")
-        and es_gestion()
+        and (es_gestion() or current_role() == ROL_ESTADISTICAS)
     )
     cuerpo, status = success(
         partido_service.get_acta(partido_id, incluir_eliminados=incluir)
@@ -192,7 +219,7 @@ def detalle(partido_id):
 
 
 @partidos_bp.put("/partidos/<int:partido_id>/camisetas")
-@role_required(*ROLES_PLANILLA)
+@role_required(*ROLES_CORRECCION)
 def camisetas_del_partido(partido_id):
     """`{jugadores: [{id, numero_camiseta|null}]}`: la mesa pone o corrige los
     números de los jugadores de ESTE partido (los ve en cancha). Antes o durante

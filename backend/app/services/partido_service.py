@@ -433,7 +433,7 @@ def iniciar_segundo_tiempo(partido_id):
     return partido.to_dict()
 
 
-def reabrir_partido(partido_id, motivo):
+def reabrir_partido(partido_id, motivo, quien="un administrador"):
     """Devuelve un partido FINALIZADO a EN_CURSO para corregir el acta.
 
     Solo ADMIN (el guard está en la ruta). Es la vía legítima para arreglar un
@@ -464,7 +464,7 @@ def reabrir_partido(partido_id, motivo):
 
     marca = (
         f"{MARCA_ACTA_REABIERTA} el {_now().strftime('%Y-%m-%d %H:%M')} UTC "
-        f"por un administrador. Motivo: {motivo.strip()}]"
+        f"por {quien}. Motivo: {motivo.strip()}]"
     )
     nuevas = f"{partido.observaciones}\n{marca}" if partido.observaciones else marca
     if len(nuevas) > MAX_OBSERVACIONES:
@@ -473,9 +473,73 @@ def reabrir_partido(partido_id, motivo):
             details={"motivo": f"El motivo es muy largo para el acta: quítale {sobra} caracteres."}
         )
     partido.observaciones = nuevas
+    # Lo que se verificó ya no vale: el acta va a cambiar.
+    _limpiar_verificacion(partido)
 
     db.session.commit()
     return partido.to_dict()
+
+
+VERIFICACIONES = ("VERIFICADA", "CON_DIFERENCIAS")
+
+
+def _limpiar_verificacion(partido):
+    partido.verificacion = None
+    partido.verificacion_nota = None
+    partido.verificado_por = None
+    partido.verificado_en = None
+
+
+def verificar_partido(partido_id, estado, nota, usuario):
+    """Estadísticas marca el acta como revisada contra la planilla física.
+
+    VERIFICADA: coincide. CON_DIFERENCIAS: no coincide y la nota dice qué
+    (queda a la vista mientras alguien la corrige). PENDIENTE la vuelve atrás.
+    Solo actas cerradas: la de un partido en juego todavía puede cambiar.
+    """
+    partido = get_partido_or_404(partido_id)
+    if partido.estado != EstadoPartidoEnum.FINALIZADO:
+        raise ConflictError("Solo se verifican actas cerradas.")
+    nota = nota.strip() if isinstance(nota, str) else ""
+    if estado == "PENDIENTE":
+        _limpiar_verificacion(partido)
+    elif estado in VERIFICACIONES:
+        if estado == "CON_DIFERENCIAS" and not nota:
+            raise ValidationError(details={"nota": "Escribe qué no coincide con la planilla física."})
+        if len(nota) > 500:
+            raise ValidationError(details={"nota": "Máximo 500 caracteres."})
+        partido.verificacion = estado
+        partido.verificacion_nota = nota or None
+        partido.verificado_por = (usuario or "")[:150] or None
+        partido.verificado_en = _now()
+    else:
+        raise ValidationError(
+            details={"estado": "Usa VERIFICADA, CON_DIFERENCIAS o PENDIENTE."}
+        )
+    db.session.commit()
+    return partido.to_dict()
+
+
+def listar_para_verificar(fecha=None):
+    """Actas cerradas y las reabiertas que se están corrigiendo, en orden."""
+    from app.utils.demo import solo_reales
+
+    q = solo_reales(Partido.query, Partido).filter(
+        Partido.estado.in_([EstadoPartidoEnum.FINALIZADO, EstadoPartidoEnum.EN_CURSO])
+    )
+    if fecha:
+        q = q.filter(Partido.fecha == fecha)
+    salida = []
+    for p in q.order_by(Partido.fecha.asc(), Partido.hora.asc(), Partido.id.asc()).all():
+        if p.estado == EstadoPartidoEnum.EN_CURSO and not p.acta_reabierta():
+            continue  # en juego: es de la mesa
+        d = p.to_dict(public=True)
+        # Lo que necesita quien verifica, sin la mesa (usuarios de planilleros).
+        d["goles_local"], d["goles_visitante"] = p.goles_local, p.goles_visitante
+        d["verificacion"] = p.verificacion_dict()
+        d["acta_reabierta"] = p.acta_reabierta()
+        salida.append(d)
+    return salida
 
 
 MAX_OBSERVACIONES = 1000  # Partido.observaciones

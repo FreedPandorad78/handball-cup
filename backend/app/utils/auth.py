@@ -23,6 +23,13 @@ ROL_ESTADISTICAS = "ESTADISTICAS"
 ROLES_GESTION = (ROL_ADMIN, ROL_ORGANIZADOR)
 # Quienes pueden operar la planilla de un partido.
 ROLES_PLANILLA = (ROL_ADMIN, ROL_ORGANIZADOR, ROL_PLANILLERO)
+# Además de la mesa, Estadísticas corrige actas: compara la planilla física con
+# la digital y, si no coinciden, reabre el acta y la arregla en la misma
+# planilla. Solo actas REABIERTAS (ver exigir_acceso_al_partido), nunca un
+# partido en juego.
+ROLES_CORRECCION = (*ROLES_PLANILLA, ROL_ESTADISTICAS)
+# Quienes reabren un acta cerrada para corregirla.
+ROLES_REABRIR = (ROL_ADMIN, ROL_ESTADISTICAS)
 
 
 def role_required(*roles):
@@ -71,6 +78,19 @@ def exigir_acceso_al_partido(partido):
     claims = get_jwt()
     if claims.get("role") in ROLES_GESTION:
         return
+    if claims.get("role") == ROL_ESTADISTICAS:
+        # Estadísticas corrige, no planilla: solo un acta que se reabrió para
+        # corregirla. Un partido en juego es de la mesa.
+        from app.models.partido import EstadoPartidoEnum
+
+        estado = getattr(partido.estado, "value", partido.estado)
+        if estado == EstadoPartidoEnum.EN_CURSO.value and partido.acta_reabierta():
+            return
+        raise APIError(
+            "Solo puedes corregir un acta reabierta. Ábrela desde «Verificación».",
+            status_code=403,
+            code="FORBIDDEN",
+        )
 
     asignados = {a.planillero_id for a in partido.planilleros_asignados}
     if not asignados:

@@ -17,10 +17,10 @@ import { LoadingState } from "../../components/ui/LoadingState";
 import { ErrorState } from "../../components/ui/ErrorState";
 import { TeamCrest } from "../../components/handball/TeamCrest";
 import { useAutoRefresco } from "../../hooks/useAutoRefresco";
-import { faseLabel } from "../../lib/fases";
-import { MarcaEvento } from "../../components/handball/MarcaEvento";
+import { faseLabel, minutosExclusion } from "../../lib/fases";
+import { MarcaEvento, MinutosExclusionContext } from "../../components/handball/MarcaEvento";
 import { MvpDestacado } from "../../components/handball/MvpDestacado";
-import { DOS_MINUTOS_EQUIPO, rojaConDosMinutos } from "../../lib/sanciones";
+import { minutosParaEquipo, rojaConDosMinutos } from "../../lib/sanciones";
 
 
 // Rutas desde las que se puede llegar al detalle. Si se entra por enlace
@@ -76,6 +76,8 @@ export function PartidoDetallePage() {
   const full = d.disponible;
 
   return (
+    // 1' o 2' en las marcas de exclusión, según la fase (reglamento, punto 16).
+    <MinutosExclusionContext.Provider value={minutosExclusion(d.contexto.fase)}>
     <div className="space-y-4">
       {/* 1. Barra de contexto */}
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -231,6 +233,7 @@ export function PartidoDetallePage() {
         </>
       )}
     </div>
+    </MinutosExclusionContext.Provider>
   );
 }
 
@@ -374,7 +377,7 @@ function EstadisticasJugadores({ detalle }: { detalle: PartidoDetalle }) {
               <th className="w-9 py-2 text-center font-semibold">#</th>
               <th className="py-2 pl-1 text-left font-semibold">Jugador</th>
               <th className="w-9 py-2 text-center font-semibold" scope="col" abbr="Amonestaciones" title="Amonestaciones"><span translate="no">A</span></th>
-              <th className="w-9 py-2 text-center font-semibold" scope="col" abbr="Exclusiones" title="Exclusiones"><span translate="no">2'</span></th>
+              <th className="w-9 py-2 text-center font-semibold" scope="col" abbr="Exclusiones" title="Exclusiones"><span translate="no">{minutosExclusion(detalle.contexto.fase)}'</span></th>
               <th className="w-9 py-2 text-center font-semibold" scope="col" abbr="Descalificaciones" title="Descalificaciones"><span translate="no">D</span></th>
               <th className="w-9 py-2 text-center font-semibold" scope="col" abbr="Goles" title="Goles"><span translate="no">G</span></th>
             </tr>
@@ -424,7 +427,7 @@ function EstadisticasJugadores({ detalle }: { detalle: PartidoDetalle }) {
           consulta sobre todo desde el celular. */}
       <p className="mt-2 text-xs text-navy/50">
         <strong className="font-semibold text-navy/70">A</strong> amonestaciones ·{" "}
-        <strong className="font-semibold text-navy/70">2'</strong> exclusiones ·{" "}<strong className="font-semibold text-navy/70">D</strong>{" "}
+        <strong className="font-semibold text-navy/70">{minutosExclusion(detalle.contexto.fase)}'</strong> exclusiones ·{" "}<strong className="font-semibold text-navy/70">D</strong>{" "}
         descalificaciones · <strong className="font-semibold text-navy/70">G</strong> goles
       </p>
     </section>
@@ -461,6 +464,7 @@ function Num({
  */
 function TimelineDetalle({ detalle }: { detalle: PartidoDetalle }) {
   const eventos = detalle.timeline;
+  const minutosExcl = minutosExclusion(detalle.contexto.fase);
   if (eventos.length === 0) {
     return (
       <Card className="p-4">
@@ -526,7 +530,7 @@ function TimelineDetalle({ detalle }: { detalle: PartidoDetalle }) {
     );
   };
 
-  /** Los 2 minutos que deja la roja al equipo, del mismo lado que la roja. */
+  /** Los minutos que deja la roja al equipo (1 en grupos, 2 en la fase final), del mismo lado que la roja. */
   const filaDosMinutos = (e: TimelineItem) => {
     const esLocal = e.equipo_lado === "local";
     const texto = (
@@ -535,16 +539,16 @@ function TimelineDetalle({ detalle }: { detalle: PartidoDetalle }) {
           esLocal ? "justify-end text-right" : "justify-start text-left"
         }`}
       >
-        {esLocal && <span className="text-xs italic text-navy/70">{DOS_MINUTOS_EQUIPO}</span>}
+        {esLocal && <span className="text-xs italic text-navy/70">{minutosParaEquipo(minutosExcl)}</span>}
         <MarcaEvento tipo="EXCLUSION_2MIN" />
-        {!esLocal && <span className="text-xs italic text-navy/70">{DOS_MINUTOS_EQUIPO}</span>}
+        {!esLocal && <span className="text-xs italic text-navy/70">{minutosParaEquipo(minutosExcl)}</span>}
       </div>
     );
     return (
       <li className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 py-1">
         <span className="sr-only">
           {esLocal ? detalle.equipos.local.nombre : detalle.equipos.visitante.nombre}
-          {`: 2 minutos con uno menos por la descalificación, al minuto ${e.minuto}`}
+          {`: ${minutosExcl === 1 ? "1 minuto" : `${minutosExcl} minutos`} con uno menos por la descalificación, al minuto ${e.minuto}`}
         </span>
         <div aria-hidden="true">{esLocal ? texto : null}</div>
         <span className="w-12" aria-hidden="true" />

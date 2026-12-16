@@ -213,4 +213,45 @@ describe("PlanillaPage (humo)", () => {
     );
     expect(await screen.findAllByRole("button", { name: "Tiempo muerto (0/2)" })).toHaveLength(2);
   });
+
+  it("en grupos la exclusión se marca 1' (en la fase final, 2')", async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={["/staff/planilla?partido=1"]}>
+        <Routes>
+          <Route path="/staff/planilla" element={<PlanillaPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await user.click(await screen.findByRole("tab", { name: "Sanción" }));
+    await user.click(screen.getAllByRole("button", { name: /Andrés Soto/ })[0]);
+    const boton = await screen.findByRole("button", { name: /Exclusión/ });
+    expect(boton).toHaveTextContent("1'");
+    expect(boton).not.toHaveTextContent("2'");
+  });
+
+  it("un acta reabierta pide aceptar la precaución antes de editar", async () => {
+    const original = vi.mocked(partidosApi.acta).getMockImplementation()!;
+    vi.mocked(partidosApi.acta).mockImplementation(async () => ({
+      partido: { ...partido, id: 2, acta_reabierta: true }, eventos: [evento], tiempos_muertos: [],
+    }) as never);
+    try {
+      const user = userEvent.setup();
+      render(
+        <MemoryRouter initialEntries={["/staff/planilla?partido=2"]}>
+          <Routes>
+            <Route path="/staff/planilla" element={<PlanillaPage />} />
+          </Routes>
+        </MemoryRouter>,
+      );
+      expect(await screen.findByText("Vas a editar un acta oficial")).toBeInTheDocument();
+      expect(screen.queryByRole("tab", { name: "Gol" })).not.toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Entendido, voy a corregir" }));
+      expect(await screen.findByRole("tab", { name: "Gol" })).toBeInTheDocument();
+      expect(screen.getByText("Estás corrigiendo un acta oficial")).toBeInTheDocument();
+    } finally {
+      vi.mocked(partidosApi.acta).mockImplementation(original);
+      sessionStorage.clear();
+    }
+  });
 });

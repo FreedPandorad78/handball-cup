@@ -127,6 +127,10 @@ export interface Partido {
   /** Lanzamientos de 7 m tras un empate en la fase final (null si no hubo). */
   goles_7m_local?: number | null;
   goles_7m_visitante?: number | null;
+  /** Revisión de Estadísticas contra la planilla física (solo vistas privadas). */
+  verificacion?: Verificacion;
+  /** True si el acta se reabrió alguna vez para corregirla (solo vistas privadas). */
+  acta_reabierta?: boolean;
   arbitros: Arbitro[];
   created_at: string | null;
   updated_at: string | null;
@@ -180,6 +184,16 @@ export interface TimelineItem {
   jugador_id: number | null;
   jugador_nombre: string | null;
   color: string;
+}
+
+export type EstadoVerificacion = "PENDIENTE" | "VERIFICADA" | "CON_DIFERENCIAS";
+
+export interface Verificacion {
+  estado: EstadoVerificacion;
+  /** Qué no coincide (solo CON_DIFERENCIAS). */
+  nota: string | null;
+  por: string | null;
+  en: string | null;
 }
 
 export interface MvpPartido {

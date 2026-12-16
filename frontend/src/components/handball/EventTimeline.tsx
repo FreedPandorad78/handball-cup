@@ -3,8 +3,8 @@ import type { Equipo, Evento, Jugador } from "../../api/types";
 import { TIPO_EVENTO_LABEL } from "../../api/types";
 import { EmptyState } from "../ui/EmptyState";
 import { Button } from "../ui/Button";
-import { MarcaEvento } from "./MarcaEvento";
-import { DOS_MINUTOS_EQUIPO, rojaConDosMinutos } from "../../lib/sanciones";
+import { MarcaEvento, useMinutosExclusion } from "./MarcaEvento";
+import { minutosParaEquipo, rojaConDosMinutos } from "../../lib/sanciones";
 
 
 export function EventTimeline({
@@ -26,6 +26,8 @@ export function EventTimeline({
    */
   orden?: "cronologico" | "reciente-primero";
 }) {
+  // Lo que dura la roja para el equipo: igual que una exclusión de esta fase.
+  const minutosExcl = useMinutosExclusion();
   if (eventos.length === 0) {
     return <EmptyState title="Sin eventos" message="Aún no hay jugadas registradas." />;
   }
@@ -100,7 +102,7 @@ export function EventTimeline({
             </span>
             <MarcaEvento tipo="EXCLUSION_2MIN" />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-navy">{DOS_MINUTOS_EQUIPO}</p>
+              <p className="truncate text-sm font-semibold text-navy">{minutosParaEquipo(minutosExcl)}</p>
               <p className="truncate text-xs text-navy/60">
                 <span translate="no">{nombreEquipo(ev.equipo_id)}</span>
                 {" · por la roja"}
