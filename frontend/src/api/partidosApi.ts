@@ -172,4 +172,9 @@ export const tiemposMuertosApi = {
     );
     return unwrap(res.data);
   },
+
+  /** Quita uno anotado por error (partido en juego o acta reabierta). */
+  async remove(id: number): Promise<void> {
+    await client.delete(`/tiempos-muertos/${id}`);
+  },
 };

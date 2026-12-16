@@ -601,6 +601,36 @@ function PlanillaActiva({
     }
   };
 
+  const quitarTiempoMuerto = async (tm: TiempoMuerto) => {
+    if (busy) return;
+    // Uno que todavía no llegó al servidor se quita desde la franja de envíos.
+    if (tm.id < 0) return flash("err", "Ese tiempo muerto aún no se envía: quítalo desde los pendientes");
+    if (
+      !(await confirmar({
+        titulo: "Quitar tiempo muerto",
+        mensaje: `Se quita el tiempo muerto #${tm.numero} (minuto ${tm.minuto}). Los demás de ese equipo se renumeran.`,
+        confirmar: "Quitar",
+        tono: "danger",
+      }))
+    )
+      return;
+    cambioLocal();
+    setBusy(true);
+    try {
+      await tiemposMuertosApi.remove(tm.id);
+      setTiemposMuertos((prev) => {
+        const resto = prev.filter((t) => t.id !== tm.id);
+        let n = 0;
+        return resto.map((t) => (t.equipo_id === tm.equipo_id ? { ...t, numero: ++n } : t));
+      });
+      flash("ok", "Tiempo muerto quitado");
+    } catch (err) {
+      flash("err", getErrorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const pedirTiempoMuerto = async (equipoId: number) => {
     const n = minutoValido();
     if (n === null || busy) return;
@@ -1113,6 +1143,8 @@ function PlanillaActiva({
           onTap={onTapJugador}
           tmUsados={tmUsados(partido.equipo_local_id)}
           tmMax={tmMax}
+          tms={tiemposMuertos.filter((t) => t.equipo_id === partido.equipo_local_id)}
+          onQuitarTm={quitarTiempoMuerto}
           onTiempoMuerto={() => pedirTiempoMuerto(partido.equipo_local_id)}
           busy={busy}
         />
@@ -1125,6 +1157,8 @@ function PlanillaActiva({
           onTap={onTapJugador}
           tmUsados={tmUsados(partido.equipo_visitante_id)}
           tmMax={tmMax}
+          tms={tiemposMuertos.filter((t) => t.equipo_id === partido.equipo_visitante_id)}
+          onQuitarTm={quitarTiempoMuerto}
           onTiempoMuerto={() => pedirTiempoMuerto(partido.equipo_visitante_id)}
           busy={busy}
         />
@@ -1663,6 +1697,8 @@ function TeamPlayerColumn({
   onTap,
   tmUsados,
   tmMax,
+  tms,
+  onQuitarTm,
   onTiempoMuerto,
   busy,
 }: {
@@ -1675,6 +1711,9 @@ function TeamPlayerColumn({
   onTap: (j: Jugador) => void;
   tmUsados: number;
   tmMax: number;
+  /** Los tiempos muertos ya anotados de este equipo, para poder quitar uno. */
+  tms: TiempoMuerto[];
+  onQuitarTm: (tm: TiempoMuerto) => void;
   onTiempoMuerto: () => void;
   busy: boolean;
 }) {
@@ -1704,6 +1743,25 @@ function TeamPlayerColumn({
       >
         Tiempo muerto ({tmUsados}/{tmMax})
       </button>
+      {tms.length > 0 && (
+        <ul className="flex flex-wrap justify-center gap-1 border-b border-navy/10 px-2 py-1.5">
+          {[...tms]
+            .sort((a, b) => a.numero - b.numero)
+            .map((t) => (
+              <li key={t.id}>
+                <button
+                  type="button"
+                  onClick={() => onQuitarTm(t)}
+                  disabled={busy}
+                  aria-label={`Quitar tiempo muerto ${t.numero} del minuto ${t.minuto}`}
+                  className="inline-flex min-h-[32px] items-center gap-1 rounded-full bg-navy/5 px-2.5 text-[11px] font-semibold text-navy/70 hover:bg-red-50 hover:text-red-700 disabled:opacity-40"
+                >
+                  TM {t.numero} · {t.minuto}&apos; <span aria-hidden="true">×</span>
+                </button>
+              </li>
+            ))}
+        </ul>
+      )}
       <div className="space-y-1.5 p-2">
         {jugadores.length === 0 && (
           <p className="px-1 py-4 text-center text-xs text-navy/40">Sin plantel</p>

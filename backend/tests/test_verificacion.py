@@ -149,3 +149,35 @@ def test_al_corregir_firman_los_que_cerraron(client, app, auth, seed):
     client.post(f"{API}/partidos/{seed['p']}/reabrir", headers=h, json={"motivo": "Otra revisión"})
     r = client.post(f"{API}/partidos/{seed['p']}/finalizar", headers=h, json={"mvp_jugador_id": seed["j1"]})
     assert r.get_json()["data"]["planillero_nombre"] == "Melissa y Emanuel"
+
+
+def test_quitar_un_tiempo_muerto_anotado_por_error(client, app, auth, seed):
+    from app.extensions import db
+    from app.models import Partido
+
+    with app.app_context():
+        db.session.get(Partido, seed["p"]).fase = "SEMIFINAL"  # 3 por partido
+        db.session.commit()
+    ids = []
+    for minuto in (3, 6, 9):
+        r = client.post(f"{API}/tiempos-muertos", headers=auth,
+                        json={"partido_id": seed["p"], "equipo_id": seed["e1"], "minuto": minuto})
+        ids.append(r.get_json()["data"]["id"])
+    h = _estadisticas(client, auth)
+    # En juego, Estadísticas no lo toca.
+    assert client.delete(f"{API}/tiempos-muertos/{ids[0]}", headers=h).status_code == 403
+    # La mesa sí, y los que quedan se renumeran.
+    assert client.delete(f"{API}/tiempos-muertos/{ids[0]}", headers=auth).status_code == 200
+    acta = client.get(f"{API}/partidos/{seed['p']}/acta", headers=auth).get_json()["data"]
+    assert sorted((t["minuto"], t["numero"]) for t in acta["tiempos_muertos"]) == [(6, 1), (9, 2)]
+    assert client.delete(f"{API}/tiempos-muertos/999999", headers=auth).status_code == 404
+
+    # Cerrada no; reabierta, Estadísticas sí. (De vuelta a grupos para cerrar
+    # el 0-0 sin serie de 7 m.)
+    with app.app_context():
+        db.session.get(Partido, seed["p"]).fase = "GRUPOS"
+        db.session.commit()
+    _cerrar(app, client, auth, seed)
+    assert client.delete(f"{API}/tiempos-muertos/{ids[1]}", headers=auth).status_code == 409
+    client.post(f"{API}/partidos/{seed['p']}/reabrir", headers=h, json={"motivo": "Sobra un tiempo muerto"})
+    assert client.delete(f"{API}/tiempos-muertos/{ids[1]}", headers=h).status_code == 200

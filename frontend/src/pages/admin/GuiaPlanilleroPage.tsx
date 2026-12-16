@@ -105,7 +105,8 @@ export function GuiaPlanilleroPage() {
             <p>
               En la fase de grupos cada equipo tiene <strong>1 por tiempo</strong>{" "}
               (2 en el partido); en semifinales y finales, <strong>máximo 3</strong>.
-              El botón se bloquea al llegar al tope.
+              El botón se bloquea al llegar al tope. Si anotaste uno por error,
+              toca el que aparece debajo del botón (por ejemplo «TM 1 · 12'») para quitarlo.
             </p>
           </Paso>
           <Paso numero={5} titulo="¿Te equivocaste? Deshaz enseguida">

@@ -135,6 +135,7 @@ MATRIZ = {
     ("GET", "/protected/me"): LOG,
     ("GET", "/reportes/torneo.xlsx"): REP,
     ("POST", "/tiempos-muertos"): COR,
+    ("DELETE", "/tiempos-muertos/<int:tm_id>"): COR,
     ("GET", "/transmisiones"): PUB,
     ("POST", "/transmisiones"): GES,
     ("PUT", "/transmisiones/<int:transmision_id>"): GES,
@@ -150,7 +151,7 @@ def _url(regla):
     url = regla
     for nombre in ("actividad_id", "arbitro_id", "equipo_id", "evento_id", "foto_id", "inscripcion_id",
                    "persona_id", "jugador_id", "partido_id", "planillero_id",
-                   "transmision_id", "usuario_id"):
+                   "transmision_id", "usuario_id", "tm_id"):
         url = url.replace(f"<int:{nombre}>", str(N))
     return API + url.replace("<tipo>", "cara")
 

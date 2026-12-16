@@ -99,3 +99,33 @@ def create_tiempo_muerto(data):
             raise
         return repetido.to_dict()
     return tm.to_dict()
+
+
+def delete_tiempo_muerto(tm_id):
+    """Quita un tiempo muerto anotado por error y renumera los del equipo.
+
+    Solo con el partido EN_CURSO (en juego o con el acta reabierta para
+    corregirla): un acta cerrada no se toca sin reabrirla.
+    """
+    tm = db.session.get(TiempoMuerto, tm_id)
+    if tm is None:
+        from app.utils.errors import NotFoundError
+
+        raise NotFoundError("Tiempo muerto no encontrado")
+    partido = get_partido_or_404(tm.partido_id)
+    if partido.estado != EstadoPartidoEnum.EN_CURSO:
+        raise ConflictError(
+            "El acta está cerrada: reábrela para quitar un tiempo muerto."
+        )
+    equipo_id = tm.equipo_id
+    db.session.delete(tm)
+    db.session.flush()
+    restantes = (
+        TiempoMuerto.query.filter_by(partido_id=partido.id, equipo_id=equipo_id)
+        .order_by(TiempoMuerto.numero.asc(), TiempoMuerto.id.asc())
+        .all()
+    )
+    for i, t in enumerate(restantes, 1):
+        t.numero = i
+    db.session.commit()
+    return {"id": tm_id, "eliminado": True}

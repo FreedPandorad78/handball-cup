@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 const m = vi.hoisted(() => ({
   camisetas: vi.fn(async () => []),
   finalizar: vi.fn(async () => ({})),
+  quitarTm: vi.fn(async () => undefined),
   // Devuelve el partido con los árbitros puestos (como el backend).
   asignarPorNombre: vi.fn(async (_id: number, nombres: string[]) => ({
     ...partido,
@@ -34,7 +35,7 @@ vi.mock("../../api/partidosApi", () => ({
     camisetas: m.camisetas,
     finalizar: m.finalizar,
   },
-  tiemposMuertosApi: { create: vi.fn() },
+  tiemposMuertosApi: { create: vi.fn(), remove: m.quitarTm },
 }));
 vi.mock("../../api/jugadoresApi", () => ({
   jugadoresApi: {
@@ -288,6 +289,31 @@ describe("PlanillaPage (humo)", () => {
     } finally {
       vi.mocked(partidosApi.acta).mockImplementation(original);
       sessionStorage.clear();
+    }
+  });
+
+  it("se puede quitar un tiempo muerto anotado por error, con confirmación", async () => {
+    const original = vi.mocked(partidosApi.acta).getMockImplementation()!;
+    const tm = { id: 77, partido_id: 1, equipo_id: 1, numero: 1, minuto: 4, client_event_id: "tm", created_at: null };
+    vi.mocked(partidosApi.acta).mockImplementation(async () => ({
+      partido, eventos: [evento], tiempos_muertos: [tm],
+    }) as never);
+    try {
+      const user = userEvent.setup();
+      render(
+        <MemoryRouter initialEntries={["/staff/planilla?partido=1"]}>
+          <Routes>
+            <Route path="/staff/planilla" element={<PlanillaPage />} />
+          </Routes>
+        </MemoryRouter>,
+      );
+      await user.click(await screen.findByRole("button", { name: "Quitar tiempo muerto 1 del minuto 4" }));
+      expect(await screen.findByRole("dialog")).toHaveTextContent("tiempo muerto #1 (minuto 4)");
+      await user.click(screen.getByRole("button", { name: "Quitar" }));
+      await waitFor(() => expect(m.quitarTm).toHaveBeenCalledWith(77));
+      expect(await screen.findAllByRole("button", { name: "Tiempo muerto (0/2)" })).toHaveLength(2);
+    } finally {
+      vi.mocked(partidosApi.acta).mockImplementation(original);
     }
   });
 });
