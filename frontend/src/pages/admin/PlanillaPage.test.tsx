@@ -254,4 +254,40 @@ describe("PlanillaPage (humo)", () => {
       sessionStorage.clear();
     }
   });
+
+  it("al corregir un acta sin mesa firman los que la cerraron, sin pedir el nombre", async () => {
+    const original = vi.mocked(partidosApi.acta).getMockImplementation()!;
+    const reabierto = { ...partido, id: 3, acta_reabierta: true, planillero_nombre: "Marta Gómez" };
+    vi.mocked(partidosApi.acta).mockImplementation(async () => ({
+      partido: reabierto, eventos: [evento], tiempos_muertos: [],
+    }) as never);
+    m.asignarPorNombre.mockImplementationOnce((async (_id: number, nombres: string[]) => ({
+      ...reabierto,
+      arbitros: nombres.map((nombre, i) => ({ id: i + 1, nombre, activo: true })),
+    })) as never);
+    m.finalizar.mockClear();
+    try {
+      const user = userEvent.setup();
+      render(
+        <MemoryRouter initialEntries={["/staff/planilla?partido=3"]}>
+          <Routes>
+            <Route path="/staff/planilla" element={<PlanillaPage />} />
+          </Routes>
+        </MemoryRouter>,
+      );
+      await user.click(await screen.findByRole("button", { name: "Entendido, voy a corregir" }));
+      await user.click(await screen.findByRole("button", { name: /Cierre del acta/ }));
+      expect(screen.getByText("Firman el acta (quienes la cerraron)")).toBeInTheDocument();
+      expect(screen.queryByLabelText("Nombre del planillero *")).not.toBeInTheDocument();
+      await user.type(screen.getByLabelText("Árbitro 1"), "Juan Pérez");
+      await user.type(screen.getByLabelText("Árbitro 2"), "Paula Henao");
+      await user.selectOptions(screen.getByLabelText(/MVP del partido/), "10");
+      await user.click(screen.getByRole("button", { name: /Finalizar y publicar marcador/ }));
+      await user.click(await screen.findByRole("button", { name: "Finalizar y publicar" }));
+      await waitFor(() => expect(m.finalizar).toHaveBeenCalledWith(3, "Marta Gómez", undefined, 10, undefined));
+    } finally {
+      vi.mocked(partidosApi.acta).mockImplementation(original);
+      sessionStorage.clear();
+    }
+  });
 });

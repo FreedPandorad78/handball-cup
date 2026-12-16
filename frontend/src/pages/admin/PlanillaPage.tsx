@@ -390,6 +390,10 @@ function PlanillaActiva({
   // Mesa asignada al partido (anotador + cronometrista). Cuando existe, el
   // backend firma el acta con esos dos nombres y no hay que escribir ninguno.
   const hayMesa = partido.planilleros.length > 0;
+  // Acta reabierta sin mesa: firman los mismos que la cerraron la primera vez,
+  // no quien la corrige (la corrección ya queda en las observaciones).
+  const firmaAnterior =
+    !hayMesa && partido.acta_reabierta ? partido.planillero_nombre?.trim() || null : null;
 
   // El marcador se cuenta desde los eventos, igual que lo hace el backend
   // (_recalcular_marcador). Así los goles que todavía están en la cola también
@@ -815,7 +819,7 @@ function PlanillaActiva({
         "err",
         `Hay ${pendientes.length} registro(s) sin enviar: reintenta antes de cerrar`,
       );
-    if (!hayMesa && !planilleroNombre.trim())
+    if (!hayMesa && !firmaAnterior && !planilleroNombre.trim())
       return flash("err", "Escribe el nombre del planillero");
     // Si escribió los árbitros y no tocó «Guardar», se guardan aquí.
     if (arbitrosSinGuardar && !(await guardarArbitros())) return;
@@ -856,7 +860,7 @@ function PlanillaActiva({
     try {
       await partidosApi.finalizar(
         partido.id,
-        hayMesa ? undefined : planilleroNombre.trim(),
+        hayMesa ? undefined : firmaAnterior ?? planilleroNombre.trim(),
         observaciones.trim() || undefined,
         Number(mvpId),
         pide7m ? { local: n7mLocal!, visitante: n7mVisitante! } : undefined,
@@ -1230,6 +1234,13 @@ function PlanillaActiva({
                     </li>
                   ))}
                 </ul>
+              </div>
+            ) : firmaAnterior ? (
+              <div className="rounded-xl border border-navy/10 bg-white p-3">
+                <p className="text-xs font-semibold uppercase tracking-wide text-navy/50">
+                  Firman el acta (quienes la cerraron)
+                </p>
+                <p className="mt-1.5 text-sm font-semibold text-navy">{firmaAnterior}</p>
               </div>
             ) : (
               <Input

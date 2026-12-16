@@ -647,6 +647,10 @@ def finalizar_partido(
     # La firma sale de la mesa asignada; el texto libre queda solo para las
     # actas sin mesa (partidos anteriores a la asignación de planilleros).
     firma = partido.firma_mesa()
+    if not firma and partido.acta_reabierta() and partido.planillero_nombre:
+        # Corrección de un acta sin mesa: firman los que la cerraron la
+        # primera vez, no quien la corrige.
+        firma = partido.planillero_nombre
     if not firma:
         if not isinstance(planillero_nombre, str) or not planillero_nombre.strip():
             raise ValidationError(

@@ -119,3 +119,33 @@ def test_el_organizador_sigue_sin_reabrir(client, auth, seed):
     r = client.post(f"{API}/partidos/{seed['p']}/reabrir", headers={"Authorization": f"Bearer {t}"},
                     json={"motivo": "x"})
     assert r.status_code == 403
+
+
+def test_al_corregir_firman_los_que_cerraron(client, app, auth, seed):
+    """Sin mesa: se conserva el nombre de quien cerró. Con mesa: firma la mesa."""
+    _cerrar(app, client, auth, seed)  # cerró «Marta»
+    h = _estadisticas(client, auth)
+    client.post(f"{API}/partidos/{seed['p']}/reabrir", headers=h, json={"motivo": "Revisión"})
+    r = client.post(f"{API}/partidos/{seed['p']}/finalizar", headers=h, json={"mvp_jugador_id": seed["j1"]})
+    assert r.status_code == 200, r.get_json()
+    assert r.get_json()["data"]["planillero_nombre"] == "Marta"
+
+    # Con mesa asignada firma la mesa, aunque corrija Estadísticas.
+    from app.extensions import db
+    from app.models import PartidoPlanillero, Planillero
+
+    with app.app_context():
+        a = Planillero(nombre="Melissa", username="melissa")
+        b = Planillero(nombre="Emanuel", username="emanuel")
+        a.set_password(CLAVE)
+        b.set_password(CLAVE)
+        db.session.add_all([a, b])
+        db.session.flush()
+        db.session.add_all([
+            PartidoPlanillero(partido_id=seed["p"], planillero_id=a.id, rol="ANOTADOR"),
+            PartidoPlanillero(partido_id=seed["p"], planillero_id=b.id, rol="CRONOMETRISTA"),
+        ])
+        db.session.commit()
+    client.post(f"{API}/partidos/{seed['p']}/reabrir", headers=h, json={"motivo": "Otra revisión"})
+    r = client.post(f"{API}/partidos/{seed['p']}/finalizar", headers=h, json={"mvp_jugador_id": seed["j1"]})
+    assert r.get_json()["data"]["planillero_nombre"] == "Melissa y Emanuel"
