@@ -1,3 +1,4 @@
+import { categoriaLabel } from "../../lib/categories";
 import { useMemo, useState, type FormEvent } from "react";
 import { jugadoresApi, type JugadorInput } from "../../api/jugadoresApi";
 import { equiposApi } from "../../api/equiposApi";
@@ -153,7 +154,8 @@ export function JugadoresAdminPage() {
           onChange={(v) => setEquipoFiltro(v ? Number(v) : "")}
           options={[
             { value: "", label: "Todos" },
-            ...equipos.map((e) => ({ value: String(e.id), label: e.nombre })),
+            // Hay equipos con el mismo nombre en varias categorías (Lhesp Brasil).
+            ...equipos.map((e) => ({ value: String(e.id), label: `${e.nombre} · ${categoriaLabel(e.categoria)}` })),
           ]}
         />
       )}
@@ -240,7 +242,7 @@ export function JugadoresAdminPage() {
               placeholder="Selecciona…"
               options={equipos.map((e: Equipo) => ({
                 value: String(e.id),
-                label: e.nombre,
+                label: `${e.nombre} · ${categoriaLabel(e.categoria)}`,
               }))}
             />
           </div>
