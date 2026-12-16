@@ -9,7 +9,7 @@ import type { Categoria, EstadoPartido, Partido, RolMesa } from "../../api/types
 import { CATEGORIAS, CATEGORIA_LABEL } from "../../api/types";
 import { useAsync } from "../../hooks/useAsync";
 import { useAuth } from "../../hooks/useAuth";
-import { formatFecha } from "../../lib/format";
+import { formatFecha, hoyLocal } from "../../lib/format";
 import { GRUPO_FASE_FINAL, esFaseDeGrupos, faseLabel, minutosExclusion, opcionesFase } from "../../lib/fases";
 import { MinutosExclusionContext } from "../../components/handball/MarcaEvento";
 import { SectionTitle } from "../../components/ui/SectionTitle";
@@ -360,11 +360,25 @@ export function PartidosAdminPage() {
                 ? `Mostrando ${visibles.length} de ${todos.length} partidos`
                 : `${todos.length} partidos`}
             </span>
-            {hayFiltros && (
-              <Button variant="ghost" size="sm" onClick={limpiarFiltros}>
-                Limpiar filtros
-              </Button>
-            )}
+            <div className="flex items-center gap-2">
+              {hayFiltros && (
+                <Button variant="ghost" size="sm" onClick={limpiarFiltros}>
+                  Limpiar filtros
+                </Button>
+              )}
+              {/* Planillas físicas en blanco de un día, para la mesa. Toma la
+                  fecha y la categoría del filtro; sin fecha, las de hoy. */}
+              <Link
+                to={`/admin/planillas-fisicas?${new URLSearchParams({
+                  fecha: filtroFecha || hoyLocal(),
+                  ...(filtroCategoria ? { categoria: filtroCategoria } : {}),
+                }).toString()}`}
+                className="rounded-lg border border-navy/20 px-3 py-1.5 text-xs font-semibold text-navy hover:bg-navy/5"
+                title="Planillas de juego en blanco para imprimir, una hoja por partido"
+              >
+                🖨 Planillas {filtroFecha ? "de ese día" : "de hoy"}
+              </Link>
+            </div>
           </div>
         </Card>
       )}
@@ -448,6 +462,13 @@ export function PartidosAdminPage() {
                     Mesa
                   </Button>
                 )}
+                <Link
+                  to={`/admin/partidos/${p.id}/planilla-fisica`}
+                  className="rounded-lg px-3 py-1.5 text-sm font-semibold text-navy/70 hover:bg-navy/5"
+                  title="Planilla de juego en blanco para llenar a mano en la mesa"
+                >
+                  Planilla física
+                </Link>
                 {p.estado === "PROGRAMADO" && (
                   <Button size="sm" variant="success" onClick={() => iniciar(p)}>
                     Iniciar

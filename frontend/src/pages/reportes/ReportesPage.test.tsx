@@ -126,11 +126,16 @@ describe("ReportesPage", () => {
   });
 
   it("abre en el último día con actas, con el botón de imprimir a la vista", async () => {
+    // Fuera de los días del torneo: si «hoy» tiene actas, abre en hoy y la
+    // prueba dependía de la fecha en que se corría.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2027-01-10T12:00:00"));
     app();
     // El 17 es el último día con partidos terminados: arranca ahí.
     expect(await screen.findByLabelText("Día")).toHaveValue("2026-12-17");
     expect(screen.getAllByRole("link", { name: "Ver acta" })).toHaveLength(1);
     expect(screen.getByRole("link", { name: "Imprimir el acta de este día" })).toBeInTheDocument();
+    vi.useRealTimers();
   });
 
   it("muestra cómo va el torneo: terminados, en juego y goles", async () => {

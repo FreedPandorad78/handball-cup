@@ -103,6 +103,14 @@ const ReportesPage = lazy(() =>
 const VerificacionPage = lazy(() =>
   import("../pages/reportes/VerificacionPage").then((m) => ({ default: m.VerificacionPage })),
 );
+const PlanillaFisicaPage = lazy(() =>
+  import("../pages/admin/PlanillaFisicaPage").then((m) => ({ default: m.PlanillaFisicaPage })),
+);
+const PlanillasFisicasDelDiaPage = lazy(() =>
+  import("../pages/admin/PlanillaFisicaPage").then((m) => ({
+    default: m.PlanillasFisicasDelDiaPage,
+  })),
+);
 const ActasDelDiaPage = lazy(() =>
   import("../pages/reportes/ActasDelDiaPage").then((m) => ({ default: m.ActasDelDiaPage })),
 );
@@ -209,6 +217,22 @@ export function AppRouter() {
               </LimiteDeRuta>
             }
           />
+          <Route
+            path="partidos/:id/planilla-fisica"
+            element={
+              <LimiteDeRuta>
+                <PlanillaFisicaPage volverA="/reportes" />
+              </LimiteDeRuta>
+            }
+          />
+          <Route
+            path="planillas-fisicas"
+            element={
+              <LimiteDeRuta>
+                <PlanillasFisicasDelDiaPage volverA="/reportes" />
+              </LimiteDeRuta>
+            }
+          />
           <Route element={<ReportesLayout />}>
             <Route index element={<ReportesPage base="/reportes" />} />
             {/* Estadísticas verifica las actas contra la planilla física y
@@ -250,6 +274,22 @@ export function AppRouter() {
             element={
               <LimiteDeRuta>
                 <ActasDelDiaPage volverA="/admin/reportes" />
+              </LimiteDeRuta>
+            }
+          />
+          <Route
+            path="partidos/:id/planilla-fisica"
+            element={
+              <LimiteDeRuta>
+                <PlanillaFisicaPage volverA="/admin/partidos" />
+              </LimiteDeRuta>
+            }
+          />
+          <Route
+            path="planillas-fisicas"
+            element={
+              <LimiteDeRuta>
+                <PlanillasFisicasDelDiaPage volverA="/admin/partidos" />
               </LimiteDeRuta>
             }
           />
