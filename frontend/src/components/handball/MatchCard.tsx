@@ -50,7 +50,7 @@ export function MatchCard({
 
   const contenido = (
     <Card
-      className={`h-full overflow-hidden ${highlight ? "ring-2 ring-gold" : ""} ${
+      className={`flex h-full flex-col overflow-hidden ${highlight ? "ring-2 ring-gold" : ""} ${
         linkable ? "transition-transform hover:-translate-y-0.5 hover:ring-2 hover:ring-gold" : ""
       }`}
     >
@@ -62,7 +62,9 @@ export function MatchCard({
         <EstadoBadge estado={partido.estado} />
       </div>
 
-      <div className="flex items-center gap-2 px-4 py-4 sm:gap-3">
+      {/* flex-1: si la tarjeta del lado es más alta (nombres en dos líneas),
+          el espacio sobrante queda acá y la barra del MVP sigue pegada abajo. */}
+      <div className="flex flex-1 items-center gap-2 px-4 py-4 sm:gap-3">
         <div className="flex min-w-0 flex-1 flex-col items-center gap-2 text-center">
           <TeamCrest
             nombre={nombreEquipo(partido, "local")}
