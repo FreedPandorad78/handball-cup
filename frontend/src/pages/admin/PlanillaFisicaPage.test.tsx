@@ -78,11 +78,11 @@ describe("Planilla física", () => {
     expect(screen.getByText("CADETES")).toBeInTheDocument();
     expect(screen.getByText("FEMENINA")).toBeInTheDocument();
     expect(screen.getByText("16-12-2026")).toBeInTheDocument();
-    // Jugadoras ordenadas por número, pero el número va en blanco (lo escribe la mesa).
+    // Jugadoras ordenadas por número, con el número en la columna «No.».
     const nombres = screen.getAllByText(/Garcés|Ríos/).map((n) => n.textContent);
     expect(nombres).toEqual(["Ana Garcés", "Sofía Ríos"]);
     const fila = screen.getByText("Sofía Ríos").closest("tr")!;
-    expect(fila.querySelector("td")!.textContent).toBe("");
+    expect(fila.querySelector("td")!.textContent).toBe("9");
     // Oficiales: entrenador primero, luego asistentes; nunca jugadores.
     expect(screen.getByText("Mateo Entrenador")).toBeInTheDocument();
     expect(screen.getByText("Camila Asistente")).toBeInTheDocument();
