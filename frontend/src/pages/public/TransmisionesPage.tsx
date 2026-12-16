@@ -12,9 +12,6 @@ import { SocialLinks } from "../../components/handball/SocialLinks";
 import { useSitio } from "../../context/SitioContext";
 import { COLISEOS, esDeColiseo, transmisionDe } from "../../lib/coliseos";
 
-// Sin canal configurado (VITE_YOUTUBE_URL) no se muestra el botón: antes
-// llevaba a la portada general de YouTube, que no le sirve a nadie.
-const YT_CHANNEL = import.meta.env.VITE_YOUTUBE_URL?.trim() || null;
 
 function Reproductor({ t }: { t: Transmision }) {
   return (
@@ -32,7 +29,9 @@ function Reproductor({ t }: { t: Transmision }) {
 }
 
 export function TransmisionesPage() {
-  const { contacto: CONTACTO } = useSitio();
+  const { contacto: CONTACTO, redes } = useSitio();
+  // El canal sale de las redes: lo del panel manda, si no el canal del torneo.
+  const YT_CHANNEL = redes.find((r) => r.key === "youtube")?.url ?? null;
   // Los videos los carga el admin (/admin/transmisiones). El refresco va en
   // segundo plano: no toca los reproductores, así no se corta lo que se ve.
   const { data, loading, error, reload, refrescar } = useAsync(
