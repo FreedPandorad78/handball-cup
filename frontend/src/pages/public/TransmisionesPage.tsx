@@ -10,6 +10,7 @@ import { useAutoRefresco } from "../../hooks/useAutoRefresco";
 import { urlEmbed } from "../../lib/youtube";
 import { SocialLinks } from "../../components/handball/SocialLinks";
 import { useSitio } from "../../context/SitioContext";
+import { COLISEOS, esDeColiseo, transmisionDe } from "../../lib/coliseos";
 
 // Sin canal configurado (VITE_YOUTUBE_URL) no se muestra el botón: antes
 // llevaba a la portada general de YouTube, que no le sirve a nadie.
@@ -40,12 +41,46 @@ export function TransmisionesPage() {
   );
   useAutoRefresco(refrescar, { intervalo: 60_000 });
 
-  const enVivo = data?.filter((t) => t.en_vivo) ?? [];
-  const videos = data?.filter((t) => !t.en_vivo) ?? [];
+  // Las de los coliseos van en su propia sección, siempre a la vista.
+  const otras = data?.filter((t) => !esDeColiseo(t)) ?? [];
+  const enVivo = otras.filter((t) => t.en_vivo);
+  const videos = otras.filter((t) => !t.en_vivo);
 
   return (
     <div className="space-y-10">
       <SectionTitle>Transmisiones</SectionTitle>
+
+      {/* 0. Una transmisión fija por coliseo: el admin le cambia el link. */}
+      {data && (
+        <section aria-labelledby="titulo-canchas" className="space-y-4">
+          <h2 id="titulo-canchas" className="heading text-2xl text-navy">
+            En vivo por cancha
+          </h2>
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            {COLISEOS.map((c) => {
+              const t = transmisionDe(data, c);
+              const vivo = t?.en_vivo ?? false;
+              return (
+                <Card key={c} className={`overflow-hidden ${vivo ? "ring-2 ring-red-500" : ""}`}>
+                  {vivo && t ? (
+                    <Reproductor t={t} />
+                  ) : (
+                    <div className="flex aspect-video w-full items-center justify-center bg-navy/90 px-4 text-center text-sm text-cream/80">
+                      Sin transmisión en este momento
+                    </div>
+                  )}
+                  <p className="flex items-center gap-2 px-4 py-3 font-semibold text-navy">
+                    {vivo && (
+                      <span className="text-xs font-bold uppercase text-red-600">● En vivo</span>
+                    )}
+                    {c}
+                  </p>
+                </Card>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* 1. En vivo ahora */}
       {enVivo.length > 0 && (

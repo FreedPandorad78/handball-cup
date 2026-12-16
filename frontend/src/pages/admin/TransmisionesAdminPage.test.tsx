@@ -71,4 +71,32 @@ describe("TransmisionesAdminPage", () => {
     await user.click(screen.getByRole("button", { name: "Poner en vivo" }));
     await waitFor(() => expect(api.update).toHaveBeenCalledWith(2, { en_vivo: true }));
   });
+
+  it("cada coliseo tiene su casilla fija: la primera vez la crea, después le cambia el link", async () => {
+    const user = userEvent.setup();
+    const { unmount } = render(<TransmisionesAdminPage />);
+    const principal = (await screen.findByText("Coliseo Principal")).closest("div.space-y-3") as HTMLElement;
+    await user.type(within(principal).getByLabelText("Link de YouTube"), "https://youtube.com/live/u3lc4-hHX4A");
+    await user.click(within(principal).getByRole("button", { name: "Guardar" }));
+    await waitFor(() =>
+      expect(api.create).toHaveBeenCalledWith({
+        titulo: "Coliseo Principal",
+        url: "https://youtube.com/live/u3lc4-hHX4A",
+        en_vivo: true,
+      }),
+    );
+    unmount();
+
+    api.lista = [t({ id: 5, titulo: "Coliseo Alterno", en_vivo: true }), t({ id: 6, titulo: "Resumen" })];
+    render(<TransmisionesAdminPage />);
+    const alterno = (await screen.findByText("Coliseo Alterno")).closest("div.space-y-3") as HTMLElement;
+    await user.type(within(alterno).getByLabelText("Nuevo link de YouTube"), "https://youtu.be/abcdefghijk");
+    await user.click(within(alterno).getByRole("button", { name: "Guardar" }));
+    await waitFor(() =>
+      expect(api.update).toHaveBeenCalledWith(5, { url: "https://youtu.be/abcdefghijk", en_vivo: true }),
+    );
+    // El del coliseo no se repite en «Otros videos».
+    expect(screen.getAllByText("Coliseo Alterno")).toHaveLength(1);
+    expect(screen.getByText("Resumen")).toBeInTheDocument();
+  });
 });

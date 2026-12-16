@@ -51,4 +51,16 @@ describe("TransmisionesPage", () => {
     expect(await screen.findByText("Pronto, las transmisiones")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "En vivo ahora" })).not.toBeInTheDocument();
   });
+
+  it("muestra siempre los dos coliseos: el que está en vivo con su video, el otro con aviso", async () => {
+    api.lista = [t(3, "Coliseo Principal", true), t(4, "Coliseo Alterno", false)];
+    pagina();
+    expect(await screen.findByRole("heading", { name: "En vivo por cancha" })).toBeInTheDocument();
+    expect(screen.getByTitle("Coliseo Principal")).toBeInTheDocument();
+    expect(screen.queryByTitle("Coliseo Alterno")).not.toBeInTheDocument();
+    expect(screen.getByText("Coliseo Alterno")).toBeInTheDocument();
+    expect(screen.getByText("Sin transmisión en este momento")).toBeInTheDocument();
+    // No se repiten en «En vivo ahora» ni en los videos.
+    expect(screen.queryByRole("heading", { name: "En vivo ahora" })).not.toBeInTheDocument();
+  });
 });
