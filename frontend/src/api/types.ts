@@ -34,7 +34,7 @@ export const ESTADO_LABEL: Record<EstadoPartido, string> = {
 export const TIPO_EVENTO_LABEL: Record<TipoEvento, string> = {
   GOL: "Gol",
   TARJETA_AMARILLA: "Amonestación",
-  EXCLUSION_2MIN: "Exclusión 2 min",
+  EXCLUSION_2MIN: "Exclusión",
   TARJETA_ROJA: "Descalificación",
 };
 
@@ -124,6 +124,9 @@ export interface Partido {
   observaciones: string | null;
   /** Jugador más valioso: lo elige la mesa al cerrar el acta. */
   mvp?: MvpPartido | null;
+  /** Lanzamientos de 7 m tras un empate en la fase final (null si no hubo). */
+  goles_7m_local?: number | null;
+  goles_7m_visitante?: number | null;
   arbitros: Arbitro[];
   created_at: string | null;
   updated_at: string | null;

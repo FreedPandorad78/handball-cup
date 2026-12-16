@@ -6,6 +6,11 @@ from app.models.partido import EstadoPartidoEnum
 from app.services.partido_service import get_partido_or_404
 from app.utils.constants import MAX_TIEMPOS_MUERTOS
 from app.utils.errors import ConflictError, ValidationError
+from app.utils.fases import es_fase_de_grupos
+
+# Reglamento del torneo (punto 7): en la fase de grupos cada equipo tiene un
+# tiempo muerto por tiempo. En la fase final rige el de la IHF (3 por partido).
+MAX_TM_GRUPOS_POR_TIEMPO = 1
 
 
 def _ya_registrado(partido_id, client_event_id):
@@ -53,6 +58,26 @@ def create_tiempo_muerto(data):
         raise ConflictError(
             f"El equipo ya usó sus {MAX_TIEMPOS_MUERTOS} tiempos muertos"
         )
+    if es_fase_de_grupos(partido.fase):
+        # Holgado a propósito: no se sabe con certeza en qué mitad quedó un
+        # tiempo muerto que llegó tarde por falta de señal, así que solo se
+        # frena lo que seguro rompe el reglamento: más de 1 en el 1er tiempo
+        # o más de 2 en el partido.
+        tope = MAX_TM_GRUPOS_POR_TIEMPO * (
+            1 if partido.tiempo_actual() == "PRIMER_TIEMPO" else 2
+        )
+        if usados >= tope:
+            # Un reintento del mismo tiempo muerto (llegó dos veces por la
+            # señal) no es uno nuevo: se devuelve el guardado, no un rechazo.
+            ya = client_event_id and TiempoMuerto.query.filter_by(
+                partido_id=partido.id, client_event_id=client_event_id
+            ).first()
+            if ya:
+                return ya.to_dict()
+            raise ConflictError(
+                "En la fase de grupos cada equipo tiene 1 tiempo muerto por "
+                "tiempo, y este equipo ya lo usó."
+            )
 
     tm = TiempoMuerto(
         partido_id=partido.id,

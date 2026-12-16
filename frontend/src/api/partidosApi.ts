@@ -109,10 +109,16 @@ export const partidosApi = {
     planilleroNombre?: string,
     observaciones?: string,
     mvpJugadorId?: number,
+    lanzamientos7m?: { local: number; visitante: number },
   ): Promise<Partido> {
     const res = await client.post<{ data: Partido }>(
       `/partidos/${id}/finalizar`,
-      { planillero_nombre: planilleroNombre, observaciones, mvp_jugador_id: mvpJugadorId },
+      {
+        planillero_nombre: planilleroNombre,
+        observaciones,
+        mvp_jugador_id: mvpJugadorId,
+        lanzamientos_7m: lanzamientos7m,
+      },
     );
     return unwrap(res.data);
   },

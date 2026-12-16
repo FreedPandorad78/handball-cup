@@ -56,6 +56,7 @@ vi.mock("../../hooks/useAuth", () => ({ useAuth: () => ({ username: "admin", rol
 vi.mock("../../hooks/useWakeLock", () => ({ useWakeLock: () => {} }));
 
 import { PlanillaPage } from "./PlanillaPage";
+import { partidosApi } from "../../api/partidosApi";
 
 describe("PlanillaPage (humo)", () => {
   it("abre el partido de la dirección sin caerse, con «s/n» y confirmación al eliminar", async () => {
@@ -148,6 +149,68 @@ describe("PlanillaPage (humo)", () => {
     const dialogo = await screen.findByRole("dialog");
     expect(dialogo).toHaveTextContent("Andrés Soto como MVP");
     await user.click(screen.getByRole("button", { name: "Finalizar y publicar" }));
-    await waitFor(() => expect(m.finalizar).toHaveBeenCalledWith(1, "Marta", undefined, 10));
+    await waitFor(() => expect(m.finalizar).toHaveBeenCalledWith(1, "Marta", undefined, 10, undefined));
+  });
+
+  it("final empatada: pide los 7 m, no deja cerrarlos iguales y los manda", async () => {
+    const golVisita = { ...evento, id: 51, jugador_id: 20, equipo_id: 2, minuto: 9, client_event_id: "y" };
+    const original = vi.mocked(partidosApi.acta).getMockImplementation()!;
+    vi.mocked(partidosApi.acta).mockImplementation(async () => ({
+      partido: { ...partido, fase: "FINAL" }, eventos: [evento, golVisita], tiempos_muertos: [],
+    }) as never);
+    m.finalizar.mockClear();
+    m.asignarPorNombre.mockImplementationOnce(async (_id: number, nombres: string[]) => ({
+      ...partido,
+      fase: "FINAL",
+      arbitros: nombres.map((nombre, i) => ({ id: i + 1, nombre, activo: true })),
+    }));
+    try {
+      const user = userEvent.setup();
+      render(
+        <MemoryRouter initialEntries={["/staff/planilla?partido=1"]}>
+          <Routes>
+            <Route path="/staff/planilla" element={<PlanillaPage />} />
+          </Routes>
+        </MemoryRouter>,
+      );
+      // En la fase final hay 3 tiempos muertos por equipo.
+      expect(await screen.findAllByRole("button", { name: "Tiempo muerto (0/3)" })).toHaveLength(2);
+      await user.click(screen.getByRole("button", { name: /Cierre del acta/ }));
+      await user.type(screen.getByLabelText("Árbitro 1"), "Juan Pérez");
+      await user.type(screen.getByLabelText("Árbitro 2"), "Paula Henao");
+      await user.type(screen.getByLabelText("Nombre del planillero *"), "Marta");
+      await user.selectOptions(screen.getByLabelText(/MVP del partido/), "10");
+      const boton = screen.getByRole("button", { name: /Finalizar y publicar marcador/ });
+
+      await user.click(boton);
+      expect(await screen.findByText("Empate: anota los lanzamientos de 7 m de cada equipo")).toBeInTheDocument();
+      await user.type(screen.getByLabelText("Leones"), "3");
+      await user.type(screen.getByLabelText("Pumas"), "3");
+      await user.click(boton);
+      expect(await screen.findByText("Los 7 m no pueden quedar empatados")).toBeInTheDocument();
+      expect(m.finalizar).not.toHaveBeenCalled();
+
+      await user.clear(screen.getByLabelText("Pumas"));
+      await user.type(screen.getByLabelText("Pumas"), "4");
+      await user.click(boton);
+      expect(await screen.findByRole("dialog")).toHaveTextContent("Pumas gana 4–3 en 7 m");
+      await user.click(screen.getByRole("button", { name: "Finalizar y publicar" }));
+      await waitFor(() =>
+        expect(m.finalizar).toHaveBeenCalledWith(1, "Marta", undefined, 10, { local: 3, visitante: 4 }),
+      );
+    } finally {
+      vi.mocked(partidosApi.acta).mockImplementation(original);
+    }
+  });
+
+  it("en grupos el tiempo muerto es 1 por tiempo (2 por partido)", async () => {
+    render(
+      <MemoryRouter initialEntries={["/staff/planilla?partido=1"]}>
+        <Routes>
+          <Route path="/staff/planilla" element={<PlanillaPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    expect(await screen.findAllByRole("button", { name: "Tiempo muerto (0/2)" })).toHaveLength(2);
   });
 });

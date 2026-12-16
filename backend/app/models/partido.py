@@ -69,6 +69,12 @@ class Partido(db.Model):
     # Ver Equipo.origen: NULL = real, "seed_demo" = generado para la demo.
     origen = db.Column(db.String(20), nullable=True, index=True)
     planillero_nombre = db.Column(db.String(150), nullable=True)
+    # Lanzamientos de 7 m (reglamento, punto 9): solo en partidos de
+    # eliminación que terminan empatados tras la prórroga. Van aparte de
+    # goles_local/goles_visitante, que salen de los goles anotados en la
+    # planilla y son los que suman a los goleadores. Nulos si no hubo serie.
+    goles_7m_local = db.Column(db.Integer, nullable=True)
+    goles_7m_visitante = db.Column(db.Integer, nullable=True)
     # Jugador más valioso, lo elige la mesa al cerrar el acta. Nulo en los
     # partidos cerrados antes de que existiera.
     mvp_jugador_id = db.Column(
@@ -257,6 +263,9 @@ class Partido(db.Model):
             "observaciones": self.observaciones,
             # El público lo ve con el resultado: al terminar el partido.
             "mvp": None if ocultar_marcador else self.mvp_dict(),
+            # Serie de 7 m tras el empate (null si no hubo).
+            "goles_7m_local": None if ocultar_marcador else self.goles_7m_local,
+            "goles_7m_visitante": None if ocultar_marcador else self.goles_7m_visitante,
             "arbitros": [a.to_dict() for a in self.arbitros],
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,

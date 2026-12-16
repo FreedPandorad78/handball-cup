@@ -97,14 +97,15 @@ export function GuiaPlanilleroPage() {
           <Paso numero={3} titulo="Registra una sanción">
             <p>
               Cambia el modo a <Tecla>Sanción</Tecla> y toca al jugador: se abre el
-              menú con <strong>Amonestación</strong>, <strong>Exclusión 2 min</strong> y{" "}
+              menú con <strong>Amonestación</strong>, <strong>Exclusión</strong> y{" "}
               <strong>Descalificación</strong>.
             </p>
           </Paso>
           <Paso numero={4} titulo="Tiempos muertos">
             <p>
-              Cada equipo tiene <strong>máximo 3</strong>. El botón se bloquea al
-              llegar al tercero.
+              En la fase de grupos cada equipo tiene <strong>1 por tiempo</strong>{" "}
+              (2 en el partido); en semifinales y finales, <strong>máximo 3</strong>.
+              El botón se bloquea al llegar al tope.
             </p>
           </Paso>
           <Paso numero={5} titulo="¿Te equivocaste? Deshaz enseguida">
@@ -178,6 +179,13 @@ export function GuiaPlanilleroPage() {
               salen primero los que más goles hicieron. Si no sabes a quién
               poner, pregúntale a los árbitros. Sale destacado en la página del
               partido.
+            </p>
+            <p className="mt-2">
+              <strong>Empate en semifinal, tercer puesto o final:</strong> se
+              juega una prórroga de 5 minutos. No cierres el acta: sigue
+              anotando en el 2º tiempo con los minutos que corren. Si sigue
+              empatado, se cobran lanzamientos de 7 m; esos no se anotan como
+              goles, solo escribes al cerrar cuántos convirtió cada equipo.
             </p>
           </Paso>
           <Paso numero={3} titulo="No queden registros sin enviar">

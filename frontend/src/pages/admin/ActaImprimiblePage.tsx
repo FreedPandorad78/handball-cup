@@ -1,4 +1,5 @@
 import { Fragment, useMemo } from "react";
+import { textoSerie7m } from "../../lib/serie7m";
 import { useNavigate, useParams } from "react-router-dom";
 import { partidosApi, type Acta } from "../../api/partidosApi";
 import { jugadoresApi } from "../../api/jugadoresApi";
@@ -203,6 +204,9 @@ function Marcador({ partido }: { partido: Partido }) {
         <div className="font-display text-4xl leading-none">
           {partido.goles_local ?? "—"} : {partido.goles_visitante ?? "—"}
         </div>
+        {textoSerie7m(partido) && (
+          <div className="mt-1 text-xs font-semibold">{textoSerie7m(partido)}</div>
+        )}
         {hayDescanso && (
           <div className="mt-1 text-[10px] uppercase tracking-wide text-navy/50">
             Descanso {partido.goles_local_t1} : {partido.goles_visitante_t1}

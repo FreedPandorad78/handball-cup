@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { textoSerie7m } from "../../lib/serie7m";
 import type { Partido } from "../../api/types";
 import { CATEGORIA_LABEL } from "../../api/types";
 import { formatFecha, formatFechaSinAnio, palabraMasLarga } from "../../lib/format";
@@ -115,6 +116,11 @@ export function MatchCard({
           </span>
         </div>
       </div>
+      {mostrarMarcador && textoSerie7m(partido) && (
+        <p className="border-t border-navy/10 px-4 py-1 text-center text-xs font-semibold text-navy/70">
+          {textoSerie7m(partido)}
+        </p>
+      )}
       {finalizado && partido.mvp && (
         <div className="flex items-center justify-center gap-2 border-t border-gold/30 bg-navy px-4 py-1.5 text-xs text-cream">
           <span className="font-display text-sm tracking-widest text-gold">★ MVP</span>

@@ -1,4 +1,5 @@
 import { Fragment, useState } from "react";
+import { textoSerie7m } from "../../lib/serie7m";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { partidosApi } from "../../api/partidosApi";
 import type {
@@ -137,6 +138,11 @@ export function PartidoDetallePage() {
               // La hora ya está en la franja de arriba: aquí va «VS», como en
               // las tarjetas del fixture (antes la hora salía dos veces).
               <span className="heading text-3xl leading-none text-navy/40">VS</span>
+            )}
+            {d.marcador.visible && textoSerie7m(d.partido) && (
+              <span className="mt-1.5 rounded-full bg-gold/15 px-2.5 py-0.5 text-center text-xs font-semibold text-navy">
+                {textoSerie7m(d.partido)}
+              </span>
             )}
             <div className="mt-2">
               <EstadoBadge estado={d.estado} />
@@ -368,7 +374,7 @@ function EstadisticasJugadores({ detalle }: { detalle: PartidoDetalle }) {
               <th className="w-9 py-2 text-center font-semibold">#</th>
               <th className="py-2 pl-1 text-left font-semibold">Jugador</th>
               <th className="w-9 py-2 text-center font-semibold" scope="col" abbr="Amonestaciones" title="Amonestaciones"><span translate="no">A</span></th>
-              <th className="w-9 py-2 text-center font-semibold" scope="col" abbr="Exclusiones de 2 minutos" title="Exclusiones de 2 minutos"><span translate="no">2'</span></th>
+              <th className="w-9 py-2 text-center font-semibold" scope="col" abbr="Exclusiones" title="Exclusiones"><span translate="no">2'</span></th>
               <th className="w-9 py-2 text-center font-semibold" scope="col" abbr="Descalificaciones" title="Descalificaciones"><span translate="no">D</span></th>
               <th className="w-9 py-2 text-center font-semibold" scope="col" abbr="Goles" title="Goles"><span translate="no">G</span></th>
             </tr>
@@ -418,8 +424,7 @@ function EstadisticasJugadores({ detalle }: { detalle: PartidoDetalle }) {
           consulta sobre todo desde el celular. */}
       <p className="mt-2 text-xs text-navy/50">
         <strong className="font-semibold text-navy/70">A</strong> amonestaciones ·{" "}
-        <strong className="font-semibold text-navy/70">2'</strong> exclusiones de
-        2 minutos · <strong className="font-semibold text-navy/70">D</strong>{" "}
+        <strong className="font-semibold text-navy/70">2'</strong> exclusiones ·{" "}<strong className="font-semibold text-navy/70">D</strong>{" "}
         descalificaciones · <strong className="font-semibold text-navy/70">G</strong> goles
       </p>
     </section>

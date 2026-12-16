@@ -532,7 +532,49 @@ def _validar_mvp(partido, mvp_jugador_id):
     return jugador
 
 
-def finalizar_partido(partido_id, planillero_nombre, observaciones=None, mvp_jugador_id=None):
+MAX_GOLES_7M = 30
+
+
+def _validar_7m(partido, lanzamientos_7m):
+    """Serie de 7 m al cerrar el acta (reglamento, punto 9).
+
+    Solo cuenta en un partido de eliminación (no de grupos) que terminó
+    empatado: ahí es obligatoria y no puede quedar igualada. En cualquier otro
+    caso se ignora lo que llegue y queda en nulo. Devuelve (local, visitante).
+    """
+    from app.utils.fases import es_fase_de_grupos
+
+    if es_fase_de_grupos(partido.fase) or partido.goles_local != partido.goles_visitante:
+        return None, None
+    datos = lanzamientos_7m if isinstance(lanzamientos_7m, dict) else {}
+    valores = []
+    for lado in ("local", "visitante"):
+        v = datos.get(lado)
+        if isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= MAX_GOLES_7M:
+            raise ValidationError(
+                details={
+                    "lanzamientos_7m": (
+                        "El partido terminó empatado: anota cuántos lanzamientos "
+                        "de 7 m convirtió cada equipo."
+                    )
+                }
+            )
+        valores.append(v)
+    if valores[0] == valores[1]:
+        raise ValidationError(
+            details={
+                "lanzamientos_7m": (
+                    "Los lanzamientos de 7 m no pueden quedar empatados: siguen "
+                    "uno por equipo hasta que haya ganador."
+                )
+            }
+        )
+    return valores[0], valores[1]
+
+
+def finalizar_partido(
+    partido_id, planillero_nombre, observaciones=None, mvp_jugador_id=None, lanzamientos_7m=None
+):
     partido = get_partido_or_404(partido_id)
     if partido.estado != EstadoPartidoEnum.EN_CURSO:
         raise ConflictError(
@@ -573,6 +615,9 @@ def finalizar_partido(partido_id, planillero_nombre, observaciones=None, mvp_jug
     from app.services.evento_service import _recalcular_marcador
 
     _recalcular_marcador(partido)
+    goles_7m_local, goles_7m_visitante = _validar_7m(partido, lanzamientos_7m)
+    partido.goles_7m_local = goles_7m_local
+    partido.goles_7m_visitante = goles_7m_visitante
     partido.estado = EstadoPartidoEnum.FINALIZADO
     partido.planillero_nombre = firma
     partido.observaciones = nuevas
