@@ -20,8 +20,13 @@ function handleFromUrl(url: string): string {
   }
 }
 
+/** Canal donde se transmite el torneo (lo pidió la organización, 16-dic-2026). */
+export const CANAL_YOUTUBE = "https://www.youtube.com/@ClubDeportivoCorazonistadeMede";
+
 const RAW: { key: SocialKey; nombre: string; url?: string }[] = [
-  { key: "youtube", nombre: "YouTube", url: env.VITE_YOUTUBE_URL },
+  // Manda sobre VITE_YOUTUBE_URL (que apuntaba a otro canal); solo lo que se
+  // guarde en el panel (Datos del torneo) lo reemplaza.
+  { key: "youtube", nombre: "YouTube", url: CANAL_YOUTUBE },
   { key: "instagram", nombre: "Instagram", url: env.VITE_INSTAGRAM_URL },
   { key: "facebook", nombre: "Facebook", url: env.VITE_FACEBOOK_URL },
   { key: "tiktok", nombre: "TikTok", url: env.VITE_TIKTOK_URL },
