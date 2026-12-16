@@ -38,6 +38,7 @@ FASE_LABEL = {
     "CUARTOS": "Cuartos de final",
     "SEMIFINAL": "Semifinal",
     "TERCER_PUESTO": "Tercer puesto",
+    "QUINTO_PUESTO": "Quinto puesto",
     "FINAL": "Final",
 }
 ESTADO_LABEL = {

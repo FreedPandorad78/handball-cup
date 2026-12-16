@@ -9,6 +9,7 @@ export const FASES = [
   { value: "CUARTOS", label: "Cuartos de final" },
   { value: "SEMIFINAL", label: "Semifinal" },
   { value: "TERCER_PUESTO", label: "Tercer puesto" },
+  { value: "QUINTO_PUESTO", label: "Quinto puesto" },
   { value: "FINAL", label: "Final" },
 ] as const;
 

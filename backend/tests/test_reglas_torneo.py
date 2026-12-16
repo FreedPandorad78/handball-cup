@@ -70,7 +70,7 @@ def test_posiciones_cuenta_la_fase_de_grupos(client, app, fase):
 
 
 @pytest.mark.parametrize(
-    "fase", ["SEMIFINAL", "Final", "CUARTOS", "Tercer puesto", "OCTAVOS"]
+    "fase", ["SEMIFINAL", "Final", "CUARTOS", "Tercer puesto", "OCTAVOS", "QUINTO_PUESTO"]
 )
 def test_posiciones_ignora_las_fases_finales(client, app, fase):
     a, b = _equipos(app)
