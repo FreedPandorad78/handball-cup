@@ -26,7 +26,7 @@ describe("PublicLayout · botón para entrar", () => {
   it.each([
     ["DELEGADO", "Mis equipos", "/entrenador"],
     ["PLANILLERO", "Ir a la planilla", "/staff/planilla"],
-    ["ESTADISTICAS", "Ir a reportes", "/reportes"],
+    ["ESTADISTICAS", "Ir a verificación", "/reportes/verificacion"],
     ["ORGANIZADOR", "Ir al panel", "/admin/dashboard"],
   ] as const)("con sesión de %s lleva a su panel", (rol, texto, href) => {
     boton(rol);

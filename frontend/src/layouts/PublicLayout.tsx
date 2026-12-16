@@ -34,7 +34,7 @@ export function PublicLayout() {
       : role === "DELEGADO"
         ? "Mis equipos"
         : role === "ESTADISTICAS"
-          ? "Ir a reportes"
+          ? "Ir a verificación"
           : "Ir al panel";
 
   return (

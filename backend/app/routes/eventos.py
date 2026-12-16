@@ -5,7 +5,7 @@ from app.schemas import evento_schema
 from app.services import evento_service, partido_service
 from app.models.partido import EstadoPartidoEnum
 from app.utils.errors import ValidationError
-from app.utils.auth import ROLES_PLANILLA, es_gestion, role_required
+from app.utils.auth import ROLES_CORRECCION, es_gestion, role_required
 from app.utils.responses import success
 
 eventos_bp = Blueprint("eventos", __name__)
@@ -34,7 +34,7 @@ def listar_eventos():
 
 
 @eventos_bp.post("/eventos")
-@role_required(*ROLES_PLANILLA)
+@role_required(*ROLES_CORRECCION)
 def crear_evento():
     data = evento_schema.validate_create(request.get_json(silent=True))
     partido_service.get_partido_autorizado(data["partido_id"])
@@ -42,7 +42,7 @@ def crear_evento():
 
 
 @eventos_bp.delete("/eventos/<int:evento_id>")
-@role_required(*ROLES_PLANILLA)
+@role_required(*ROLES_CORRECCION)
 def eliminar_evento(evento_id):
     evento = evento_service.get_evento_or_404(evento_id)
     partido_service.get_partido_autorizado(evento.partido_id)
@@ -50,7 +50,7 @@ def eliminar_evento(evento_id):
 
 
 @eventos_bp.post("/eventos/deshacer")
-@role_required(*ROLES_PLANILLA)
+@role_required(*ROLES_CORRECCION)
 def deshacer_evento():
     data = request.get_json(silent=True) or {}
     partido_id = data.get("partido_id")

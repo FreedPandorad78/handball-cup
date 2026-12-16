@@ -59,8 +59,39 @@ export function esFaseDeGrupos(fase: string | null | undefined): boolean {
   return NOMBRES_GRUPOS.has(normal);
 }
 
+/**
+ * Minutos de una exclusión según la fase (reglamento del torneo, punto 16):
+ * 1 en la fase de grupos y 2 en la fase final, como dice la IHF.
+ */
+export function minutosExclusion(fase: string | null | undefined): 1 | 2 {
+  return esFaseDeGrupos(fase) ? 1 : 2;
+}
+
 /** «Grupo A», o «Fase final» para los partidos de eliminación. */
 export function etiquetaGrupo(grupo: string): string {
   return grupo === GRUPO_FASE_FINAL ? "Fase final" : `Grupo ${grupo}`;
 }
 
+
+/**
+ * Qué le falta por cargar a la fase final de una categoría, para mostrarlo en
+ * el fixture como «por definir» mientras termina la fase de grupos. Null
+ * cuando ya está la final.
+ */
+export function faseFinalPendiente(
+  partidos: { fase: string | null }[],
+): { titulo: string; detalle: string } | null {
+  const fases = new Set(partidos.map((p) => (p.fase ?? "").trim().toUpperCase()));
+  if (fases.has("FINAL")) return null;
+  const hayEliminacion = partidos.some((p) => !esFaseDeGrupos(p.fase));
+  return hayEliminacion
+    ? {
+        titulo: "Final y tercer puesto",
+        detalle: "Por definir: se juegan el sábado 19 de diciembre, cuando terminen las semifinales.",
+      }
+    : {
+        titulo: "Semifinales y finales",
+        detalle:
+          "Por definir: los cruces se conocen al terminar la fase de grupos. Se juegan el viernes 18 y el sábado 19 de diciembre.",
+      };
+}

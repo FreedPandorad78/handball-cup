@@ -12,3 +12,13 @@ describe("SiteFooter · Con el apoyo de", () => {
     for (const a of APOYOS) expect(within(franja).getByAltText(a.nombre)).toHaveAttribute("src", a.logo);
   });
 });
+
+describe("SiteFooter · reglamento", () => {
+  it("enlaza el PDF del reglamento", () => {
+    render(<SiteFooter />);
+    expect(screen.getByRole("link", { name: /Reglamento del torneo/ })).toHaveAttribute(
+      "href",
+      "/reglamento-medellin-handball-cup-2026.pdf",
+    );
+  });
+});

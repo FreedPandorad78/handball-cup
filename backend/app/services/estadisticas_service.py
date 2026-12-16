@@ -236,6 +236,21 @@ def resumen():
     rango = solo_reales(
         db.session.query(func.min(Partido.fecha), func.max(Partido.fecha)), Partido
     ).one()
+    # El torneo termina con lo último que haya en la agenda (la premiación),
+    # no con el último partido cargado: las semis y finales se cargan cuando
+    # termina la fase de grupos y, mientras tanto, el inicio decía que el
+    # torneo acababa un día antes.
+    from app.models import ActividadAgenda
+
+    ultima_actividad = (
+        db.session.query(func.max(ActividadAgenda.fecha))
+        .filter(ActividadAgenda.visible.is_(True))
+        .scalar()
+    )
+    fin = rango[1]
+    if fin and ultima_actividad and ultima_actividad > fin:
+        fin = ultima_actividad
+    rango = (rango[0], fin)
 
     categorias = [
         c[0].value

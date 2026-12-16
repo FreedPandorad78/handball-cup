@@ -1,5 +1,5 @@
 import { client, unwrap } from "./client";
-import type { Jugador,
+import type { EstadoVerificacion, Jugador,
   Categoria,
   EstadoPartido,
   Evento,
@@ -78,6 +78,17 @@ export const partidosApi = {
   },
 
   /** Reabre un acta finalizada para corregirla. Solo ADMIN. */
+  /** Actas cerradas y las reabiertas en corrección, para Estadísticas. */
+  async paraVerificar(): Promise<Partido[]> {
+    const res = await client.get<{ data: Partido[] }>("/partidos/verificacion");
+    return unwrap(res.data);
+  },
+
+  async verificar(id: number, estado: EstadoVerificacion, nota?: string): Promise<Partido> {
+    const res = await client.post<{ data: Partido }>(`/partidos/${id}/verificacion`, { estado, nota });
+    return unwrap(res.data);
+  },
+
   async reabrir(id: number, motivo: string): Promise<Partido> {
     const res = await client.post<{ data: Partido }>(
       `/partidos/${id}/reabrir`,
@@ -109,10 +120,16 @@ export const partidosApi = {
     planilleroNombre?: string,
     observaciones?: string,
     mvpJugadorId?: number,
+    lanzamientos7m?: { local: number; visitante: number },
   ): Promise<Partido> {
     const res = await client.post<{ data: Partido }>(
       `/partidos/${id}/finalizar`,
-      { planillero_nombre: planilleroNombre, observaciones, mvp_jugador_id: mvpJugadorId },
+      {
+        planillero_nombre: planilleroNombre,
+        observaciones,
+        mvp_jugador_id: mvpJugadorId,
+        lanzamientos_7m: lanzamientos7m,
+      },
     );
     return unwrap(res.data);
   },
@@ -154,5 +171,10 @@ export const tiemposMuertosApi = {
       input,
     );
     return unwrap(res.data);
+  },
+
+  /** Quita uno anotado por error (partido en juego o acta reabierta). */
+  async remove(id: number): Promise<void> {
+    await client.delete(`/tiempos-muertos/${id}`);
   },
 };

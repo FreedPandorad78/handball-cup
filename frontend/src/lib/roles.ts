@@ -6,8 +6,9 @@ import type { Rol } from "../api/authApi";
  *    no maneja cuentas ni reabre actas: eso es solo del ADMIN.
  *  - PLANILLERO opera la planilla de los partidos de su mesa.
  *  - DELEGADO (entrenador) inscribe sus equipos desde /entrenador.
- *  - ESTADISTICAS baja los reportes (Excel del torneo y actas en PDF) desde
- *    /reportes. Solo lectura y sin acceso a la inscripción privada.
+ *  - ESTADISTICAS verifica las actas contra la planilla física
+ *    (/reportes/verificacion), reabre y corrige las que no coinciden, y baja
+ *    los reportes. Sin acceso a la inscripción privada.
  */
 
 export const ROL_LABEL: Record<Rol, string> = {
@@ -27,7 +28,8 @@ export const ROL_CUENTA_AYUDA: Record<RolCuenta, string> = {
   ORGANIZADOR:
     "Gestiona el torneo: equipos, partidos, planilla, agenda y contenido. No maneja cuentas ni reabre actas.",
   DELEGADO: "Entrenador de uno o varios equipos. Inscribe a sus jugadores y asistentes.",
-  ESTADISTICAS: "Descarga el Excel del torneo y las actas de los partidos en PDF. Solo lectura.",
+  ESTADISTICAS:
+    "Verifica las actas contra la planilla física y corrige las que no coinciden (reabriéndolas). Descarga el Excel y las actas en PDF.",
 };
 
 export function puedeGestionar(rol: Rol | null): boolean {
@@ -48,7 +50,7 @@ export function panelInicial(rol: Rol | null): string {
   if (puedeGestionar(rol)) return "/admin/dashboard";
   if (rol === "PLANILLERO") return "/staff/planilla";
   if (rol === "DELEGADO") return "/entrenador";
-  if (rol === "ESTADISTICAS") return "/reportes";
+  if (rol === "ESTADISTICAS") return "/reportes/verificacion";
   return "/cuenta";
 }
 

@@ -147,7 +147,7 @@ def test_quien_no_baja_reportes(client, auth, app, seed):
     assert client.get(f"{API}/reportes/torneo.xlsx", headers=orga).status_code == 200
 
 
-def test_estadisticas_lee_el_acta_pero_no_la_toca(client, auth, app, estadisticas, torneo):
+def test_estadisticas_lee_el_acta_cerrada(client, auth, app, estadisticas, torneo):
     from app.extensions import db
     from app.models import PartidoPlanillero, Planillero
 
@@ -164,9 +164,10 @@ def test_estadisticas_lee_el_acta_pero_no_la_toca(client, auth, app, estadistica
     assert r.status_code == 200
     acta = r.get_json()["data"]
     assert len(acta["eventos"]) == 4
-    # El rastro de jugadas borradas es solo para la gestión.
+    # Estadísticas también ve el rastro de jugadas borradas: lo necesita para
+    # entender qué pasó en la mesa al comparar con la planilla física.
     r = client.get(f"{API}/partidos/{torneo['p']}/acta?incluir_eliminados=1", headers=estadisticas)
-    assert len(r.get_json()["data"]["eventos"]) == 4
+    assert r.status_code == 200
     assert client.get(f"{API}/partidos/9999/acta", headers=estadisticas).status_code == 404
     # El partido en curso no: su marcador todavía no es público.
     en_curso = client.get(f"{API}/partidos?estado=EN_CURSO").get_json()["data"][0]["id"]
@@ -179,8 +180,9 @@ def test_estadisticas_lee_el_acta_pero_no_la_toca(client, auth, app, estadistica
         headers=estadisticas,
         json={"partido_id": torneo["p"], "jugador_id": torneo["j1"], "equipo_id": torneo["e1"], "tipo": "GOL", "minuto": 50},
     )
-    assert r.status_code == 403
-    assert client.post(f"{API}/partidos/{torneo['p']}/reabrir", headers=estadisticas, json={}).status_code == 403
+    assert r.status_code == 403  # cerrada: para corregirla primero se reabre
+    # Reabrir sí puede (desde Verificación), pero siempre con motivo.
+    assert client.post(f"{API}/partidos/{torneo['p']}/reabrir", headers=estadisticas, json={}).status_code == 422
 
 
 def test_el_navegador_puede_leer_el_nombre_del_archivo(client, auth):

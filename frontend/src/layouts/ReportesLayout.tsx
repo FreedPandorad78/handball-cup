@@ -1,10 +1,15 @@
-import { Link, Outlet, useNavigate } from "react-router-dom";
+import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { LimiteDeRuta } from "../components/ui/ErrorBoundary";
 import { Button } from "../components/ui/Button";
 import { useAuth } from "../hooks/useAuth";
 import { LOGO_MHC } from "../lib/marca";
 
-/** Panel de Estadísticas: solo reportes para descargar. */
+/** Panel de Estadísticas: verificar actas (y corregirlas) y bajar reportes. */
+const PESTANAS = [
+  { to: "/reportes/verificacion", label: "Verificación" },
+  { to: "/reportes", label: "Reportes", end: true },
+];
+
 export function ReportesLayout() {
   const { username, logout } = useAuth();
   const navigate = useNavigate();
@@ -18,9 +23,9 @@ export function ReportesLayout() {
     <div className="flex min-h-screen flex-col bg-cream">
       <header className="sticky top-0 z-30 bg-navy text-cream">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-3">
-          <Link to="/reportes" className="flex min-w-0 items-center gap-2">
+          <Link to="/reportes/verificacion" className="flex min-w-0 items-center gap-2">
             <img src={LOGO_MHC} alt="MHC" className="h-10 w-auto" />
-            <span className="heading truncate text-lg leading-none">Reportes del torneo</span>
+            <span className="heading truncate text-lg leading-none">Estadísticas</span>
           </Link>
           <Button
             variant="outline"
@@ -31,6 +36,22 @@ export function ReportesLayout() {
             Salir
           </Button>
         </div>
+        <nav aria-label="Secciones" className="mx-auto flex max-w-4xl gap-1 px-4 pb-2">
+          {PESTANAS.map((p) => (
+            <NavLink
+              key={p.to}
+              to={p.to}
+              end={p.end}
+              className={({ isActive }) =>
+                `rounded-md px-3 py-1.5 text-sm font-semibold transition-colors ${
+                  isActive ? "bg-gold text-navy" : "text-cream/80 hover:bg-white/10"
+                }`
+              }
+            >
+              {p.label}
+            </NavLink>
+          ))}
+        </nav>
       </header>
 
       <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-6">

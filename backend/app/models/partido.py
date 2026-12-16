@@ -69,6 +69,19 @@ class Partido(db.Model):
     # Ver Equipo.origen: NULL = real, "seed_demo" = generado para la demo.
     origen = db.Column(db.String(20), nullable=True, index=True)
     planillero_nombre = db.Column(db.String(150), nullable=True)
+    # Lanzamientos de 7 m (reglamento, punto 9): solo en partidos de
+    # eliminación que terminan empatados tras la prórroga. Van aparte de
+    # goles_local/goles_visitante, que salen de los goles anotados en la
+    # planilla y son los que suman a los goleadores. Nulos si no hubo serie.
+    goles_7m_local = db.Column(db.Integer, nullable=True)
+    goles_7m_visitante = db.Column(db.Integer, nullable=True)
+    # Verificación de Estadísticas: comparan la planilla física con la digital.
+    # NULL = pendiente; VERIFICADA o CON_DIFERENCIAS (con nota). Se vuelve a
+    # pendiente al reabrir el acta.
+    verificacion = db.Column(db.String(20), nullable=True, index=True)
+    verificacion_nota = db.Column(db.String(500), nullable=True)
+    verificado_por = db.Column(db.String(150), nullable=True)
+    verificado_en = db.Column(db.DateTime(timezone=True), nullable=True)
     # Jugador más valioso, lo elige la mesa al cerrar el acta. Nulo en los
     # partidos cerrados antes de que existiera.
     mvp_jugador_id = db.Column(
@@ -161,6 +174,14 @@ class Partido(db.Model):
         de la etapa en que se tocó (ver `tiempo_de_evento`).
         """
         return 0
+
+    def verificacion_dict(self):
+        return {
+            "estado": self.verificacion or "PENDIENTE",
+            "nota": self.verificacion_nota,
+            "por": self.verificado_por,
+            "en": self.verificado_en.isoformat() if self.verificado_en else None,
+        }
 
     def acta_reabierta(self):
         """True si un administrador reabrió el acta para corregirla."""
@@ -257,11 +278,16 @@ class Partido(db.Model):
             "observaciones": self.observaciones,
             # El público lo ve con el resultado: al terminar el partido.
             "mvp": None if ocultar_marcador else self.mvp_dict(),
+            # Serie de 7 m tras el empate (null si no hubo).
+            "goles_7m_local": None if ocultar_marcador else self.goles_7m_local,
+            "goles_7m_visitante": None if ocultar_marcador else self.goles_7m_visitante,
             "arbitros": [a.to_dict() for a in self.arbitros],
             "created_at": self.created_at.isoformat() if self.created_at else None,
             "updated_at": self.updated_at.isoformat() if self.updated_at else None,
         }
         if not public:
+            data["verificacion"] = self.verificacion_dict()
+            data["acta_reabierta"] = self.acta_reabierta()
             # Detalle de cronómetro solo para vistas privadas (admin/acta).
             data["cronometro"] = {
                 "inicio_t1": self.inicio_t1.isoformat() if self.inicio_t1 else None,

@@ -35,7 +35,10 @@ PLA = GES | {"PLANILLERO"}                        # planilla del partido
 ADM = {"ADMIN"}                                   # cuentas y reabrir actas
 INS = GES | {"DELEGADO"}                          # inscripción (el entrenador, solo las suyas)
 REP = GES | {"ESTADISTICAS"}                      # reportes
-ACT = PLA | {"ESTADISTICAS"}                      # acta (Estadísticas: solo terminadas)
+ACT = PLA | {"ESTADISTICAS"}                      # acta (Estadísticas: terminadas o reabiertas)
+# Corregir el acta: la mesa y Estadísticas (esta solo en actas reabiertas; el
+# servicio lo hace cumplir, lo prueba test_verificacion.py).
+COR = PLA | {"ESTADISTICAS"}
 
 N = 999999  # id que no existe: mide el permiso sin tocar datos
 
@@ -59,9 +62,9 @@ MATRIZ = {
     ("GET", "/estadisticas/posiciones"): PUB,
     ("GET", "/estadisticas/resumen"): PUB,
     ("GET", "/eventos"): PUB,  # el público no ve los de partidos en curso (lo prueba otro test)
-    ("POST", "/eventos"): PLA,
-    ("DELETE", "/eventos/<int:evento_id>"): PLA,
-    ("POST", "/eventos/deshacer"): PLA,
+    ("POST", "/eventos"): COR,
+    ("DELETE", "/eventos/<int:evento_id>"): COR,
+    ("POST", "/eventos/deshacer"): COR,
     ("GET", "/fixture"): GES,
     ("PUT", "/fixture/grupos"): GES,
     ("POST", "/fixture/previsualizar"): GES,
@@ -115,21 +118,24 @@ MATRIZ = {
     ("PUT", "/partidos/<int:partido_id>"): GES,
     ("DELETE", "/partidos/<int:partido_id>"): GES,
     ("GET", "/partidos/<int:partido_id>/acta"): ACT,
-    ("POST", "/partidos/<int:partido_id>/arbitros"): PLA,
+    ("POST", "/partidos/<int:partido_id>/arbitros"): COR,
     ("POST", "/partidos/<int:partido_id>/iniciar"): PLA,
     ("POST", "/partidos/<int:partido_id>/fin-primer-tiempo"): PLA,
     ("POST", "/partidos/<int:partido_id>/iniciar-segundo-tiempo"): PLA,
-    ("POST", "/partidos/<int:partido_id>/finalizar"): PLA,
+    ("POST", "/partidos/<int:partido_id>/finalizar"): COR,
     ("POST", "/partidos/<int:partido_id>/planilleros"): GES,
-    ("POST", "/partidos/<int:partido_id>/reabrir"): ADM,
-    ("PUT", "/partidos/<int:partido_id>/camisetas"): PLA,  # la mesa pone números a los «s/n»
+    ("POST", "/partidos/<int:partido_id>/reabrir"): ADM | {"ESTADISTICAS"},
+    ("GET", "/partidos/verificacion"): REP,
+    ("POST", "/partidos/<int:partido_id>/verificacion"): REP,
+    ("PUT", "/partidos/<int:partido_id>/camisetas"): COR,  # la mesa pone números a los «s/n»
     ("GET", "/planilleros"): GES,  # para asignar la mesa; manejarlos es solo del admin
     ("POST", "/planilleros"): ADM,
     ("PUT", "/planilleros/<int:planillero_id>"): ADM,
     ("DELETE", "/planilleros/<int:planillero_id>"): ADM,
     ("GET", "/protected/me"): LOG,
     ("GET", "/reportes/torneo.xlsx"): REP,
-    ("POST", "/tiempos-muertos"): PLA,
+    ("POST", "/tiempos-muertos"): COR,
+    ("DELETE", "/tiempos-muertos/<int:tm_id>"): COR,
     ("GET", "/transmisiones"): PUB,
     ("POST", "/transmisiones"): GES,
     ("PUT", "/transmisiones/<int:transmision_id>"): GES,
@@ -145,7 +151,7 @@ def _url(regla):
     url = regla
     for nombre in ("actividad_id", "arbitro_id", "equipo_id", "evento_id", "foto_id", "inscripcion_id",
                    "persona_id", "jugador_id", "partido_id", "planillero_id",
-                   "transmision_id", "usuario_id"):
+                   "transmision_id", "usuario_id", "tm_id"):
         url = url.replace(f"<int:{nombre}>", str(N))
     return API + url.replace("<tipo>", "cara")
 

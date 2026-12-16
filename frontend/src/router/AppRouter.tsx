@@ -100,6 +100,9 @@ const CuentaPendientePage = lazy(() =>
 const ReportesPage = lazy(() =>
   import("../pages/reportes/ReportesPage").then((m) => ({ default: m.ReportesPage })),
 );
+const VerificacionPage = lazy(() =>
+  import("../pages/reportes/VerificacionPage").then((m) => ({ default: m.VerificacionPage })),
+);
 const ActasDelDiaPage = lazy(() =>
   import("../pages/reportes/ActasDelDiaPage").then((m) => ({ default: m.ActasDelDiaPage })),
 );
@@ -208,6 +211,11 @@ export function AppRouter() {
           />
           <Route element={<ReportesLayout />}>
             <Route index element={<ReportesPage base="/reportes" />} />
+            {/* Estadísticas verifica las actas contra la planilla física y
+                corrige las que reabre, en la misma planilla de la mesa. */}
+            <Route path="verificacion" element={<VerificacionPage base="/reportes" />} />
+            <Route path="planilla" element={<PlanillaPage />} />
+            <Route path="guia-planillero" element={<GuiaPlanilleroPage />} />
           </Route>
         </Route>
 
@@ -262,6 +270,7 @@ export function AppRouter() {
             <Route path="inscripciones/:id" element={<InscripcionRevisionPage />} />
             <Route path="inscripciones/:id/llenar" element={<LlenarInscripcionPage />} />
             <Route path="reportes" element={<ReportesPage base="/admin" />} />
+            <Route path="verificacion" element={<VerificacionPage base="/admin" />} />
             {/* Manejar cuentas: solo ADMIN, no el organizador. */}
             <Route element={<SoloAdminRoute />}>
               <Route path="planilleros" element={<PlanillerosAdminPage />} />

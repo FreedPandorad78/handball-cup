@@ -7,6 +7,7 @@ import {
 import { SOCIAL_ICON } from "./socialIcons";
 import { LOGO_MHC } from "../../lib/marca";
 import { APOYOS, type Apoyo } from "../../lib/apoyos";
+import { REGLAMENTO_URL } from "../../lib/reglamento";
 
 /** Logo en un recuadro blanco: el pie es oscuro y los logos vienen sobre blanco. */
 function LogoApoyo({ apoyo }: { apoyo: Apoyo }) {
@@ -52,6 +53,19 @@ export function SiteFooter() {
             Torneo internacional de balonmano. Resultados, fixture, equipos y
             estadísticas en un solo lugar.
           </p>
+          <a
+            href={REGLAMENTO_URL}
+            target="_blank"
+            rel="noopener"
+            className="mt-4 inline-flex items-center gap-2 rounded-md border border-gold/40 px-3 py-2 text-sm font-semibold text-gold transition-colors hover:bg-gold hover:text-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+          >
+            <svg aria-hidden="true" className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinejoin="round" d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" />
+              <path strokeLinejoin="round" d="M14 3v5h5" />
+              <path strokeLinecap="round" d="M9 13h6M9 17h4" />
+            </svg>
+            Reglamento del torneo (PDF)
+          </a>
         </div>
 
         <div>

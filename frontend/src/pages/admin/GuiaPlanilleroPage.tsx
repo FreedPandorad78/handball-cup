@@ -97,14 +97,16 @@ export function GuiaPlanilleroPage() {
           <Paso numero={3} titulo="Registra una sanción">
             <p>
               Cambia el modo a <Tecla>Sanción</Tecla> y toca al jugador: se abre el
-              menú con <strong>Amonestación</strong>, <strong>Exclusión 2 min</strong> y{" "}
+              menú con <strong>Amonestación</strong>, <strong>Exclusión</strong> y{" "}
               <strong>Descalificación</strong>.
             </p>
           </Paso>
           <Paso numero={4} titulo="Tiempos muertos">
             <p>
-              Cada equipo tiene <strong>máximo 3</strong>. El botón se bloquea al
-              llegar al tercero.
+              En la fase de grupos cada equipo tiene <strong>1 por tiempo</strong>{" "}
+              (2 en el partido); en semifinales y finales, <strong>máximo 3</strong>.
+              El botón se bloquea al llegar al tope. Si anotaste uno por error,
+              toca el que aparece debajo del botón (por ejemplo «TM 1 · 12'») para quitarlo.
             </p>
           </Paso>
           <Paso numero={5} titulo="¿Te equivocaste? Deshaz enseguida">
@@ -179,6 +181,13 @@ export function GuiaPlanilleroPage() {
               poner, pregúntale a los árbitros. Sale destacado en la página del
               partido.
             </p>
+            <p className="mt-2">
+              <strong>Empate en semifinal, tercer puesto o final:</strong> se
+              juega una prórroga de 5 minutos. No cierres el acta: sigue
+              anotando en el 2º tiempo con los minutos que corren. Si sigue
+              empatado, se cobran lanzamientos de 7 m; esos no se anotan como
+              goles, solo escribes al cerrar cuántos convirtió cada equipo.
+            </p>
           </Paso>
           <Paso numero={3} titulo="No queden registros sin enviar">
             <p>
@@ -207,15 +216,16 @@ export function GuiaPlanilleroPage() {
           <li>
             <span>
               <strong>Tercera exclusión = descalificación automática.</strong> Al
-              cargar la tercera exclusión de 2 minutos, el sistema genera la roja
+              cargar la tercera exclusión, el sistema genera la roja
               solo. No la registres a mano.
             </span>
           </li>
           <li>
             <span>
-              <strong>Roja = 2 minutos para el equipo.</strong> Al registrar una
-              descalificación, el minuto a minuto muestra además los 2 minutos
-              que el equipo juega con uno menos. No los registres aparte.
+              <strong>Roja = el equipo juega con uno menos.</strong> 1 minuto en
+              la fase de grupos y 2 en semis y finales, igual que una exclusión.
+              Al registrar una descalificación, el minuto a minuto muestra además
+              esos minutos. No los registres aparte.
             </span>
           </li>
           <li>

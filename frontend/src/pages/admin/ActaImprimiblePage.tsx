@@ -1,4 +1,5 @@
 import { Fragment, useMemo } from "react";
+import { textoSerie7m } from "../../lib/serie7m";
 import { useNavigate, useParams } from "react-router-dom";
 import { partidosApi, type Acta } from "../../api/partidosApi";
 import { jugadoresApi } from "../../api/jugadoresApi";
@@ -6,8 +7,8 @@ import type { Evento, Jugador, Partido, TiempoMuerto } from "../../api/types";
 import { CATEGORIA_LABEL, TIPO_EVENTO_LABEL } from "../../api/types";
 import { useAsync } from "../../hooks/useAsync";
 import { camiseta, compararCamiseta, formatFechaLarga } from "../../lib/format";
-import { GRUPO_FASE_FINAL, faseLabel } from "../../lib/fases";
-import { DOS_MINUTOS_EQUIPO, rojaConDosMinutos } from "../../lib/sanciones";
+import { GRUPO_FASE_FINAL, faseLabel, minutosExclusion } from "../../lib/fases";
+import { minutosParaEquipo, rojaConDosMinutos } from "../../lib/sanciones";
 import { Button } from "../../components/ui/Button";
 import { LoadingState } from "../../components/ui/LoadingState";
 import { ErrorState } from "../../components/ui/ErrorState";
@@ -112,11 +113,13 @@ export function ActaDocumento({ datos }: { datos: DatosActa }) {
           titulo={partido.equipo_local?.nombre ?? "Local"}
           jugadores={plantelLocal}
           eventos={eventos}
+          minutosExcl={minutosExclusion(partido.fase)}
         />
         <Plantel
           titulo={partido.equipo_visitante?.nombre ?? "Visitante"}
           jugadores={plantelVisitante}
           eventos={eventos}
+          minutosExcl={minutosExclusion(partido.fase)}
         />
       </div>
 
@@ -203,6 +206,9 @@ function Marcador({ partido }: { partido: Partido }) {
         <div className="font-display text-4xl leading-none">
           {partido.goles_local ?? "—"} : {partido.goles_visitante ?? "—"}
         </div>
+        {textoSerie7m(partido) && (
+          <div className="mt-1 text-xs font-semibold">{textoSerie7m(partido)}</div>
+        )}
         {hayDescanso && (
           <div className="mt-1 text-[10px] uppercase tracking-wide text-navy/50">
             Descanso {partido.goles_local_t1} : {partido.goles_visitante_t1}
@@ -231,10 +237,13 @@ function Plantel({
   titulo,
   jugadores,
   eventos,
+  minutosExcl,
 }: {
   titulo: string;
   jugadores: Jugador[];
   eventos: Evento[];
+  /** 1 en grupos, 2 en la fase final. */
+  minutosExcl: number;
 }) {
   const ordenados = [...jugadores].sort(
     (a, b) => compararCamiseta(a.numero_camiseta, b.numero_camiseta),
@@ -260,7 +269,7 @@ function Plantel({
             const r = resumenDe(eventos, j.id);
             const sanciones = [
               r.amarillas ? `${r.amarillas}A` : "",
-              r.exclusiones ? `${r.exclusiones}×2'` : "",
+              r.exclusiones ? `${r.exclusiones}×${minutosExcl}'` : "",
               r.rojas ? "R" : "",
             ]
               .filter(Boolean)
@@ -345,7 +354,8 @@ function Cronologia({
                 </tr>
               );
               if (!rojaConDosMinutos(e, ordenados)) return fila;
-              // La roja deja al equipo 2 minutos con uno menos (regla del balonmano).
+              // La roja deja al equipo con uno menos lo que dura una exclusión
+              // en esta fase: 1 minuto en grupos, 2 en la fase final.
               return (
                 <Fragment key={e.id}>
                   {fila}
@@ -356,7 +366,7 @@ function Cronologia({
                       {esLocal ? partido.equipo_local?.nombre : partido.equipo_visitante?.nombre}
                     </td>
                     <td className="py-1">—</td>
-                    <td className="py-1">{DOS_MINUTOS_EQUIPO} (por la descalificación)</td>
+                    <td className="py-1">{minutosParaEquipo(minutosExclusion(partido.fase))} (por la descalificación)</td>
                   </tr>
                 </Fragment>
               );
