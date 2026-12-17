@@ -108,3 +108,33 @@ def test_max_una_amonestacion(client, seed, auth):
     assert client.post("/api/v1/eventos", headers=auth, json={**base, "minuto": 3}).status_code == 201
     r = client.post("/api/v1/eventos", headers=auth, json={**base, "minuto": 8})
     assert r.status_code == 409
+
+
+def test_timeline_publico_pone_el_segundo_tiempo_despues(client, seed, auth, app):
+    """La mesa a veces anota el 2do tiempo desde el minuto 1: igual va después."""
+    from app.extensions import db
+    from app.models import Evento
+
+    for minuto in (15, 1):
+        client.post(
+            "/api/v1/eventos",
+            headers=auth,
+            json={
+                "partido_id": seed["p"],
+                "equipo_id": seed["e1"],
+                "jugador_id": seed["j1"],
+                "tipo": "GOL",
+                "minuto": minuto,
+            },
+        )
+    with app.app_context():
+        for e in Evento.query.filter_by(partido_id=seed["p"]).all():
+            e.tiempo = "SEGUNDO_TIEMPO" if e.minuto == 1 else "PRIMER_TIEMPO"
+        db.session.commit()
+    _finalizar_directo(app, seed["p"])
+
+    d = client.get(f"/api/v1/partidos/{seed['p']}/detalle").get_json()["data"]
+    assert [(e["minuto"], e["tiempo"]) for e in d["timeline"]] == [
+        (15, "PRIMER_TIEMPO"),
+        (1, "SEGUNDO_TIEMPO"),
+    ]

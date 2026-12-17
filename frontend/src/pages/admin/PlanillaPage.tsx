@@ -1406,7 +1406,7 @@ function pendientesComoEventos(
         equipo_id: p.equipo_id,
         tipo: p.tipo,
         minuto: p.minuto,
-        tiempo: null,
+        tiempo: p.tiempo ?? null,
         orden_en_equipo: null,
         client_event_id: e.id,
         created_at: null,

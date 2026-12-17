@@ -37,22 +37,45 @@ export function EventTimeline({
   const nombreEquipo = (id: number) =>
     equipos.find((e) => e.id === id)?.nombre ?? `Equipo #${id}`;
 
+  // Primero la mitad y después el minuto: la mesa a veces anota el 2do tiempo
+  // desde 1 («minuto 1 del segundo tiempo»), y por minuto solo quedaba
+  // mezclado con el 1ro. Sin mitad (eventos viejos) cuenta como 1er tiempo.
   // A igual minuto manda el id: los provisionales son negativos, así que se
   // comparan por el orden en que se registraron dentro de la lista.
+  const mitad = (e: Evento) => (e.tiempo === "SEGUNDO_TIEMPO" ? 1 : 0);
   const posicion = new Map(eventos.map((e, i) => [e.id, i]));
   const ordenados = [...eventos].sort((a, b) => {
+    const porMitad = mitad(a) - mitad(b);
     const porMinuto = a.minuto - b.minuto;
     const cmp =
-      porMinuto !== 0
-        ? porMinuto
-        : (posicion.get(a.id) ?? 0) - (posicion.get(b.id) ?? 0);
+      porMitad !== 0
+        ? porMitad
+        : porMinuto !== 0
+          ? porMinuto
+          : (posicion.get(a.id) ?? 0) - (posicion.get(b.id) ?? 0);
     return orden === "reciente-primero" ? -cmp : cmp;
   });
 
+  // Separador de mitades: solo cuando ya hay eventos de los dos tiempos (con
+  // uno solo, el rótulo no aporta nada).
+  const hayDosMitades = new Set(eventos.map(mitad)).size > 1;
+  const rotulo = (e: Evento) => (mitad(e) === 1 ? "2.º tiempo" : "1.er tiempo");
+
   return (
     <ul className="space-y-2">
-      {ordenados.map((ev) => (
+      {ordenados.map((ev, i) => (
         <Fragment key={ev.id}>
+        {hayDosMitades && (i === 0 || mitad(ordenados[i - 1]) !== mitad(ev)) && (
+          <li
+            role="separator"
+            aria-label={rotulo(ev)}
+            className={`flex items-center gap-3 ${i === 0 ? "" : "pt-2"}`}
+          >
+            <span className="h-px flex-1 bg-navy/15" />
+            <span className="heading text-xs uppercase tracking-widest text-navy/60">{rotulo(ev)}</span>
+            <span className="h-px flex-1 bg-navy/15" />
+          </li>
+        )}
         {/* id negativo = registrado en la planilla pero todavía no confirmado
             por el servidor (quedó en la cola de envíos por falta de señal). */}
         <li
