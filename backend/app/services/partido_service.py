@@ -822,7 +822,11 @@ def get_detalle(partido_id, public=False):
 
     partido = get_partido_or_404(partido_id)
     finalizado = partido.estado == EstadoPartidoEnum.FINALIZADO
-    full = finalizado or not public  # admin ve todo; público solo si finalizado
+    # El público ve el partido en vivo (marcador, totales, minuto a minuto)
+    # desde que arranca; el admin, siempre. MVP y observaciones: al cerrar.
+    en_curso = partido.estado == EstadoPartidoEnum.EN_CURSO
+    full = finalizado or en_curso or not public
+    cerrado = finalizado or not public
 
     local = partido.equipo_local
     visitante = partido.equipo_visitante
@@ -956,11 +960,17 @@ def get_detalle(partido_id, public=False):
                 "visitante": _stats_jugadores(ev_visit, plantel_visitante),
             },
             "timeline": timeline,
-            "mvp": _mvp_detalle(partido, ev_local, ev_visit, plantel_local, plantel_visitante),
+            "mvp": (
+                _mvp_detalle(partido, ev_local, ev_visit, plantel_local, plantel_visitante)
+                if cerrado
+                else None
+            ),
             "metadata": {
                 "planillero_nombre": partido.planillero_nombre,
                 "observaciones": partido.observaciones,
-            },
+            }
+            if cerrado
+            else None,
         }
     )
     return base

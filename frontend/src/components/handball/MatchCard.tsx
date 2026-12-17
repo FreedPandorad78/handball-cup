@@ -40,13 +40,14 @@ export function MatchCard({
    */
   desde?: string;
 }) {
-  // El backend expone marcador_visible: solo se muestra el marcador cuando el
-  // partido está FINALIZADO (o si un admin autenticado consulta).
+  // El backend expone marcador_visible: el público ve el marcador en vivo
+  // (EN_CURSO) y al finalizar; antes de empezar, «VS».
   const mostrarMarcador =
     partido.marcador_visible && partido.goles_local !== null;
   const enVivo = partido.estado === "EN_CURSO";
   const finalizado = partido.estado === "FINALIZADO";
-  const linkable = clickable ?? finalizado;
+  // En vivo también abre el detalle: ahí se sigue el minuto a minuto.
+  const linkable = clickable ?? (finalizado || enVivo);
 
   const contenido = (
     <Card
@@ -79,6 +80,7 @@ export function MatchCard({
         {/* El centro mide lo que el marcador y la fecha: la cancha se recorta a
             ese ancho en vez de estirarlo y dejar sin lugar a los nombres. */}
         <div className="flex min-w-0 shrink-0 flex-col items-center px-1 text-center">
+          {/* En vivo el aviso ya lo da la insignia de arriba («En vivo»). */}
           {mostrarMarcador ? (
             <span translate="no" className="heading text-3xl text-navy">
               {partido.goles_local}

@@ -218,8 +218,9 @@ def test_organizador_ve_marcador_en_vivo(client, organizador, seed, auth):
         headers=auth,
         json={"partido_id": seed["p"], "equipo_id": seed["e1"], "jugador_id": seed["j1"], "tipo": "GOL", "minuto": 3},
     )
+    # El público también lo ve en vivo (desde 17-dic-2026).
     publico = client.get(f"/api/v1/partidos/{seed['p']}").get_json()["data"]
-    assert publico["goles_local"] is None
+    assert publico["goles_local"] == 1
     orga = client.get(f"/api/v1/partidos/{seed['p']}", headers=organizador).get_json()["data"]
     assert orga["goles_local"] == 1
 
@@ -306,7 +307,7 @@ def test_roles_sin_panel_ven_lo_mismo_que_el_publico(client, auth, seed, rol):
     )
     h = _bearer(_token_de(client, auth, "cuenta", rol))
     partido = client.get(f"/api/v1/partidos/{seed['p']}", headers=h).get_json()["data"]
-    assert partido["goles_local"] is None
+    assert partido["goles_local"] == 1  # como el público: marcador en vivo
     assert client.get(f"/api/v1/eventos?partido_id={seed['p']}", headers=h).get_json()["data"] == []
 
 

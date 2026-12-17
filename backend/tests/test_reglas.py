@@ -13,7 +13,7 @@ def _finalizar_directo(app, partido_id):
 
 # --- Visibilidad pública por estado --------------------------------------
 
-def test_publico_no_ve_marcador_en_curso(client, seed, auth):
+def test_publico_ve_marcador_en_curso(client, seed, auth):
     # Registrar un gol (admin) en el partido EN_CURSO.
     client.post(
         "/api/v1/eventos",
@@ -26,13 +26,26 @@ def test_publico_no_ve_marcador_en_curso(client, seed, auth):
             "minuto": 5,
         },
     )
-    # Público (sin token) NO debe ver marcador ni timeline.
+    # El público sigue el partido en vivo: marcador y minuto a minuto. El MVP
+    # y las observaciones de la mesa esperan al cierre del acta.
     d = client.get(f"/api/v1/partidos/{seed['p']}/detalle").get_json()["data"]
-    assert d["disponible"] is False
-    assert d["marcador"]["visible"] is False
-    assert d["marcador"]["final"] is None
-    assert d["timeline"] == []
-    assert d["totales"] is None
+    assert d["disponible"] is True
+    assert d["marcador"]["final"]["local"] == 1
+    assert len(d["timeline"]) == 1
+    assert d["mvp"] is None
+    assert d["metadata"] is None
+
+
+def test_publico_no_ve_marcador_programado(client, seed, app):
+    from app.extensions import db
+    from app.models import Partido
+
+    with app.app_context():
+        db.session.get(Partido, seed["p"]).estado = "PROGRAMADO"
+        db.session.commit()
+    d = client.get(f"/api/v1/partidos/{seed['p']}").get_json()["data"]
+    assert d["marcador_visible"] is False
+    assert d["goles_local"] is None
 
 
 def test_publico_ve_todo_finalizado(client, seed, auth, app):
