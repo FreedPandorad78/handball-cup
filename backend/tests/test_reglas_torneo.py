@@ -174,7 +174,7 @@ def _otro_partido_en_curso(app, seed):
         return p.id
 
 
-def test_planillero_no_ve_marcador_en_vivo_de_otros_partidos(client, app, auth, seed):
+def test_planillero_ve_otros_partidos_como_el_publico(client, app, auth, seed):
     pid, plan = _planillero(client, auth, "ana")
     pid_luis, _ = _planillero(client, auth, "luis")
     _asignar(client, auth, seed["p"], pid, pid_luis)
@@ -184,19 +184,17 @@ def test_planillero_no_ve_marcador_en_vivo_de_otros_partidos(client, app, auth, 
     pid_caro, _ = _planillero(client, auth, "caro")
     _asignar(client, auth, otro, pid_beto, pid_caro)
 
+    # Marcador en vivo como cualquiera del público, pero sin lo de la mesa.
     r = client.get(f"{A}/partidos/{otro}", headers=plan).get_json()["data"]
-    assert r["goles_local"] is None
-    assert r["marcador_visible"] is False
+    assert r["marcador_visible"] is True
+    assert r["mvp"] is None
     assert "cronometro" not in r
-
-    lista = client.get(f"{A}/partidos", headers=plan).get_json()["data"]
-    por_id = {p["id"]: p for p in lista}
-    assert por_id[otro]["goles_local"] is None
 
     detalle = client.get(f"{A}/partidos/{otro}/detalle", headers=plan).get_json()[
         "data"
     ]
-    assert detalle["disponible"] is False
+    assert detalle["disponible"] is True
+    assert detalle["metadata"] is None
 
     eventos = client.get(f"{A}/eventos?partido_id={otro}", headers=plan).get_json()
     assert eventos["data"] == []

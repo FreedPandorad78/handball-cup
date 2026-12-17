@@ -1,5 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { Analytics } from "@vercel/analytics/react";
 import App from "./App";
 import "./styles/globals.css";
 import { registrarServiceWorker } from "./lib/registrarSW";
@@ -14,6 +15,9 @@ recargarSiHayVersionNueva();
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App />
+    {/* Vercel Web Analytics: visitas y páginas vistas, sin cookies. Solo envía
+        datos en el sitio publicado en Vercel (en local no hace nada). */}
+    <Analytics />
   </StrictMode>,
 );
 

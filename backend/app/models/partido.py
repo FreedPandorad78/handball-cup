@@ -238,8 +238,14 @@ class Partido(db.Model):
         }
 
     def to_dict(self, public=False):
-        # Regla del acta: el público solo ve el marcador cuando FINALIZADO.
-        ocultar_marcador = public and not self.esta_finalizado
+        # El público ve el marcador en vivo (EN_CURSO) y al final. Antes solo
+        # al FINALIZAR; la organización pidió seguirlo en vivo (17-dic-2026).
+        # El MVP sí espera al cierre del acta.
+        ocultar_marcador = public and self.estado not in (
+            EstadoPartidoEnum.EN_CURSO,
+            EstadoPartidoEnum.FINALIZADO,
+        )
+        ocultar_mvp = public and not self.esta_finalizado
         data = {
             "id": self.id,
             "equipo_local_id": self.equipo_local_id,
@@ -277,7 +283,7 @@ class Partido(db.Model):
             "planilleros": [] if public else [a.to_dict() for a in self.planilleros_asignados],
             "observaciones": self.observaciones,
             # El público lo ve con el resultado: al terminar el partido.
-            "mvp": None if ocultar_marcador else self.mvp_dict(),
+            "mvp": None if ocultar_marcador or ocultar_mvp else self.mvp_dict(),
             # Serie de 7 m tras el empate (null si no hubo).
             "goles_7m_local": None if ocultar_marcador else self.goles_7m_local,
             "goles_7m_visitante": None if ocultar_marcador else self.goles_7m_visitante,
