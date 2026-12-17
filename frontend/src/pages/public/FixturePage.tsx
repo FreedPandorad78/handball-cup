@@ -54,6 +54,20 @@ export function FixturePage() {
 
   const secciones = useMemo(() => agrupar(partidos), [partidos]);
 
+  // Los que se están jugando, de todas las categorías, arriba de todo. El
+  // fixture va por categoría y con dos partidos a la vez (uno por coliseo) el
+  // segundo quedaba muy abajo, después de toda la otra categoría: parecía que
+  // no estaba. Con el filtro «En vivo» ya salen solos, no se repiten.
+  const enVivo = useMemo(
+    () =>
+      estado
+        ? []
+        : partidos
+            .filter((p) => p.estado === "EN_CURSO")
+            .sort((a, b) => a.hora.localeCompare(b.hora) || (a.cancha ?? "").localeCompare(b.cancha ?? "")),
+    [partidos, estado],
+  );
+
   const hayFiltros = categoria || grupo || estado || fecha;
   const limpiar = () => {
     setCategoria("");
@@ -140,6 +154,19 @@ export function FixturePage() {
         )
       ) : (
         <div className="space-y-8">
+          {enVivo.length > 0 && (
+            <section aria-labelledby="en-vivo-ahora">
+              <h2 id="en-vivo-ahora" className="heading flex items-center gap-2 text-2xl text-navy">
+                <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-red-600" aria-hidden="true" />
+                En vivo ahora
+              </h2>
+              <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {enVivo.map((p) => (
+                  <MatchCard key={p.id} partido={p} highlight clickable desde="/fixture" />
+                ))}
+              </div>
+            </section>
+          )}
           {secciones.map((cat) => (
             <section key={cat.categoria}>
               <h2 className="heading text-2xl text-navy">
