@@ -51,5 +51,12 @@ describe("EventTimeline · orden por mitad", () => {
   it("en la planilla (reciente primero): el 2do tiempo arriba", () => {
     render(<EventTimeline eventos={eventos} jugadores={jugadores} equipos={equipos} orden="reciente-primero" />);
     expect(orden()).toEqual(["Del segundo", "Del primero", "Viejo sin mitad"]);
+    const rotulos = screen.getAllByRole("separator").map((n) => n.textContent);
+    expect(rotulos).toEqual(["2.º tiempo", "1.er tiempo"]);
+  });
+
+  it("con un solo tiempo no pone separador", () => {
+    render(<EventTimeline eventos={[ev(11, 15, "PRIMER_TIEMPO", 1)]} jugadores={jugadores} equipos={equipos} />);
+    expect(screen.queryByRole("separator")).not.toBeInTheDocument();
   });
 });
