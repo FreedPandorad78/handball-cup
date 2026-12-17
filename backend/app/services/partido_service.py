@@ -884,6 +884,10 @@ def get_detalle(partido_id, public=False):
         .order_by(Evento.minuto.asc(), Evento.id.asc())
         .all()
     )
+    # El 2do tiempo siempre después del 1ro: la mesa a veces lo anota desde el
+    # minuto 1 y por minuto quedaba mezclado (sort estable: conserva el orden
+    # por minuto dentro de cada mitad).
+    eventos.sort(key=lambda e: e.tiempo == "SEGUNDO_TIEMPO")
     ev_local = [e for e in eventos if e.equipo_id == partido.equipo_local_id]
     ev_visit = [e for e in eventos if e.equipo_id == partido.equipo_visitante_id]
 

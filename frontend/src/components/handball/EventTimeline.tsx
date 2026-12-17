@@ -37,15 +37,22 @@ export function EventTimeline({
   const nombreEquipo = (id: number) =>
     equipos.find((e) => e.id === id)?.nombre ?? `Equipo #${id}`;
 
+  // Primero la mitad y después el minuto: la mesa a veces anota el 2do tiempo
+  // desde 1 («minuto 1 del segundo tiempo»), y por minuto solo quedaba
+  // mezclado con el 1ro. Sin mitad (eventos viejos) cuenta como 1er tiempo.
   // A igual minuto manda el id: los provisionales son negativos, así que se
   // comparan por el orden en que se registraron dentro de la lista.
+  const mitad = (e: Evento) => (e.tiempo === "SEGUNDO_TIEMPO" ? 1 : 0);
   const posicion = new Map(eventos.map((e, i) => [e.id, i]));
   const ordenados = [...eventos].sort((a, b) => {
+    const porMitad = mitad(a) - mitad(b);
     const porMinuto = a.minuto - b.minuto;
     const cmp =
-      porMinuto !== 0
-        ? porMinuto
-        : (posicion.get(a.id) ?? 0) - (posicion.get(b.id) ?? 0);
+      porMitad !== 0
+        ? porMitad
+        : porMinuto !== 0
+          ? porMinuto
+          : (posicion.get(a.id) ?? 0) - (posicion.get(b.id) ?? 0);
     return orden === "reciente-primero" ? -cmp : cmp;
   });
 
