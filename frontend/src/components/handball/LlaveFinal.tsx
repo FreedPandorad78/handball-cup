@@ -11,13 +11,24 @@ import { armarLlave, type Casilla, type Lado } from "../../lib/llave";
  * Pensado primero para el celular (90 % del público): dos columnas angostas,
  * nombres en dos líneas como máximo y los conectores dibujados con bordes.
  */
-export function LlaveFinal({ categoria, partidos }: { categoria: Categoria; partidos: Partido[] }) {
+export function LlaveFinal({
+  categoria,
+  partidos,
+  titulo = "Fase final",
+  desde = "/fixture",
+}: {
+  categoria: Categoria;
+  partidos: Partido[];
+  titulo?: string;
+  /** Página a la que vuelve el detalle del partido. */
+  desde?: string;
+}) {
   const llave = armarLlave(categoria, partidos);
 
   return (
     <section aria-label="Llave de la fase final" className="rounded-xl bg-white p-3 shadow-card sm:p-5">
       <div className="mb-3 flex items-center justify-between gap-2">
-        <h3 className="heading text-lg text-navy">Fase final</h3>
+        <h3 className="heading text-lg text-navy">{titulo}</h3>
         {llave.campeon && (
           <span className="rounded-full bg-gold/20 px-3 py-1 text-xs font-semibold text-navy">
             🏆 Campeón: <span translate="no">{llave.campeon}</span>
@@ -28,8 +39,8 @@ export function LlaveFinal({ categoria, partidos }: { categoria: Categoria; part
       {llave.semis ? (
         <div className="grid grid-cols-[minmax(0,1fr)_20px_minmax(0,1fr)] items-stretch sm:grid-cols-[minmax(0,1fr)_32px_minmax(0,1fr)]">
           <div className="flex flex-col justify-center gap-4">
-            <CasillaPartido c={llave.semis[0]} />
-            <CasillaPartido c={llave.semis[1]} />
+            <CasillaPartido desde={desde} c={llave.semis[0]} />
+            <CasillaPartido desde={desde} c={llave.semis[1]} />
           </div>
           {/* Conector: corchete entre las dos semis y línea hacia la final. */}
           <div className="relative" aria-hidden="true">
@@ -37,24 +48,24 @@ export function LlaveFinal({ categoria, partidos }: { categoria: Categoria; part
             <div className="absolute left-1/2 right-0 top-1/2 border-t-2 border-navy/20" />
           </div>
           <div className="flex flex-col justify-center">
-            <CasillaPartido c={llave.final} destacada />
+            <CasillaPartido desde={desde} c={llave.final} destacada />
           </div>
         </div>
       ) : (
         <div className="mx-auto max-w-sm">
-          <CasillaPartido c={llave.final} destacada />
+          <CasillaPartido desde={desde} c={llave.final} destacada />
         </div>
       )}
 
       <div className={`mt-4 grid gap-3 ${llave.quinto ? "grid-cols-2" : "mx-auto max-w-sm grid-cols-1"}`}>
-        <CasillaPartido c={llave.tercer} />
-        {llave.quinto && <CasillaPartido c={llave.quinto} />}
+        <CasillaPartido desde={desde} c={llave.tercer} />
+        {llave.quinto && <CasillaPartido desde={desde} c={llave.quinto} />}
       </div>
     </section>
   );
 }
 
-function CasillaPartido({ c, destacada = false }: { c: Casilla; destacada?: boolean }) {
+function CasillaPartido({ c, destacada = false, desde }: { c: Casilla; destacada?: boolean; desde: string }) {
   const enVivo = c.partido?.estado === "EN_CURSO";
   const cuerpo = (
     <div
@@ -85,7 +96,7 @@ function CasillaPartido({ c, destacada = false }: { c: Casilla; destacada?: bool
   return c.partido ? (
     <Link
       to={`/partidos/${c.partido.id}`}
-      state={{ desde: "/fixture" }}
+      state={{ desde }}
       className="block rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
     >
       {cuerpo}

@@ -23,6 +23,9 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { Reveal } from "../../components/ui/Reveal";
 import { MatchCard } from "../../components/handball/MatchCard";
 import { TeamCrest } from "../../components/handball/TeamCrest";
+import { LlaveFinal } from "../../components/handball/LlaveFinal";
+import { FilterPills } from "../../components/ui/FilterPills";
+import { GRUPO_FASE_FINAL } from "../../lib/fases";
 import { iniciales, formatFecha } from "../../lib/format";
 import { useAutoRefresco } from "../../hooks/useAutoRefresco";
 
@@ -35,6 +38,7 @@ interface HomeStats {
 interface HomeData {
   enVivo: Partido[];
   proximos: Partido[];
+  faseFinal: Partido[];
   posiciones: PosicionFila[];
   goleadores: Goleador[];
   fotos: GaleriaFoto[];
@@ -50,10 +54,12 @@ export function HomePage() {
     // Los contadores y el rango de fechas salen de /estadisticas/resumen. Antes
     // se bajaba el fixture completo y la lista de equipos solo para contarlos:
     // ~103 KB para mostrar tres números y dos fechas.
-    const [enVivo, programados, posiciones, goleadores, fotos, resumen] =
+    const [enVivo, programados, faseFinal, posiciones, goleadores, fotos, resumen] =
       await Promise.all([
         partidosApi.list({ estado: "EN_CURSO" }),
         partidosApi.list({ estado: "PROGRAMADO" }),
+        // Solo los de la fase final (semis, final…), para el dibujo de la llave.
+        partidosApi.list({ grupo: GRUPO_FASE_FINAL }).catch(() => [] as Partido[]),
         estadisticasApi.posiciones(),
         estadisticasApi.goleadores(undefined, 8),
         galeriaApi.list().catch(() => []),
@@ -66,6 +72,7 @@ export function HomePage() {
     return {
       enVivo,
       proximos: programados.slice(0, 4),
+      faseFinal,
       posiciones, // completa: se agrupa por categoría/grupo en el resumen
       goleadores,
       fotos: fotos.slice(0, 6),
@@ -131,6 +138,14 @@ export function HomePage() {
         </Reveal>
       )}
 
+      {/* Dibujo de la fase final, una categoría a la vez. */}
+      {data.categorias.length > 0 && (
+        <Reveal as="section">
+          <SectionHead eyebrow="Camino al título" titulo="Fase final" to="/fixture" cta="Ver fixture" />
+          <FaseFinalHome categorias={data.categorias} partidos={data.faseFinal} />
+        </Reveal>
+      )}
+
       {/* Resumen rápido y cifras: sin partidos jugados eran tarjetas vacías y
           tres ceros, que hacían ver la portada abandonada. Aparecen con el
           primer partido finalizado. */}
@@ -189,6 +204,41 @@ export function HomePage() {
           </div>
         </Reveal>
       )}
+    </div>
+  );
+}
+
+/* ---------------- Fase final ---------------- */
+
+/**
+ * Llave de una categoría con pestañas para cambiar. Arranca en la que tiene
+ * un partido de fase final en juego; si no, en la del próximo; si no, en la
+ * primera.
+ */
+function FaseFinalHome({ categorias, partidos }: { categorias: Categoria[]; partidos: Partido[] }) {
+  const inicial = () => {
+    const enJuego = partidos.find((p) => p.estado === "EN_CURSO");
+    const proximo = [...partidos]
+      .filter((p) => p.estado === "PROGRAMADO")
+      .sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora))[0];
+    const c = (enJuego ?? proximo)?.categoria;
+    return c && categorias.includes(c) ? c : categorias[0];
+  };
+  const [categoria, setCategoria] = useState<Categoria>(inicial);
+
+  return (
+    <div className="space-y-3">
+      <FilterPills<Categoria>
+        value={categoria}
+        onChange={(v) => v && setCategoria(v)}
+        options={categorias.map((c) => ({ value: c, label: CATEGORIA_LABEL[c] }))}
+      />
+      <LlaveFinal
+        categoria={categoria}
+        partidos={partidos.filter((p) => p.categoria === categoria)}
+        titulo={CATEGORIA_LABEL[categoria]}
+        desde="/"
+      />
     </div>
   );
 }
