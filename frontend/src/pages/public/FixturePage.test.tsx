@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
 const m = vi.hoisted(() => ({ list: vi.fn() }));
@@ -34,5 +34,17 @@ describe("FixturePage · En vivo ahora", () => {
     render(<MemoryRouter><FixturePage /></MemoryRouter>);
     expect(await screen.findByText("Leones")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /En vivo ahora/ })).not.toBeInTheDocument();
+  });
+
+  it("con el filtro «Fase final» también sale el dibujo de la llave", async () => {
+    m.list.mockResolvedValue([
+      partido(3, "INFANTIL_MASCULINO", "FINALIZADO", "Coliseo Principal", "Leones"),
+      { ...partido(4, "INFANTIL_MASCULINO", "PROGRAMADO", "Coliseo Principal", "Corazonista A"), grupo: "FF", fase: "SEMIFINAL" },
+    ]);
+    render(<MemoryRouter><FixturePage /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole("button", { name: "Fase final" }));
+    expect(screen.getByRole("region", { name: "Llave de la fase final" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Grupo A" }));
+    expect(screen.queryByRole("region", { name: "Llave de la fase final" })).not.toBeInTheDocument();
   });
 });

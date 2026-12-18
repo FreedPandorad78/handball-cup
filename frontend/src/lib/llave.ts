@@ -74,7 +74,7 @@ const rotulo = (nombre: string): Lado => ({ nombre, pendiente: true });
 /** Equipo que sale de una semifinal (ganador o perdedor), o el rótulo si aún no se sabe. */
 function deSemi(semi: Partido | undefined, n: 1 | 2, quien: "ganador" | "perdedor"): Lado {
   const r = resultado(semi);
-  if (!semi || !r) return rotulo(`${quien === "ganador" ? "Ganador" : "Perdedor"} semifinal ${n}`);
+  if (!semi || !r) return rotulo(`${quien === "ganador" ? "Ganador" : "Eliminado"} semifinal ${n}`);
   const lado = quien === "ganador" ? r.ganador : r.ganador === "local" ? "visitante" : "local";
   const equipo = lado === "local" ? semi.equipo_local : semi.equipo_visitante;
   return { nombre: equipo?.nombre ?? "Por definir", pendiente: false, color: equipo?.color };

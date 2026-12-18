@@ -22,7 +22,7 @@ describe("armarLlave", () => {
     expect(k.semis![0].visitante.nombre).toBe("4.º del grupo");
     expect(k.semis![1].cuando).toBe("Vie 18 · 15:00");
     expect(k.final.local.nombre).toBe("Ganador semifinal 1");
-    expect(k.tercer.visitante.nombre).toBe("Perdedor semifinal 2");
+    expect(k.tercer.visitante.nombre).toBe("Eliminado semifinal 2");
     expect(k.quinto).toBeNull();
     expect(k.campeon).toBeNull();
   });

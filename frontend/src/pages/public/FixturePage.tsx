@@ -204,9 +204,9 @@ export function FixturePage() {
                     </div>
                   </div>
                 ))}
-                {/* La llave necesita todos los partidos de la categoría: con
-                    filtro de grupo, estado o fecha quedaría a medias. */}
-                {!grupo && !estado && !fecha && (
+                {/* La llave necesita todos los partidos de la fase final: con
+                    filtro de estado, fecha u otro grupo quedaría a medias. */}
+                {(!grupo || grupo === GRUPO_FASE_FINAL) && !estado && !fecha && (
                   <LlaveFinal categoria={cat.categoria} partidos={cat.partidos} />
                 )}
               </div>
