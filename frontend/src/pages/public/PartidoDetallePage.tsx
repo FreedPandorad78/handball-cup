@@ -17,9 +17,11 @@ import { LoadingState } from "../../components/ui/LoadingState";
 import { ErrorState } from "../../components/ui/ErrorState";
 import { TeamCrest } from "../../components/handball/TeamCrest";
 import { useAutoRefresco } from "../../hooks/useAutoRefresco";
-import { faseLabel, minutosExclusion } from "../../lib/fases";
+import { esFaseDeGrupos, faseLabel, minutosExclusion } from "../../lib/fases";
 import { MarcaEvento, MinutosExclusionContext } from "../../components/handball/MarcaEvento";
 import { MvpDestacado } from "../../components/handball/MvpDestacado";
+import { FinalDestacada } from "../../components/handball/FinalDestacada";
+import { resultado } from "../../lib/llave";
 import { minutosParaEquipo, rojaConDosMinutos } from "../../lib/sanciones";
 
 
@@ -74,6 +76,12 @@ export function PartidoDetallePage() {
 
   const d = data;
   const full = d.disponible;
+  // Fase final: franja con la fase en dorado y marcador con borde dorado,
+  // igual que las tarjetas del fixture. La final, con franja dorada y trofeo.
+  const faseFinal = !esFaseDeGrupos(d.contexto.fase);
+  const esFinal = (d.contexto.fase ?? "").trim().toUpperCase() === "FINAL";
+  const ganadorFinal = esFinal ? resultado(d.partido)?.ganador : undefined;
+  const campeon = ganadorFinal ? d.equipos[ganadorFinal] : null;
 
   return (
     // 1' o 2' en las marcas de exclusión, según la fase (reglamento, punto 16).
@@ -96,9 +104,28 @@ export function PartidoDetallePage() {
         </div>
       </div>
 
+      {/* La final tiene portada propia, en la línea de la del MVP. */}
+      {esFinal && <FinalDestacada categoria={CATEGORIA_LABEL[d.contexto.categoria]} campeon={campeon} />}
+
       {/* 2. Bloque encabezado (franja navy) */}
-      <Card className="overflow-hidden">
-        <div className="bg-navy px-5 py-4 text-center text-cream">
+      <Card className={`overflow-hidden ${faseFinal ? "ring-2 ring-gold" : ""}`}>
+        {faseFinal && !esFinal && (
+          <div
+            className={`px-5 py-2 text-center ${
+              esFinal ? "bg-gradient-to-r from-gold-dark via-gold to-gold-dark text-navy" : "bg-navy text-gold"
+            }`}
+          >
+            <p className="heading text-xl tracking-[0.2em]">
+              {esFinal ? "🏆 " : "★ "}
+              {faseLabel(d.contexto.fase)}
+              {esFinal ? "" : " ★"}
+            </p>
+            <p className={`text-xs font-semibold uppercase tracking-widest ${esFinal ? "text-navy/70" : "text-cream/60"}`}>
+              {CATEGORIA_LABEL[d.contexto.categoria]}
+            </p>
+          </div>
+        )}
+        <div className={`bg-navy px-5 py-4 text-center text-cream ${faseFinal && !esFinal ? "border-t border-gold/30" : ""}`}>
           <p className="heading text-3xl leading-none">
             {d.encabezado.hora ?? "--:--"}
           </p>
@@ -122,7 +149,9 @@ export function PartidoDetallePage() {
       </Card>
 
       {/* 3. Marcador principal */}
-      <Card className="px-3 py-5 sm:p-6">
+      <Card
+        className={`px-3 py-5 sm:p-6 ${faseFinal ? "bg-gradient-to-b from-white to-gold/15 ring-1 ring-gold/70" : ""}`}
+      >
         <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-start gap-1 sm:gap-3">
           <TeamLado
             nombre={d.equipos.local.nombre}
