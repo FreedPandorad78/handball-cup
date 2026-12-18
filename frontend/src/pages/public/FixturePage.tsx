@@ -1,4 +1,5 @@
-import { etiquetaGrupo, faseFinalPendiente, GRUPO_FASE_FINAL } from "../../lib/fases";
+import { etiquetaGrupo, GRUPO_FASE_FINAL } from "../../lib/fases";
+import { LlaveFinal } from "../../components/handball/LlaveFinal";
 import { useMemo, useState } from "react";
 import { partidosApi } from "../../api/partidosApi";
 import type { Categoria, EstadoPartido, Partido } from "../../api/types";
@@ -203,31 +204,16 @@ export function FixturePage() {
                     </div>
                   </div>
                 ))}
-                {!hayFiltros && <PorDefinir partidos={cat.partidos} />}
+                {/* La llave necesita todos los partidos de la categoría: con
+                    filtro de grupo, estado o fecha quedaría a medias. */}
+                {!grupo && !estado && !fecha && (
+                  <LlaveFinal categoria={cat.categoria} partidos={cat.partidos} />
+                )}
               </div>
             </section>
           ))}
         </div>
       )}
-    </div>
-  );
-}
-
-/** Lo que falta de la fase final, mientras no se carga (semis, finales). */
-function PorDefinir({ partidos }: { partidos: Partido[] }) {
-  const pendiente = faseFinalPendiente(partidos);
-  if (!pendiente) return null;
-  // Si ya hay semifinales, el rótulo «Fase final» ya está arriba de ellas.
-  const yaHayFaseFinal = partidos.some((p) => p.grupo === GRUPO_FASE_FINAL);
-  return (
-    <div>
-      <div className={`mb-2 ${yaHayFaseFinal ? "hidden" : "inline-flex"} items-center gap-2 rounded-full bg-navy px-3 py-1 text-xs font-semibold uppercase tracking-wide text-cream`}>
-        {etiquetaGrupo(GRUPO_FASE_FINAL)}
-      </div>
-      <div className="rounded-xl border-2 border-dashed border-navy/20 bg-white/60 px-4 py-5 text-center">
-        <p className="heading text-lg text-navy">{pendiente.titulo}</p>
-        <p className="mx-auto mt-1 max-w-md text-sm text-navy/60">{pendiente.detalle}</p>
-      </div>
     </div>
   );
 }
