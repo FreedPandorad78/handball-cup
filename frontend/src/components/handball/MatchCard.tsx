@@ -3,7 +3,7 @@ import { textoSerie7m } from "../../lib/serie7m";
 import type { Partido } from "../../api/types";
 import { CATEGORIA_LABEL } from "../../api/types";
 import { formatFecha, formatFechaSinAnio, palabraMasLarga } from "../../lib/format";
-import { faseLabel } from "../../lib/fases";
+import { esFaseDeGrupos, faseLabel } from "../../lib/fases";
 import { Card } from "../ui/Card";
 import { EstadoBadge } from "../ui/Badge";
 import { TeamCrest } from "./TeamCrest";
@@ -48,20 +48,48 @@ export function MatchCard({
   const finalizado = partido.estado === "FINALIZADO";
   // En vivo también abre el detalle: ahí se sigue el minuto a minuto.
   const linkable = clickable ?? (finalizado || enVivo);
+  // Fase final (semis, final, 3.º y 5.º puesto): tarjeta especial, dorada. La
+  // final, además, con trofeo y encabezado dorado.
+  const faseFinal = !esFaseDeGrupos(partido.fase);
+  const esFinal = (partido.fase ?? "").trim().toUpperCase() === "FINAL";
 
   const contenido = (
     <Card
-      className={`flex h-full flex-col overflow-hidden ${highlight ? "ring-2 ring-gold" : ""} ${
+      className={`flex h-full flex-col overflow-hidden ${
+        highlight ? "ring-2 ring-gold" : faseFinal ? "ring-1 ring-gold/70" : ""
+      } ${faseFinal ? "bg-gradient-to-b from-white to-gold/10" : ""} ${
         linkable ? "transition-transform hover:-translate-y-0.5 hover:ring-2 hover:ring-gold" : ""
       }`}
     >
-      <div className="flex items-center justify-between gap-2 border-b border-navy/5 bg-cream/60 px-4 py-2 text-xs text-navy/60">
-        <span className="line-clamp-2 min-w-0 font-semibold uppercase leading-snug tracking-wide">
-          {CATEGORIA_LABEL[partido.categoria]}
-          {partido.fase ? ` · ${faseLabel(partido.fase)}` : ""}
-        </span>
-        <EstadoBadge estado={partido.estado} />
-      </div>
+      {faseFinal ? (
+        <div
+          className={`flex items-center justify-between gap-2 px-4 py-2 text-xs ${
+            esFinal ? "bg-gradient-to-r from-gold-dark via-gold to-gold-dark text-navy" : "bg-navy text-cream/70"
+          }`}
+        >
+          <span className="line-clamp-2 min-w-0 leading-snug">
+            <span
+              className={`heading mr-2 text-sm tracking-widest ${esFinal ? "text-navy" : "text-gold"}`}
+            >
+              {esFinal ? "🏆 " : "★ "}
+              {faseLabel(partido.fase)}
+            </span>
+            <span className="font-semibold uppercase tracking-wide">{CATEGORIA_LABEL[partido.categoria]}</span>
+          </span>
+          {/* Fondo claro: la insignia de estado está pensada para fondo claro. */}
+          <span className="shrink-0 rounded-full bg-cream">
+            <EstadoBadge estado={partido.estado} />
+          </span>
+        </div>
+      ) : (
+        <div className="flex items-center justify-between gap-2 border-b border-navy/5 bg-cream/60 px-4 py-2 text-xs text-navy/60">
+          <span className="line-clamp-2 min-w-0 font-semibold uppercase leading-snug tracking-wide">
+            {CATEGORIA_LABEL[partido.categoria]}
+            {partido.fase ? ` · ${faseLabel(partido.fase)}` : ""}
+          </span>
+          <EstadoBadge estado={partido.estado} />
+        </div>
+      )}
 
       {/* flex-1: si la tarjeta del lado es más alta (nombres en dos líneas),
           el espacio sobrante queda acá y la barra del MVP sigue pegada abajo. */}
