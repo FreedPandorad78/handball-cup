@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 
@@ -46,5 +46,44 @@ describe("FixturePage · En vivo ahora", () => {
     expect(screen.getByRole("region", { name: "Llave de la fase final" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Grupo A" }));
     expect(screen.queryByRole("region", { name: "Llave de la fase final" })).not.toBeInTheDocument();
+  });
+});
+
+describe("FixturePage · Próximos partidos", () => {
+  afterEach(() => vi.useRealTimers());
+  const prog = (id: number, fecha: string, hora: string, cancha: string, local: string, categoria = "CADETE_FEMENINO") => ({
+    ...partido(id, categoria, "PROGRAMADO", cancha, local), fecha, hora,
+  });
+
+  it("arriba muestra los programados del próximo día de juego, por hora y de todas las categorías", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 18, 21, 0));
+    m.list.mockResolvedValue([
+      partido(1, "INFANTIL_FEMENINO", "FINALIZADO", "Coliseo Principal", "Jugado"),
+      prog(2, "2026-12-17", "09:00", "Coliseo Principal", "Atrasado"),
+      prog(3, "2026-12-19", "11:00", "Coliseo Principal", "Bogotá"),
+      prog(4, "2026-12-19", "09:00", "Coliseo Principal", "Corazonista", "INFANTIL_FEMENINO"),
+      prog(5, "2026-12-19", "09:00", "Coliseo Alterno", "Dynamo", "INFANTIL_FEMENINO"),
+      prog(6, "2026-12-20", "09:00", "Coliseo Principal", "Otro día"),
+    ]);
+    render(<MemoryRouter><FixturePage /></MemoryRouter>);
+    const bloque = (await screen.findByRole("heading", { name: "Próximos partidos" })).closest("section")!;
+    expect(within(bloque).getByText(/19 de diciembre/)).toBeInTheDocument();
+    const nombres = within(bloque).getAllByText(/^(Jugado|Atrasado|Bogotá|Corazonista|Dynamo|Otro día)$/).map((n) => n.textContent);
+    expect(nombres).toEqual(["Dynamo", "Corazonista", "Bogotá"]);
+    // Va antes de las categorías.
+    const secciones = screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
+    expect(secciones.indexOf("Próximos partidos")).toBeLessThan(secciones.indexOf("Cadete Femenino"));
+  });
+
+  it("con filtro de estado no aparece (la lista ya es esa)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 11, 18, 21, 0));
+    m.list.mockResolvedValue([prog(3, "2026-12-19", "11:00", "Coliseo Principal", "Bogotá")]);
+    render(<MemoryRouter><FixturePage /></MemoryRouter>);
+    expect(await screen.findByRole("heading", { name: "Próximos partidos" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Programado" }));
+    expect(await screen.findByText("Bogotá")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Próximos partidos" })).not.toBeInTheDocument();
   });
 });
