@@ -57,21 +57,27 @@ export function MatchCard({
     <Card
       className={`flex h-full flex-col overflow-hidden ${
         highlight ? "ring-2 ring-gold" : faseFinal ? "ring-1 ring-gold/70" : ""
-      } ${faseFinal ? "bg-gradient-to-b from-white to-gold/10" : ""} ${
+      } ${faseFinal ? "bg-gradient-to-b from-white to-gold/10" : ""} ${esFinal ? "final-card" : ""} ${
         linkable ? "transition-transform hover:-translate-y-0.5 hover:ring-2 hover:ring-gold" : ""
       }`}
     >
       {faseFinal ? (
         <div
           className={`flex items-center justify-between gap-2 px-4 py-2 text-xs ${
-            esFinal ? "bg-gradient-to-r from-gold-dark via-gold to-gold-dark text-navy" : "bg-navy text-cream/70"
+            esFinal ? "final-encabezado bg-gradient-to-r from-gold-dark via-gold to-gold-dark text-navy" : "bg-navy text-cream/70"
           }`}
         >
           <span className="line-clamp-2 min-w-0 leading-snug">
             <span
               className={`heading mr-2 text-sm tracking-widest ${esFinal ? "text-navy" : "text-gold"}`}
             >
-              {esFinal ? "🏆 " : "★ "}
+              {esFinal ? (
+                <>
+                  <span className="final-trofeo" aria-hidden="true">🏆</span>{" "}
+                </>
+              ) : (
+                "★ "
+              )}
               {faseLabel(partido.fase)}
             </span>
             <span className="font-semibold uppercase tracking-wide">{CATEGORIA_LABEL[partido.categoria]}</span>
@@ -118,7 +124,7 @@ export function MatchCard({
           ) : enVivo ? (
             <span className="heading text-xl text-red-600">En vivo</span>
           ) : (
-            <span className="heading text-2xl text-navy/40">VS</span>
+            <span className={`heading text-2xl ${esFinal ? "final-vs" : "text-navy/40"}`}>VS</span>
           )}
           <span className="mt-1 whitespace-nowrap text-xs text-navy/60">
             <span className="sm:hidden">{formatFechaSinAnio(partido.fecha)}</span>
