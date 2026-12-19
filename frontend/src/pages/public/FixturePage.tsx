@@ -5,7 +5,7 @@ import { partidosApi } from "../../api/partidosApi";
 import type { Categoria, EstadoPartido, Partido } from "../../api/types";
 import { CATEGORIAS, CATEGORIA_LABEL, ESTADOS, ESTADO_LABEL } from "../../api/types";
 import { useAsync } from "../../hooks/useAsync";
-import { formatFechaLarga } from "../../lib/format";
+import { formatFechaLarga, hoyLocal } from "../../lib/format";
 import { SectionTitle } from "../../components/ui/SectionTitle";
 import { FilterPills } from "../../components/ui/FilterPills";
 import { Input } from "../../components/ui/Input";
@@ -68,6 +68,24 @@ export function FixturePage() {
             .sort((a, b) => a.hora.localeCompare(b.hora) || (a.cancha ?? "").localeCompare(b.cancha ?? "")),
     [partidos, estado],
   );
+
+  // Lo primero que se ve: los partidos que faltan del próximo día de juego
+  // (hoy, si todavía quedan), de todas las categorías y por hora. Si no, había
+  // que bajar por cada categoría desde el primer día para encontrarlos. Con
+  // filtro de estado o de fecha la lista ya es esa, no se repite.
+  const proximos = useMemo(() => {
+    if (estado || fecha) return null;
+    const hoy = hoyLocal();
+    const pendientes = partidos.filter((p) => p.estado === "PROGRAMADO" && p.fecha >= hoy);
+    if (pendientes.length === 0) return null;
+    const dia = pendientes.reduce((min, p) => (p.fecha < min ? p.fecha : min), pendientes[0].fecha);
+    return {
+      fecha: dia,
+      partidos: pendientes
+        .filter((p) => p.fecha === dia)
+        .sort((a, b) => a.hora.localeCompare(b.hora) || (a.cancha ?? "").localeCompare(b.cancha ?? "")),
+    };
+  }, [partidos, estado, fecha]);
 
   const hayFiltros = categoria || grupo || estado || fecha;
   const limpiar = () => {
@@ -164,6 +182,21 @@ export function FixturePage() {
               <div className="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {enVivo.map((p) => (
                   <MatchCard key={p.id} partido={p} highlight clickable desde="/fixture" />
+                ))}
+              </div>
+            </section>
+          )}
+          {proximos && (
+            <section aria-labelledby="proximos-partidos">
+              <h2 id="proximos-partidos" className="heading text-2xl text-navy">
+                Próximos partidos
+              </h2>
+              <p className="mb-3 mt-1 border-b border-navy/10 pb-1 text-sm font-semibold text-navy/70">
+                {formatFechaLarga(proximos.fecha)}
+              </p>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {proximos.partidos.map((p) => (
+                  <MatchCard key={p.id} partido={p} clickable desde="/fixture" />
                 ))}
               </div>
             </section>
