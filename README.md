@@ -229,3 +229,17 @@ Backend: [`backend/README.md`](backend/README.md)
 **David Alejandro Orozco Reales** — diseño, desarrollo, despliegue y operación
 de la plataforma durante el torneo.
 GitHub: [@FreedPandorad78](https://github.com/FreedPandorad78)
+
+---
+
+## Derechos de autor
+
+© 2026 David Alejandro Orozco Reales. Todos los derechos reservados.
+
+Este repositorio se publica solo para consulta. No se concede ninguna licencia
+para usar, copiar, modificar ni distribuir el código, total o parcialmente, sin
+autorización escrita del autor. Para licenciar la plataforma para otro torneo o
+evento, contacta al autor a través de GitHub.
+
+Los logos, fotografías, el reglamento y los nombres de la Medellín Handball Cup
+y de sus patrocinadores pertenecen a sus respectivos titulares.
