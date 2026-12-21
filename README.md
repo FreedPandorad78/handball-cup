@@ -1,72 +1,155 @@
-# Medellín Handball Cup 🤾
+# Medellín Handball Cup — Plataforma de gestión de torneos
 
-Plataforma web full-stack para gestionar y publicar la información del torneo
-universitario **Medellín Handball Cup**: resultados en vivo, fixture, equipos,
-estadísticas y una planilla digital móvil para registrar eventos en cancha.
+Plataforma web full-stack para organizar y transmitir en tiempo real un torneo
+internacional juvenil de balonmano: inscripción de equipos con verificación de
+documentos, generación del fixture, planilla digital de partido desde el
+celular, resultados en vivo, estadísticas, fase final y reportes.
+
+Se usó en producción en la **Medellín Handball Cup 2026** (Colegio Corazonista,
+Medellín, Colombia, del 16 al 19 de diciembre de 2026).
+
+**Sitio oficial:** [medhandballcup.corazonistamedellin.com.co](https://medhandballcup.corazonistamedellin.com.co)
+
+<p align="center">
+  <img src="docs/capturas/inicio.png" alt="Portada del sitio" width="22%">
+  <img src="docs/capturas/fase-final.png" alt="Fase final con la llave de semifinales y final" width="22%">
+  <img src="docs/capturas/fixture.png" alt="Fixture con filtros y resultados" width="22%">
+  <img src="docs/capturas/posiciones.png" alt="Tabla de posiciones" width="22%">
+</p>
+<p align="center"><sub>Portada · Fase final · Fixture · Posiciones (vista de celular)</sub></p>
 
 ---
 
-## 1. Descripción del sistema
+## Resultados en producción (edición 2026)
 
-Dos tipos de usuario:
-
-- **Público general** (sin login): consulta inicio, fixture, equipos,
-  estadísticas, agenda y transmisiones.
-- **Organizador / Admin** (con login JWT): gestiona equipos, jugadores y
-  partidos, y registra eventos en vivo desde la planilla móvil que actualiza el
-  marcador y las estadísticas automáticamente.
-
-Diseño **móvil-first**, limpio y elegante, pensado para usarse desde el celular
-en la cancha.
+| Indicador | Valor |
+| --- | --- |
+| Deportistas inscritos | 285 personas, con 298 participaciones (incluye deportistas en dos categorías) |
+| Equipos | 23, en 4 categorías (Infantil y Cadete, femenino y masculino) |
+| Delegaciones | Clubes de Colombia y Brasil |
+| Partidos gestionados | 72, con planilla digital en tiempo real |
+| Visitantes del sitio | 1125 durante el torneo |
 
 ---
 
-## 2. Arquitectura
+## Funcionalidades
+
+### Público (sin cuenta)
+- Resultados **en vivo** con actualización automática, fixture con la sección
+  "Próximos partidos" y detalle de cada partido.
+- Tablas de posiciones con desempates según el reglamento: puntos, diferencia y
+  goles en los enfrentamientos directos, y luego en los resultados generales.
+- Goleadores, estadísticas por categoría, equipos, agenda, galería y
+  transmisiones.
+- Fase final (semifinales, final y puestos) con tarjetas destacadas.
+- Instalable como app en el celular (PWA), con página sin conexión.
+
+### Entrenadores y delegados
+- **Inscripción de equipos** con jugadores, cuerpo técnico, foto de cara y foto
+  del documento.
+- **Detección de rostro en el propio celular** (MediaPipe): la foto se revisa
+  sin salir del dispositivo.
+- Seguimiento del estado de la inscripción y de sus equipos.
+
+### Organización (panel con roles)
+- Revisión y aprobación de inscripciones, e importación desde Excel.
+- **Generador de fixture** configurable por días, canchas y horarios.
+- **Planilla digital** de partido: goles, tarjetas, exclusiones de 2 minutos,
+  tiempos muertos y prórroga en la fase final. El marcador se recalcula a
+  partir de los eventos registrados, así nunca queda desincronizado.
+- Asignación de mesas (planilleros) y árbitros por partido.
+- Actas imprimibles, planilla física de respaldo, reportes y verificación de
+  datos.
+- Cuentas por rol: administrador, organizador, delegado, estadísticas y
+  planillero.
+- Datos del torneo (contacto, redes, responsable de los datos) editables desde
+  el panel, sin redesplegar.
+
+---
+
+## Arquitectura
+
+```
+Navegador / celular (PWA)
+        │  HTTPS
+        ▼
+Frontend · React + TypeScript (Vercel)
+        │  API REST /api/v1 · JWT
+        ▼
+Backend · Flask (Render)
+   routes → schemas (validación) → services (negocio) → models (SQLAlchemy)
+        │
+        ▼
+PostgreSQL + almacenamiento de archivos (Supabase)
+```
 
 ```
 handball-cup/
-├── backend/          API REST (Flask + PostgreSQL)
-│   └── app/
-│       ├── models/       persistencia (SQLAlchemy)
-│       ├── schemas/      validación de payloads
-│       ├── services/     lógica de negocio
-│       ├── routes/       HTTP (blueprints /api/v1)
-│       └── utils/        errores, respuestas, constantes
-└── frontend/         SPA (React + Vite + TypeScript + Tailwind)
-    └── src/
-        ├── api/          cliente axios + módulos por recurso
-        ├── components/   ui/ (reutilizables) y handball/ (dominio)
-        ├── pages/        public/ y admin/
-        ├── context/      AuthContext (JWT)
-        ├── hooks/        useAuth, useAsync
-        ├── layouts/      PublicLayout, AdminLayout
-        └── router/       AppRouter, ProtectedRoute
+├── backend/            API REST (Flask)
+│   ├── app/
+│   │   ├── models/       modelos SQLAlchemy
+│   │   ├── schemas/      validación de payloads
+│   │   ├── services/     lógica de negocio (fixture, estadísticas, inscripciones…)
+│   │   ├── routes/       blueprints HTTP bajo /api/v1
+│   │   └── utils/        errores, respuestas y constantes
+│   ├── migrations/     migraciones Alembic
+│   └── tests/          suite pytest
+├── frontend/           SPA (React + Vite + TypeScript + Tailwind)
+│   └── src/
+│       ├── api/          cliente HTTP tipado por recurso
+│       ├── components/   UI reutilizable y componentes del dominio
+│       ├── pages/        public/, entrenador/, admin/, reportes/
+│       ├── context/      sesión (JWT) y roles
+│       ├── hooks/        datos, autorrefresco
+│       └── lib/          reglas del dominio (categorías, fases, desempates)
+└── docs/               despliegue, respaldos y restauración
 ```
 
-**Separación de responsabilidades (backend):** `routes → services → models`; la
-validación vive en `schemas/`. **Frontend:** capa `api/` tipada, componentes
-reutilizables, estados de loading/empty/error en todas las vistas de datos.
-
-Contrato de respuestas del backend: éxito `{ "success": true, "data": ... }`,
-error `{ "success": false, "error": { "code", "message", "details" } }`.
-(La ruta de login devuelve directamente `{ access_token, token_type }`.)
+**Contrato de la API:**
+- Éxito: `{ "success": true, "data": ... }`.
+- Error: `{ "success": false, "error": { "code", "message", "details" } }`.
 
 ---
 
-## 3. Stack
+## Stack
 
-| Capa      | Tecnologías                                                      |
-| --------- | --------------------------------------------------------------- |
-| Backend   | Python, Flask, SQLAlchemy, Flask-Migrate, Flask-JWT-Extended    |
-| Frontend  | React, Vite, TypeScript, Tailwind CSS, React Router, Axios      |
-| Base datos| PostgreSQL (Supabase en producción; SQLite para pruebas locales)|
-| Deploy    | Render (backend), Vercel (frontend), Supabase (DB)              |
+| Capa | Tecnologías |
+| --- | --- |
+| Frontend | React 18, TypeScript, Vite, Tailwind CSS, React Router, Axios, MediaPipe |
+| Backend | Python 3.12, Flask, SQLAlchemy, Alembic (Flask-Migrate), Flask-JWT-Extended, Pillow, openpyxl |
+| Base de datos | PostgreSQL (Supabase) |
+| Pruebas | pytest, Vitest, Testing Library |
+| Infraestructura | Vercel (frontend), Render (backend), Supabase (base de datos y archivos) |
 
 ---
 
-## 4. Setup local
+## Calidad y seguridad
 
-### 4.1 Backend
+- **Cerca de 900 pruebas automatizadas:** 488 de backend (pytest) y más de 400
+  de frontend (Vitest y Testing Library).
+- **Entornos separados** de desarrollo, staging y producción, con el mismo
+  motor de base de datos (PostgreSQL) en todos.
+- **Autenticación JWT con roles** y bloqueo temporal tras varios intentos de
+  inicio de sesión fallidos.
+- **Protección de datos de menores:**
+  - Las fotos se revalidan y se vuelven a codificar en el servidor, lo que
+    elimina los metadatos, incluida la ubicación GPS.
+  - La detección de rostro corre en el dispositivo.
+  - Hay una política de privacidad con un responsable de los datos.
+- **Carga de Excel segura:** `defusedxml` evita archivos armados para colgar el
+  servidor.
+- **Dependencias fijadas,** incluidas las indirectas, para que producción corra
+  exactamente lo que se probó.
+- **Migraciones versionadas y health check** que compara la revisión de base de
+  datos aplicada con la esperada.
+- **Procedimientos documentados** de despliegue, respaldo y restauración
+  ([`docs/`](docs)).
+
+---
+
+## Instalación local
+
+### Backend
 
 ```bash
 cd backend
@@ -75,148 +158,74 @@ source venv/bin/activate          # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 
 cp .env.development.example .env.development   # edita DATABASE_URL
-
-# Base de datos PostgreSQL local
 createdb handball_cup
-flask --app run:app db upgrade    # aplica las migraciones
-flask --app run:app seed-all      # equipos 2023 + árbitros (idempotente)
-flask --app run:app run --debug --port 5001    # http://localhost:5001
+flask --app run:app db upgrade
+flask --app run:app seed-all
+flask --app run:app run --debug --port 5001
 ```
 
-> **PostgreSQL es obligatorio** en desarrollo, staging y producción: el mismo
-> motor en todos los entornos evita que una migración pase en local y falle en
-> el servidor. SQLite queda solo para la suite de tests.
->
-> ⚠️ **Nunca pongas la base en `/tmp`.** macOS borra esa carpeta en cada
-> arranque. Así se perdió la base de desarrollo el 2026-08-04.
->
-> Detalles en [`docs/DEPLOY_CHECKLIST.md`](docs/DEPLOY_CHECKLIST.md) y
-> [`docs/DB_BACKUP_RESTORE.md`](docs/DB_BACKUP_RESTORE.md).
+> En macOS el puerto 5000 lo ocupa AirPlay; por eso se usa el 5001.
+> No guardes la base de datos en `/tmp`: macOS la borra al reiniciar.
 
-### 4.2 Frontend
+### Frontend
 
 ```bash
 cd frontend
 npm install
-cp .env.example .env              # VITE_API_URL=http://localhost:5000/api/v1
+cp .env.example .env              # VITE_API_URL=http://localhost:5001/api/v1
 npm run dev                       # http://localhost:5173
 ```
 
----
-
-## 5. Variables de entorno
-
-### Backend (`backend/.env`)
-
-| Variable         | Descripción                                            |
-| ---------------- | ------------------------------------------------------ |
-| `FLASK_ENV`      | `development` o `production`                            |
-| `SECRET_KEY`     | clave secreta de Flask                                  |
-| `JWT_SECRET_KEY` | clave para firmar los JWT (usa 32+ caracteres)          |
-| `DATABASE_URL`   | cadena PostgreSQL (`postgresql://…`)                    |
-| `ADMIN_USERNAME` | usuario admin                                           |
-| `ADMIN_PASSWORD` | contraseña admin                                        |
-| `CORS_ORIGINS`   | dominio(s) del frontend permitido(s), coma-separados   |
-
-### Frontend (`frontend/.env`)
-
-| Variable           | Descripción                                            |
-| ------------------ | ------------------------------------------------------ |
-| `VITE_API_URL`     | URL base del backend, incluyendo `/api/v1`             |
-| `VITE_YOUTUBE_URL` | (opcional) canal de YouTube para Transmisiones         |
-
----
-
-## 6. Migraciones
+### Pruebas
 
 ```bash
-cd backend
-flask --app run:app db migrate -m "descripcion"   # generar (tras cambiar modelos)
-flask --app run:app db upgrade                     # aplicar
+cd backend && source venv/bin/activate && pytest
+cd frontend && npx vitest run
 ```
 
-La migración inicial ya está incluida en `backend/migrations/versions/`.
+---
+
+## Variables de entorno
+
+### Backend
+
+| Variable | Descripción |
+| --- | --- |
+| `FLASK_ENV` | `development` o `production` |
+| `SECRET_KEY` | clave secreta de Flask |
+| `JWT_SECRET_KEY` | clave para firmar los JWT (32 caracteres o más) |
+| `DATABASE_URL` | cadena de conexión de PostgreSQL |
+| `ADMIN_USERNAME` / `ADMIN_PASSWORD` | cuenta de administrador |
+| `CORS_ORIGINS` | dominios del frontend permitidos, separados por comas |
+
+### Frontend
+
+| Variable | Descripción |
+| --- | --- |
+| `VITE_API_URL` | URL base del backend, incluido `/api/v1` |
+| `VITE_SITE_URL` | URL pública del sitio |
+| `VITE_INSTAGRAM_URL`, `VITE_YOUTUBE_URL`, … | redes sociales (opcionales; también se editan desde el panel) |
 
 ---
 
-## 7. Deploy
+## Despliegue
 
-### 7.1 Base de datos — Supabase
+1. **Supabase:** crea el proyecto y usa la cadena del *Session pooler* como
+   `DATABASE_URL`. La conexión directa es solo IPv6 y Render no la alcanza.
+2. **Render:** crea un Blueprint con `backend/render.yaml`. Las migraciones se
+   aplican solas en cada build.
+3. **Vercel:** usa `frontend` como directorio raíz. `vercel.json` ya incluye el
+   rewrite para la SPA.
+4. Incluye el dominio de Vercel en `CORS_ORIGINS`.
 
-1. Crea un proyecto en Supabase.
-2. Copia la connection string del **Session pooler** (botón «Connect») → será
-   tu `DATABASE_URL`. La «Direct connection» es solo IPv6 y Render no la alcanza.
-
-### 7.2 Backend — Render
-
-1. Nuevo **Blueprint** con la ruta `backend/render.yaml` (no está en la raíz).
-   Ya trae `rootDir: backend`, Python 3.12.13, el build, el start y el health
-   check.
-2. Las migraciones corren solas en el build (`... && flask --app run:app db
-   upgrade`): el plan free no tiene pre-deploy ni Shell.
-3. Configura las env vars marcadas `sync: false` (`DATABASE_URL` = Session
-   pooler de Supabase, `CORS_ORIGINS` = URL de Vercel, `ADMIN_*`).
-4. Las semillas se corren desde tu máquina contra Supabase: ver
-   `docs/DEPLOY_CHECKLIST.md` §4.
-
-### 7.3 Frontend — Vercel
-
-1. Importa el repo, **Root Directory: `frontend`**.
-2. Build: `npm run build` · Output: `dist` (Vite por defecto).
-3. Env var: `VITE_API_URL=https://<tu-backend>.onrender.com/api/v1`.
-4. `frontend/vercel.json` ya incluye el rewrite SPA (rutas como `/fixture` o
-   `/admin/planilla` funcionan al recargar).
-
-> Asegúrate de que `CORS_ORIGINS` en Render incluya el dominio de Vercel.
+Guía completa: [`docs/DEPLOY_CHECKLIST.md`](docs/DEPLOY_CHECKLIST.md) ·
+Respaldos: [`docs/DB_BACKUP_RESTORE.md`](docs/DB_BACKUP_RESTORE.md) ·
+Backend: [`backend/README.md`](backend/README.md)
 
 ---
 
-## 8. Credenciales demo
+## Autor
 
-Se definen mediante `ADMIN_USERNAME` / `ADMIN_PASSWORD` en el backend. Ejemplo:
-
-```
-usuario: organizador
-clave:   (la que configures en ADMIN_PASSWORD)
-```
-
-Acceso al panel: `/admin/login`.
-
----
-
-## 9. Flujo de uso (demo del flujo principal)
-
-1. **Login admin** → `/admin/login`.
-2. **Crear equipos** → `/admin/equipos` (nombre + categoría).
-3. **Crear jugadores** → `/admin/jugadores` (nombre, dorsal, equipo).
-4. **Crear partido** → `/admin/partidos` (local, visitante, fecha, hora, cancha,
-   categoría, fase).
-5. **Iniciar partido** → botón *Iniciar* (pasa a `EN_CURSO`).
-6. **Registrar eventos** → `/admin/planilla`: selecciona el partido en curso,
-   elige minuto y jugador, y pulsa *Gol / 🟨 / 🟥*. El marcador se actualiza solo.
-7. **Ver resultados públicos** → `/` (inicio), `/fixture`, `/estadisticas`
-   reflejan el marcador, goleadores y tabla de posiciones en tiempo real.
-
----
-
-## 10. Reglas de negocio clave
-
-- Solo se registran eventos en partidos `EN_CURSO`.
-- Un `GOL` actualiza el marcador (recalculado desde la tabla de eventos, sin
-  desincronización); las tarjetas no.
-- Transiciones de estado: `PROGRAMADO → EN_CURSO → FINALIZADO` (el resto se
-  bloquea).
-- Número de camiseta único por equipo.
-- Escritura protegida con JWT; lectura pública de solo lectura.
-
----
-
-## 11. Identidad visual
-
-- Navy `#0f1923` · Crema `#f5f4f0` · Dorado `#c8a84b`
-- Títulos **Bebas Neue** · Cuerpo **DM Sans**
-- Navbar inferior con iconos en móvil para la navegación pública.
-
----
-
-Documentación detallada del backend en [`backend/README.md`](backend/README.md).
+**David Alejandro Orozco Reales** — diseño, desarrollo, despliegue y operación
+de la plataforma durante el torneo.
+GitHub: [@FreedPandorad78](https://github.com/FreedPandorad78)
